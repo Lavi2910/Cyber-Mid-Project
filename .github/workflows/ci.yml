@@ -20,10 +20,23 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref }}
         run: |
-          if [[ ! "$BRANCH" =~ ^(feat|fix|chore|docs|test|refactor|vuln)/[a-z0-9._-]+$ ]]; then
-            echo "::error::Branch '$BRANCH' must match <type>/<short-name>, e.g. feat/login-page (types: feat fix chore docs test refactor vuln)"
+          if [[ ! "$BRANCH" =~ ^(feat|fix|chore|test|refactor|vuln)/[a-z0-9._-]+$ ]]; then
+            echo "::error::Branch '$BRANCH' must match <type>/<short-name>, e.g. feat/login-page (types: feat fix chore test refactor vuln)"
             exit 1
           fi
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
 
   detect:
     name: detect
@@ -58,6 +71,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build
       - run: npm test --if-present
 
@@ -76,7 +90,7 @@ jobs:
           POSTGRES_USER: bastion
           POSTGRES_PASSWORD: bastion
           POSTGRES_DB: bastion_test
-        ports: ["5432:5432"]
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U bastion"
           --health-interval 5s --health-timeout 5s --health-retries 10
@@ -92,6 +106,7 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm run build --if-present
       - run: npm run migrate --if-present
       - run: npm test --if-present
