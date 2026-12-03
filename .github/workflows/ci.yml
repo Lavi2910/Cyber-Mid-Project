@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-name:
+    name: branch-name
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch naming convention
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [[ ! "$BRANCH" =~ ^(feat|fix|chore|docs|test|refactor|vuln)/[a-z0-9._-]+$ ]]; then
+            echo "::error::Branch '$BRANCH' must match <type>/<short-name>, e.g. feat/login-page (types: feat fix chore docs test refactor vuln)"
+            exit 1
+          fi
+
+  detect:
+    name: detect
+    runs-on: ubuntu-latest
+    outputs:
+      client: ${{ steps.d.outputs.client }}
+      server: ${{ steps.d.outputs.server }}
+      compose: ${{ steps.d.outputs.compose }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        # Until the skeleton lands, missing apps are skipped (skipped counts as passing).
+        run: |
+          echo "client=$([ -f client/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "server=$([ -f server/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "compose=$([ -f docker-compose.yml ] || [ -f compose.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  client:
+    name: client
+    needs: detect
+    if: needs.detect.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test --if-present
+
+  server:
+    name: server
+    needs: detect
+    if: needs.detect.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bastion
+          POSTGRES_PASSWORD: bastion
+          POSTGRES_DB: bastion_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bastion"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://bastion:bastion@localhost:5432/bastion_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build --if-present
+      - run: npm run migrate --if-present
+      - run: npm test --if-present
+
+  compose:
+    name: docker-compose
+    needs: detect
+    if: needs.detect.outputs.compose == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build

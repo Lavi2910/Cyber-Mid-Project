@@ -1,0 +1,6 @@
+# Auto-requests reviewers. Last matching rule wins.
+# TODO: add teammates' GitHub usernames for their slices (B Adi, C Leon, D Noam).
+
+/.github/                 @Lavi2910
+/docker-compose.yml       @Lavi2910
+/server/src/auth/         @Lavi2910
