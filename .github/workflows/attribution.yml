@@ -19,15 +19,18 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          pattern='(co-authored-by:.*(claude|anthropic\.com))|claude-session:|generated with \[?claude|claude\.ai/code'
+          tools='claude|anthropic|openai|chatgpt|codex|copilot|cursor|gemini|aider|devin|windsurf|codeium|tabnine|codewhisperer|amazon q|sweep|jules'
+          # Trailers and "Generated with/by <tool>" lines, in commit messages and the PR body
+          pattern="(co-authored-by:.*($tools))|((generated|created|written|authored) (with|by) \[?($tools))|claude-session:|claude\.ai/code|chatgpt\.com/codex|^aider: "
           bad=$(git log --format='%h %an <%ae>%n%B' "$BASE..$HEAD" | grep -iE "$pattern" || true)
-          authors=$(git log --format='%h %an <%ae> | %cn <%ce>' "$BASE..$HEAD" | grep -iE 'claude|anthropic' || true)
+          # Commits authored or committed by an AI tool or its bot account
+          authors=$(git log --format='%h %an <%ae> | %cn <%ce>' "$BASE..$HEAD" | grep -iE "$tools|\(aider\)" || true)
           body=$(printf '%s' "$PR_BODY" | grep -iE "$pattern" || true)
           if [ -n "$bad$authors$body" ]; then
             [ -n "$bad" ] && echo "::error::Commit messages contain AI attribution:" && echo "$bad"
-            [ -n "$authors" ] && echo "::error::Commits authored/committed as Claude:" && echo "$authors"
+            [ -n "$authors" ] && echo "::error::Commits authored/committed by an AI tool:" && echo "$authors"
             [ -n "$body" ] && echo "::error::PR description contains AI attribution:" && echo "$body"
-            echo "Fix: git rebase -i $BASE, reword the commits, and force-push your branch."
+            echo "Fix: reword the commits (git rebase -i $BASE), set git user.name/user.email to your own, edit the PR description, and force-push your branch."
             exit 1
           fi
           echo "OK"

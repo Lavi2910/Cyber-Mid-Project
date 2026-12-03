@@ -25,7 +25,13 @@ Direct pushes to `main` are blocked.
 CI fails the PR if the branch name doesn't match.
 
 ## No AI attribution
-Commits and PR descriptions must not credit an AI tool (no `Co-Authored-By: Claude`, no "Generated with Claude Code", no commits authored as Claude). The `no-ai-attribution` check enforces this. If you use Claude Code locally, set `"includeCoAuthoredBy": false` in your Claude settings and make sure `git config user.name/user.email` are yours.
+Commits, commit authors and PR descriptions must not credit an AI tool: Claude, Codex/ChatGPT/OpenAI, Copilot, Cursor, Gemini, Aider, Devin, Windsurf and the like. That means no `Co-Authored-By: <tool>` trailers, no "Generated with/by <tool>" lines, and no commits authored or committed by a tool's bot account. The `no-ai-attribution` check enforces this.
+
+Turn it off at the source:
+- **Claude Code**: `"includeCoAuthoredBy": false` in `~/.claude/settings.json`.
+- **Codex / Copilot agent / other cloud agents**: don't let them open PRs or push to this repo; copy the change into your own branch and commit it yourself.
+- **Aider**: `--no-attribute-author --no-attribute-committer --no-attribute-co-authored-by`.
+- Always check `git config user.name` / `user.email` are yours.
 
 ## Required npm scripts
 Both `client/` and `server/` must define `lint` and `build` (server `build` optional). `test` and `migrate` are run if present.
