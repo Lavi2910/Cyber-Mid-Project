@@ -17,6 +17,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor and others) workin
 
 ```
 client/            React app
+specs/             feature specs (write these first)
 server/            Express API, migrations, seed
 .github/           CI, PR template, CODEOWNERS
 eslint.config.js   shared lint rules for client and server
@@ -43,6 +44,17 @@ Agreed by the whole team. Do not change them without telling everyone.
 | D     | Noam  | Support tickets, Admin (users, stats, inbox), Audit log                                   | `tickets`, `ticket_messages`, `audit_log` |
 
 Stay inside the slice you were asked to work on. Read other slices' tables, but don't change their schema.
+
+## How we work: spec first (SDD)
+
+This is spec-driven development, not vibe coding. No feature is coded without a spec.
+
+1. Write a short spec in `specs/<feature>.md` from `specs/_template.md`: goal, out of scope, API, DB, UI, acceptance criteria.
+2. The team agrees on it and sets its status to **Agreed**.
+3. Build exactly what the spec says. Each acceptance criterion should pass.
+4. If the spec is wrong or missing something, stop and update the spec first, then the code.
+
+For agents: if there is no agreed spec for the task, say so and help write one instead of coding. Don't add endpoints, columns, pages or libraries the spec doesn't list. Example: `specs/auth-login.md`.
 
 ## Code style
 
