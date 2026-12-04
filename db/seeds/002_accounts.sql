@@ -126,3 +126,26 @@ FROM (
 )
 JOIN accounts
     ON accounts.account_number = demo.account_number;
+
+-- Additional historical transactions for pagination testing.
+INSERT INTO transactions (
+    account_id,
+    ref,
+    description,
+    category,
+    amount_cents,
+    balance_after_cents,
+    created_at
+)
+SELECT
+    accounts.id,
+    'TX-DEMO-' || n,
+    'Daily purchase',
+    'Groceries',
+    -1000,
+    274834 + (33 - n) * 1000,
+    TIMESTAMPTZ '2026-11-20T09:00:00Z'
+        - n * INTERVAL '1 day'
+FROM accounts
+CROSS JOIN generate_series(1, 33) AS series(n)
+WHERE accounts.account_number = '099-100245';
