@@ -25,3 +25,60 @@ VALUES
     (100245, 'Yoav Levi', '099-100317'),
     (100245, 'Maya Cohen', '099-100512'),
     (100245, 'City Electric Co.', '010-109001');
+
+-- Demo transaction history for Dana's current account.
+INSERT INTO transactions (
+    account_id,
+    ref,
+    description,
+    category,
+    amount_cents,
+    balance_after_cents,
+    created_at
+)
+SELECT
+    accounts.id,
+    demo.ref,
+    demo.description,
+    demo.category,
+    demo.amount_cents,
+    demo.balance_after_cents,
+    demo.created_at::TIMESTAMPTZ
+FROM accounts
+CROSS JOIN (
+    VALUES
+        ('TX-884102', 'Salary — Moriah Labs Ltd', 'Income',
+         320000, 481220, '2026-12-02T09:00:00Z'),
+
+        ('TX-884077', 'Rent — transfer to Y. Levi', 'Housing',
+         -145000, 161220, '2026-12-01T09:00:00Z'),
+
+        ('TX-883950', 'Corner Market', 'Groceries',
+         -8630, 306220, '2026-11-30T09:00:00Z'),
+
+        ('TX-883911', 'City Transit card top-up', 'Transport',
+         -4000, 314850, '2026-11-29T09:00:00Z'),
+
+        ('TX-883870', 'Transfer from savings', 'Internal',
+         50000, 318850, '2026-11-28T09:00:00Z'),
+
+        ('TX-883702', 'City Electric Co.', 'Utilities',
+         -11275, 268850, '2026-11-26T09:00:00Z'),
+
+        ('TX-883655', 'Corner Market', 'Groceries',
+         -5410, 280125, '2026-11-24T09:00:00Z'),
+
+        ('TX-883520', 'Transfer from Maya Cohen', 'Transfer',
+         12000, 285535, '2026-11-22T09:00:00Z'),
+
+        ('TX-883401', 'Streamly subscription', 'Subscriptions',
+         -1299, 273535, '2026-11-20T09:00:00Z')
+) AS demo (
+    ref,
+    description,
+    category,
+    amount_cents,
+    balance_after_cents,
+    created_at
+)
+WHERE accounts.account_number = '099-100245';
