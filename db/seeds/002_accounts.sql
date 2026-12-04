@@ -143,7 +143,7 @@ SELECT
     'Daily purchase',
     'Groceries',
     -1000,
-    274834 + (33 - n) * 1000,
+    274834 + (n - 1) * 1000,
     TIMESTAMPTZ '2026-11-20T09:00:00Z'
         - n * INTERVAL '1 day'
 FROM accounts
