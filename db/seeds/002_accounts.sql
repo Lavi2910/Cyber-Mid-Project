@@ -82,3 +82,47 @@ CROSS JOIN (
     created_at
 )
 WHERE accounts.account_number = '099-100245';
+
+
+-- Matching entries for internal transfers.
+INSERT INTO transactions (
+    account_id,
+    ref,
+    description,
+    category,
+    amount_cents,
+    balance_after_cents,
+    created_at
+)
+SELECT
+    accounts.id,
+    demo.ref,
+    demo.description,
+    demo.category,
+    demo.amount_cents,
+    demo.balance_after_cents,
+    demo.created_at::TIMESTAMPTZ
+FROM (
+    VALUES
+        ('099-100317', 'TX-884077',
+         'Rent from Dana Katz', 'Housing',
+         145000, 894000, '2026-12-01T09:00:00Z'),
+
+        ('099-100388', 'TX-883870',
+         'Transfer to current account', 'Internal',
+         -50000, 1240000, '2026-11-28T09:00:00Z'),
+
+        ('099-100512', 'TX-883520',
+         'Transfer to Dana Katz', 'Transfer',
+         -12000, 230560, '2026-11-22T09:00:00Z')
+) AS demo (
+    account_number,
+    ref,
+    description,
+    category,
+    amount_cents,
+    balance_after_cents,
+    created_at
+)
+JOIN accounts
+    ON accounts.account_number = demo.account_number;
