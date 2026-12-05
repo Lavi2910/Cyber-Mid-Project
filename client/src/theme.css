@@ -1,0 +1,21 @@
+/* Shared design values. Pages use these variables, never their own colors or fonts.
+   Values are from the design (measured in specs/app-shell.md). Add new ones here. */
+:root {
+  --color-primary: #0e7c66;
+  --color-page-bg: #f4f7f8;
+  --font-body: system-ui, sans-serif;
+  --font-heading: system-ui, sans-serif;
+  --radius: 8px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--color-page-bg);
+}
