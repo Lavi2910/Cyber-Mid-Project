@@ -32,6 +32,7 @@ Add a Support inbox view inside the Admin layout from CMP-21. Use shared theme v
 
 - Show a ticket list and the selected conversation side by side where space permits. List rows show the ticket number, customer, subject, status and last activity. Use a visible selection indicator and keyboard-accessible controls.
 - Show the author and timestamp for each message, with a text label for staff messages. Give the reply field a visible label and prevent repeat submissions while a reply is pending.
+- Follow the CMP-19 reply policy for closed tickets. Under the draft policy, a staff reply leaves the ticket labeled **Closed**.
 - On success, show the saved reply, keep the ticket selected, and refresh the list. On failure, preserve the reply text and show the error. If only the list refresh fails, allow a refresh retry without resending the reply.
 - Show loading, empty and retry states for the list and thread. Keep the thread tied to the current selection when requests finish out of order.
 

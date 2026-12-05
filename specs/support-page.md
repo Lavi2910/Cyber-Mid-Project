@@ -15,7 +15,7 @@ Customers can find their support tickets, follow conversations with staff, reply
 
 ## API
 
-Use the shared client API helper and the [Tickets API contract](tickets-api.md).
+Use the shared client API helper at `client/src/lib/api.ts` and the [Tickets API contract](tickets-api.md).
 
 | Endpoint                         | Used for                                                                      |
 | -------------------------------- | ----------------------------------------------------------------------------- |
@@ -30,13 +30,14 @@ The page works with tickets and messages through CMP-19.
 
 ## UI
 
-Render `SupportPage` from `client/src/pages/Support/` at the protected `/support` route inside the shared AppShell (CMP-8). Use the shared typography, color and spacing variables. Keep the hierarchy focused on the selected conversation and its reply box.
+Render `SupportPage` from `client/src/pages/Support/` at the protected `/support` route inside the shared AppShell (CMP-8). Use the shared typography, color and spacing variables. The narrow layout applies to the Support content pane. AppShell navigation on mobile is outside the scope of CMP-20.
 
 - **Ticket list.** Place it on the left on desktop. Show the ticket number, subject, status and last activity, and distinguish the selected row visually and for assistive technology. Select the newest ticket on initial load. On a narrow content area, stack the list above the thread.
 - **Thread.** Show the selected ticket's subject and status, then messages oldest first with author and timestamp. Identify staff messages with a text label. Render message bodies as plain text and preserve line breaks.
 - **Reply.** Place a labeled text area and send button under the thread. Reject whitespace-only replies and disable repeat submission while sending. On success, append the returned reply, clear the input and refresh the list so the ticket can move to the top. Keep the selected ticket open. On failure, keep the text and show an inline error.
 - **New ticket.** Open a keyboard-accessible dialog with labeled **Subject** and **Message** fields, **Cancel**, and a submit action. Require both fields and prevent repeat submission while pending. On success, close the dialog, refresh the list and open the new thread by the returned ID. On failure, keep the dialog and both fields available for retry.
 - **Attach file.** Show the label as a disabled control next to the reply box. It opens no picker and makes no request.
+- **Closed tickets.** Follow the [CMP-19 reply policy](tickets-api.md). Under the draft policy, sending a reply keeps the ticket labeled **Closed**.
 - **Loading and errors.** Show separate loading and retry states for the list and thread. With no tickets, show an empty state and keep **New ticket** available. When switching tickets, show only the current selection's thread even if an earlier request finishes later. If a write succeeds and the subsequent list refresh fails, show the refresh error separately from the write result.
 
 ## Acceptance criteria

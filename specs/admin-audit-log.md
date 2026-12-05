@@ -39,4 +39,5 @@ Add an Audit log view inside the Admin layout from CMP-21. Use the shared client
 
 ## Open questions
 
-- Confirm the proposed null username representation for anonymous events and the view's placement in the Admin layout.
+- Confirm the proposed anonymous-event contract. On agreement, record `actorUsername: string | null` in the shared API spec and use **Anonymous** in the Admin view.
+- Confirm the view's placement in the Admin layout.

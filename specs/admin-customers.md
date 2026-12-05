@@ -31,7 +31,7 @@ Use parameterized reads of existing tables. `balanceCents` is the sum of the cus
 | Locked accounts | Number of customer users with status `locked`                           |
 | Transfers today | Number of distinct transfer references with a debit posted today in UTC |
 
-For transfers, reuse Slice B's agreed way to distinguish transfers from other debits. Confirm the source before implementation. A single internal transfer can have a debit and a credit with the same reference and must count once.
+Confirm with Slice B which existing field or rule identifies actual transfers. A negative amount describes the direction of a transaction and is insufficient for classification. Once identified, count each transfer once by reference using the debit timestamp and the proposed UTC reporting day. An internal transfer may produce a debit and a credit with the same reference.
 
 ## UI
 
@@ -47,4 +47,5 @@ Use a dedicated Admin layout with the shared theme and a protected admin route. 
 
 ## Open questions
 
-- Confirm customer-only rows and the proposed KPI definitions, including the UTC day boundary and Slice B's source for transfer classification.
+- Confirm that the table lists customer users and **Locked accounts** counts customer users with status `locked`.
+- Confirm Slice B's transfer classification rule and the UTC reporting-day boundary before implementing `transfersToday`.

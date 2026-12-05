@@ -27,7 +27,7 @@ All four endpoints run `requireAuth` and take the caller's identity and role fro
 
 - List only tickets owned by the caller, including when the caller is an admin. Order by `updatedAt` descending, with descending IDs to break ties. Return `{ data: [] }` when the caller has no tickets.
 - Open the new ticket as the caller with status `open` and save its first message in the same operation. For each message, derive `author_id` and `is_staff` from the authenticated caller.
-- For detail and reply, allow the ticket owner or an admin. Return messages in chronological order, with ascending IDs to break ties. A reply leaves the ticket status unchanged.
+- For detail and reply, allow the ticket owner or an admin. Return messages in chronological order, with ascending IDs to break ties. This draft proposes allowing replies on closed tickets while keeping their status `closed`.
 - Return `401` for unauthenticated requests. For authenticated requests, return `400` for a malformed or out-of-range ticket ID or a missing, non-string or whitespace-only required field. Return the same `404` when a valid ticket ID does not exist or the caller cannot access it. Errors use `{ error }` and unexpected failures go through the shared error handler.
 
 ## Database
@@ -50,6 +50,7 @@ The Support page consumes all four endpoints. The Admin inbox reuses the detail 
 - [ ] A customer gets the same `404` for reading or replying to another customer's ticket as for a missing ticket. The denied reply changes no rows.
 - [ ] An admin can read and reply to another user's ticket. The response and subsequent detail both show `isStaff: true` for the admin's reply and `isStaff: false` for a customer's reply, regardless of extra client-supplied fields.
 - [ ] The detail lists replies oldest first. A successful reply updates the ticket's activity time and affects its position in the owner's list.
+- [ ] Under the proposed closed-ticket policy, an authorized reply succeeds and a subsequent read still returns status `closed`.
 - [ ] Malformed IDs and missing, non-string or blank required fields return `400` with `{ error }`. Failed writes leave no half-created ticket or reply.
 - [ ] Successful writes emit the corresponding audit event. Audit failures do not fail the request.
 - [ ] The checks can create their own ticket data once the schema and server are available. They do not require the four design tickets.
