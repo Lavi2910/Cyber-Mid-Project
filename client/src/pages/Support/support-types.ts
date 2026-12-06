@@ -24,7 +24,6 @@ export type TicketDetails = Ticket & {
 
 export type TicketReply = {
   body: string;
-  submission: { body: string; requestId: string } | null;
   sending: boolean;
   error: string | null;
   sentMessages: TicketMessage[];

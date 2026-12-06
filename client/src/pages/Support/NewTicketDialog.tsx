@@ -1,20 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { API } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { pendingSubmission } from './pending-submission.ts';
+import { isTicket, supportRequest } from './support-api.ts';
 import { describeError } from './support-types.ts';
 import type { Ticket } from './support-types.ts';
 
 type NewTicketDialogProps = {
   open: boolean;
+  userId: number;
+  onSessionError: (error: unknown) => boolean;
   onDismiss: () => void;
   onCreated: (ticket: Ticket, dialogWasOpen: boolean) => void;
 };
 
-export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogProps) {
+export function NewTicketDialog({
+  open,
+  userId,
+  onSessionError,
+  onDismiss,
+  onCreated,
+}: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
-  const submission = useRef<{ subject: string; body: string; requestId: string } | null>(null);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
@@ -30,7 +38,6 @@ export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogP
 
   function dismiss() {
     if (!pending.current) {
-      submission.current = null;
       setSubject('');
       setBody('');
       setError(null);
@@ -44,32 +51,26 @@ export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogP
     event.preventDefault();
     const draft = { subject: subject.trim(), body: body.trim() };
     if (!draft.subject || !draft.body || pending.current) return;
-    const previous = submission.current;
-    const request =
-      previous?.subject === draft.subject && previous.body === draft.body
-        ? previous
-        : { ...draft, requestId: crypto.randomUUID() };
-    submission.current = request;
     pending.current = true;
     setSaving(true);
     setError(null);
     setCreatedId(null);
 
     try {
-      const ticket = await api<Ticket>(API.tickets, {
+      const submission = await pendingSubmission(userId, API.tickets, [draft.subject, draft.body]);
+      const ticket = await supportRequest(API.tickets, isTicket, {
         method: 'POST',
-        body: request,
+        body: { ...draft, requestId: submission.requestId },
       });
-      if (!Number.isSafeInteger(ticket?.id)) throw new Error('Could not read the server response');
+      submission.complete();
       const dialogWasOpen = dialogRef.current?.open === true;
-      submission.current = null;
       setSubject('');
       setBody('');
       if (!dialogWasOpen) setCreatedId(ticket.id);
       dialogRef.current?.close();
       onCreated(ticket, dialogWasOpen);
     } catch (error: unknown) {
-      setError(describeError(error));
+      if (!onSessionError(error)) setError(describeError(error));
     } finally {
       pending.current = false;
       setSaving(false);

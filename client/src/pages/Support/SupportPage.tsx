@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API, TICKET_REPLY_TIMEOUT_MS } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { Navigate, useOutletContext } from 'react-router';
+import { API, ROUTES } from '../../constants.ts';
+import { ApiError } from '../../lib/api.ts';
+import type { User } from '../../types.ts';
 import { NewTicketDialog } from './NewTicketDialog.tsx';
+import { pendingSubmission } from './pending-submission.ts';
+import { isTicketList, isTicketMessage, supportRequest } from './support-api.ts';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { TicketThread } from './TicketThread.tsx';
 import { describeError } from './support-types.ts';
-import type { Ticket, TicketMessage, TicketReply, TicketSummary } from './support-types.ts';
+import type { Ticket, TicketReply, TicketSummary } from './support-types.ts';
 import './support.css';
 
 const EMPTY_REPLY: TicketReply = {
   body: '',
-  submission: null,
   sending: false,
   error: null,
   sentMessages: [],
 };
 
 export function SupportPage() {
+  const { id: userId } = useOutletContext<User>();
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [threadRevision, setThreadRevision] = useState(0);
@@ -27,22 +32,30 @@ export function SupportPage() {
   const listRequest = useRef(0);
   const pendingReplies = useRef(new Set<number>());
 
+  const handleSessionError = useCallback((error: unknown): boolean => {
+    if (!(error instanceof ApiError) || error.status !== 401) return false;
+    setSessionExpired(true);
+    return true;
+  }, []);
+
   const loadTickets = useCallback(async () => {
     const request = ++listRequest.current;
     setListLoading(true);
     setListError(null);
 
     try {
-      const data = await api<TicketSummary[]>(API.tickets);
+      const data = await supportRequest(API.tickets, isTicketList);
       if (request !== listRequest.current) return;
       setTickets(data);
       setSelectedId((selected) => selected ?? data[0]?.id ?? null);
     } catch (error: unknown) {
-      if (request === listRequest.current) setListError(describeError(error));
+      if (request === listRequest.current && !handleSessionError(error)) {
+        setListError(describeError(error));
+      }
     } finally {
       if (request === listRequest.current) setListLoading(false);
     }
-  }, []);
+  }, [handleSessionError]);
 
   useEffect(() => {
     void loadTickets();
@@ -78,34 +91,33 @@ export function SupportPage() {
     const reply = replies[ticketId];
     const body = reply?.body.trim();
     if (!body || pendingReplies.current.has(ticketId)) return;
-    const request =
-      reply.submission?.body === body ? reply.submission : { body, requestId: crypto.randomUUID() };
-    const signal = AbortSignal.timeout(TICKET_REPLY_TIMEOUT_MS);
     pendingReplies.current.add(ticketId);
-    updateReply(ticketId, { submission: request, sending: true, error: null });
+    updateReply(ticketId, { sending: true, error: null });
 
     try {
-      const message = await api<TicketMessage>(API.ticketMessages(ticketId), {
+      const path = API.ticketMessages(ticketId);
+      const submission = await pendingSubmission(userId, path, [body]);
+      const message = await supportRequest(path, isTicketMessage, {
         method: 'POST',
-        body: request,
-        signal,
+        body: { body, requestId: submission.requestId },
       });
+      submission.complete();
       updateReply(ticketId, {
         body: '',
-        submission: null,
         sending: false,
         sentMessages: [...reply.sentMessages, message],
       });
       void loadTickets();
     } catch (error: unknown) {
-      updateReply(ticketId, {
-        sending: false,
-        error: signal.aborted ? 'The request timed out. Try again.' : describeError(error),
-      });
+      if (!handleSessionError(error)) {
+        updateReply(ticketId, { sending: false, error: describeError(error) });
+      }
     } finally {
       pendingReplies.current.delete(ticketId);
     }
   }
+
+  if (sessionExpired) return <Navigate to={ROUTES.login} replace />;
 
   return (
     <main className="support" aria-labelledby="support-heading">
@@ -127,6 +139,8 @@ export function SupportPage() {
       </header>
       <NewTicketDialog
         open={creating}
+        userId={userId}
+        onSessionError={handleSessionError}
         onDismiss={() => setCreating(false)}
         onCreated={handleCreated}
       />
@@ -198,6 +212,7 @@ export function SupportPage() {
             ticketId={selectedId}
             revision={threadRevision}
             onRefresh={refreshThread}
+            onSessionError={handleSessionError}
             reply={replies[selectedId] ?? EMPTY_REPLY}
             onReplyChange={(body) => updateReply(selectedId, { body })}
             onReplySubmit={() => void sendReply(selectedId)}

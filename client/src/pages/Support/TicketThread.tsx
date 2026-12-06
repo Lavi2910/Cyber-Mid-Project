@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { API } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { isTicketDetails, supportRequest } from './support-api.ts';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { describeError } from './support-types.ts';
 import type { TicketDetails, TicketReply } from './support-types.ts';
@@ -15,6 +15,7 @@ type TicketThreadProps = {
   ticketId: number;
   revision: number;
   onRefresh: () => void;
+  onSessionError: (error: unknown) => boolean;
   reply: TicketReply;
   onReplyChange: (body: string) => void;
   onReplySubmit: () => void;
@@ -24,6 +25,7 @@ export function TicketThread({
   ticketId,
   revision,
   onRefresh,
+  onSessionError,
   reply,
   onReplyChange,
   onReplySubmit,
@@ -45,12 +47,12 @@ export function TicketThread({
 
   useEffect(() => {
     let active = true;
-    api<TicketDetails>(API.ticket(ticketId))
+    supportRequest(API.ticket(ticketId), isTicketDetails)
       .then((ticket) => {
         if (active) setState({ ticket, completedRevision: revision, error: null });
       })
       .catch((error: unknown) => {
-        if (active) {
+        if (active && !onSessionError(error)) {
           setState((current) => ({
             ...current,
             completedRevision: revision,
@@ -61,7 +63,7 @@ export function TicketThread({
     return () => {
       active = false;
     };
-  }, [ticketId, revision]);
+  }, [ticketId, revision, onSessionError]);
 
   useEffect(() => {
     const messages = messagesRef.current;
