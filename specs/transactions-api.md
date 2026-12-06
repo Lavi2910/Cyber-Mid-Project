@@ -3,7 +3,7 @@
 - **Owner:** Leon (slice C)
 - **Status:** Draft
 - **Jira:** [CMP-13](https://almoglavi29.atlassian.net/browse/CMP-13)
-- **Review note:** The technical implementation plan has been accepted as the baseline. Team-wide approval of this specification has not been verified.
+- **Review note:** The technical implementation plan has been accepted as the baseline, and the CMP-13 owner authorized local implementation. Team agreement on the proposed contract and Slice B's timestamp constraint remain dependencies for merge.
 
 ## Goal
 
@@ -31,7 +31,7 @@ Requires `requireAuth`. Obtain the authenticated user ID exclusively from `req.u
 | `type`    | `in` or `out`    | Optional; `in` means `amount_cents > 0`, `out` means `amount_cents < 0`; omitted or empty means all.                      |
 | `page`    | positive integer | Optional; defaults to 1; fixed page size 9.                                                                               |
 
-All optional parameters may be omitted. Empty strings for `from`, `to`, `type` and `page` are treated as omitted, matching the endpoint template. Nonempty dates must be valid calendar dates in the specified format. Reject reversed date ranges, invalid direction, nonpositive/noninteger page numbers, page or offset values outside the safe integer range, and repeated or non-scalar recognized parameters with `400`. Do not use loose coercion or truncate invalid input. Unknown parameters do not extend the filter contract or affect ownership.
+All optional parameters may be omitted. Empty strings for `from`, `to`, `type` and `page` are treated as omitted, matching the endpoint template. Nonempty dates must be valid calendar dates in the specified format, excluding year `0000`. Nonempty page values must contain only decimal digits; leading zeros are allowed. Reject reversed date ranges, invalid direction, nonpositive pages, page or offset values outside the safe integer range, and repeated or non-scalar recognized parameters with `400`. Also reject decoded NUL in `q` and bracket notation on recognized keys (including encoded brackets and mixed scalar/bracket forms). Do not use loose coercion or truncate invalid input. Genuinely unknown parameters do not extend the filter contract or affect ownership.
 
 Apply all provided filters together (AND). Treat `%` and `_` in the search term literally rather than as user-defined SQL wildcards. Use bound parameters for all user-provided values. Order by `created_at DESC NULLS LAST, id DESC` and apply pagination after filtering. `total` counts matching transactions across all pages, not the page length. For each response, `items` and `total` must be calculated from the same PostgreSQL snapshot and the same ownership and filter conditions, even when the requested page is empty. A valid page beyond the last page returns an empty array with the requested page and the matching total.
 
@@ -63,7 +63,7 @@ Example response (illustrative, not a complete seed result):
 
 - Use camelCase API keys; keep DB columns snake_case.
 - Money fields and `total` are JSON numbers, not strings. PostgreSQL BIGINT/count values may arrive as strings: convert only after checking safe integer representation; fail via the central error handler rather than silently losing precision.
-- Preserve `category: null`. Map non-null `created_at` to an ISO UTC timestamp. This draft proposes `createdAt: null` for a null database value, pending confirmation of the shared contract.
+- Preserve `category: null`. Every returned transaction must have an ISO UTC `createdAt` string. An unexpected null `created_at` on a returned transaction is a data-integrity failure: propagate it to the central error handler. Do not substitute a timestamp, drop the row, or return a null timestamp.
 - No results: `200 { "data": { "items": [], "page": 1, "pageSize": 9, "total": 0 } }` for page 1.
 
 **Errors**
@@ -105,19 +105,19 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 - [ ] Verify one parameterized SQL statement supplies both `items` and `total` for nonempty and empty pages, with no fallback count query. Exercise a concurrent commit that changes the matching rows, including a case where it moves the requested page from empty to nonempty. Each response must match either the pre-commit page and count or the post-commit page and count, never a mix.
 - [ ] Rows sort by `created_at DESC NULLS LAST, id DESC`: newer timestamps first, higher IDs first for ties (including null timestamps), and null timestamps last. Adjacent pages do not overlap for an unchanged dataset.
 - [ ] Invalid dates, reversed ranges, invalid type, zero, negative, fractional, nonnumeric or unsafe `page` values return `400` with `{ error }`. A safe `page` whose `(page - 1) * 9` exceeds the safe integer range also returns `400`.
-- [ ] Duplicate recognized parameters and non-scalar recognized parameters (arrays or objects) return `400` with `{ error }`.
+- [ ] Duplicate or non-scalar recognized parameters, recognized bracket notation (including encoded or mixed forms), decoded NUL in `q`, and year `0000` return `400` with `{ error }`. Decimal-digit pages with leading zeros work; genuinely unknown keys are ignored.
 - [ ] Verify ownership in both `items` and `total` in both directions: with the reviewed seed, Dana sees only her 43 rows, and Yoav and Maya each see only their own row. Supplying another user's `userId` or `accountId` in the query changes neither `items` nor `total`.
 - [ ] An authenticated user without accounts, including an admin, gets `200` with `items: []` and `total: 0`.
 - [ ] An unauthenticated request returns `401` when the dev auth fallback is disabled.
 - [ ] `amountCents`, `balanceAfterCents` and `total` are JSON safe integers, including when the driver returns strings. Values outside the safe integer range fail without rounding or returning a partial response.
-- [ ] Null `category` stays null; non-null `created_at` maps to ISO UTC. Null `created_at` maps to `createdAt: null` under this draft, pending the shared-contract decision below.
+- [ ] Null `category` stays null, and `createdAt` is an ISO UTC string. While the schema permits null timestamps, a returned row with null `created_at` produces the generic `500` error without a partial response. Once Slice B's migration is available, verify that the database rejects null timestamps.
 - [ ] Database failures and unsafe numeric conversions reach the shared central handler and return `500 { "error": "Something went wrong" }` without SQL, driver details or stack traces.
 - [ ] No other slice's schema, seed, middleware or API contract is changed. No intentional vulnerability or new dependency is introduced.
 - [ ] Root `npm run lint` and `npm run format:check`, server lint/typecheck and relevant tests pass using the merged project skeleton.
 
 ## Open questions
 
-- [Noam recommends requiring a non-null `createdAt` for every transaction](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). The shared API describes ISO date strings, but the merged CMP-9 schema still permits `created_at` to be null. Confirm the contract with its owners and consumers and coordinate any database constraint with Slice B before marking this spec Agreed. Until then, this draft retains `createdAt: null` for null rows. No schema change is proposed in CMP-13.
+- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Team agreement still needs confirmation. The merged CMP-9 schema permits null timestamps; Slice B owns the separate `created_at NOT NULL` migration and any cleanup of existing null rows. Do not assume that migration is applied. No schema change is part of CMP-13.
 - Confirm whether CMP-14 should show all accounts or require an explicitly agreed account filter. Do not introduce that filter in CMP-13; the current API returns all owned transactions.
 
 ## References
