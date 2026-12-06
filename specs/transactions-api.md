@@ -33,7 +33,7 @@ Requires `requireAuth`. Obtain the authenticated user ID exclusively from `req.u
 
 All optional parameters may be omitted. Empty strings for `from`, `to`, `type` and `page` are treated as omitted, matching the endpoint template. Nonempty dates must be valid calendar dates in the specified format. Reject reversed date ranges, invalid direction, nonpositive/noninteger page numbers, page or offset values outside the safe integer range, and repeated or non-scalar recognized parameters with `400`. Do not use loose coercion or truncate invalid input. Unknown parameters do not extend the filter contract or affect ownership.
 
-Apply all provided filters together (AND). Treat `%` and `_` in the search term literally rather than as user-defined SQL wildcards. Use parameterized queries for all user-provided values. Order by `created_at DESC NULLS LAST, id DESC` and apply pagination after filtering. `total` counts matching transactions across all pages, not the page length. Use the same ownership and filter conditions for the count and the page query. A valid page beyond the last page returns an empty array with the requested page and the matching total.
+Apply all provided filters together (AND). Treat `%` and `_` in the search term literally rather than as user-defined SQL wildcards. Use bound parameters for all user-provided values. Order by `created_at DESC NULLS LAST, id DESC` and apply pagination after filtering. `total` counts matching transactions across all pages, not the page length. For each response, `items` and `total` must be calculated from the same PostgreSQL snapshot and the same ownership and filter conditions, even when the requested page is empty. A valid page beyond the last page returns an empty array with the requested page and the matching total.
 
 **Success — 200**
 
@@ -78,10 +78,15 @@ Read-only access to Slice B's `transactions` and `accounts` tables. No migration
 
 - `transactions`: `id`, `account_id`, `ref`, `description`, `category`, `amount_cents`, `balance_after_cents`, `created_at`.
 - `accounts`: `id`, `user_id` (used for ownership).
-- Join `transactions.account_id` to `accounts.id` and require `accounts.user_id` to match the authenticated user ID in every data/count query. Never filter only by a client-provided account ID.
+- Join `transactions.account_id` to `accounts.id` and require `accounts.user_id` to match the authenticated user ID before counting or paginating. Never filter only by a client-provided account ID.
 - Use the existing DB helper, raw SQL, bound parameters, and explicit response columns. Do not alter Slice B's migration or seed.
+- The proposed implementation uses one parameterized SQL statement per request for both the filtered count and the ordered, paginated results. Compute both from the same filtered set and return the count independently of whether the page contains rows; do not issue a separate or fallback count query.
 
-The current CMP-9 PR (#4) contains `db/migrations/002_accounts.sql` and `db/seeds/002_accounts.sql`. Its seed gives Dana 42 current-account transactions and one savings-account transaction, with 45 transactions across all users. The API returns the user's own transactions across accounts, as the existing contract has no account selector. The UI mock's current-account heading and total of 42 are not API constants.
+CMP-9 has merged into main with `db/migrations/002_accounts.sql` and `db/seeds/002_accounts.sql`. Its seed gives Dana 42 current-account transactions and one savings-account transaction, with 45 transactions across all users. The API returns the user's own transactions across accounts, as the existing contract has no account selector. The UI mock's current-account heading and total of 42 are not API constants.
+
+## Implementation
+
+The shared project skeleton (CMP-3) has merged into main. Reuse its DB helper, router registration, async error handling and existing test setup. The official implementation must follow the routes/controller/service architecture in [AGENTS.md on main](https://github.com/Lavi2910/Cyber-Mid-Project/blob/main/AGENTS.md): routes wire the endpoint and auth middleware; the controller validates the request, calls the service and sends the response; the service owns the business rules and parameterized SQL without accessing `req` or `res`.
 
 ## UI
 
@@ -97,6 +102,7 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 - [ ] `type=in` returns only positive amounts; `type=out` returns only negative amounts. The reviewed Dana seed totals are 3 and 40 respectively. A separate zero-amount row appears without a direction filter but under neither `in` nor `out`.
 - [ ] Multiple filters combine with AND and `total` reflects all filters. A no-match filter returns an empty list and total zero.
 - [ ] A valid page beyond the last filtered page returns `200` with `items: []`, the requested `page`, `pageSize: 9` and the unchanged filtered `total` (e.g. Dana's `q=market&page=2` has `total: 2`).
+- [ ] Verify one parameterized SQL statement supplies both `items` and `total` for nonempty and empty pages, with no fallback count query. Exercise a concurrent commit that changes the matching rows, including a case where it moves the requested page from empty to nonempty. Each response must match either the pre-commit page and count or the post-commit page and count, never a mix.
 - [ ] Rows sort by `created_at DESC NULLS LAST, id DESC`: newer timestamps first, higher IDs first for ties (including null timestamps), and null timestamps last. Adjacent pages do not overlap for an unchanged dataset.
 - [ ] Invalid dates, reversed ranges, invalid type, zero, negative, fractional, nonnumeric or unsafe `page` values return `400` with `{ error }`. A safe `page` whose `(page - 1) * 9` exceeds the safe integer range also returns `400`.
 - [ ] Duplicate recognized parameters and non-scalar recognized parameters (arrays or objects) return `400` with `{ error }`.
@@ -107,13 +113,12 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 - [ ] Null `category` stays null; non-null `created_at` maps to ISO UTC. Null `created_at` maps to `createdAt: null` under this draft, pending the shared-contract decision below.
 - [ ] Database failures and unsafe numeric conversions reach the shared central handler and return `500 { "error": "Something went wrong" }` without SQL, driver details or stack traces.
 - [ ] No other slice's schema, seed, middleware or API contract is changed. No intentional vulnerability or new dependency is introduced.
-- [ ] Root `npm run lint` and `npm run format:check`, server lint/typecheck and relevant tests pass when the server infrastructure is available.
+- [ ] Root `npm run lint` and `npm run format:check`, server lint/typecheck and relevant tests pass using the merged project skeleton.
 
 ## Open questions
 
-- Confirm `createdAt: null` with the shared API contract owners and consumers before marking this spec Agreed. The shared API describes ISO date strings, but the CMP-9 migration allows `created_at` to be null. No schema change is proposed in CMP-13.
+- [Noam recommends requiring a non-null `createdAt` for every transaction](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). The shared API describes ISO date strings, but the merged CMP-9 schema still permits `created_at` to be null. Confirm the contract with its owners and consumers and coordinate any database constraint with Slice B before marking this spec Agreed. Until then, this draft retains `createdAt: null` for null rows. No schema change is proposed in CMP-13.
 - Confirm whether CMP-14 should show all accounts or require an explicitly agreed account filter. Do not introduce that filter in CMP-13; the current API returns all owned transactions.
-- Once CMP-3 lands, confirm the exact DB helper export, router registration, async error wrapper and existing test setup. Reuse the actual infrastructure rather than creating parallel helpers or a second server.
 
 ## References
 
