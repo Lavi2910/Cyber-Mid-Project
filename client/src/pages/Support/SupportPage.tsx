@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { API } from '../../constants.ts';
+import { api } from '../../lib/api.ts';
+import { NewTicketDialog } from './NewTicketDialog.tsx';
+import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
+import { TicketThread } from './TicketThread.tsx';
+import { describeError } from './support-types.ts';
+import type { Ticket, TicketSummary } from './support-types.ts';
+import './support.css';
+
+export function SupportPage() {
+  const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const listRequest = useRef(0);
+
+  const loadTickets = useCallback(async () => {
+    const request = ++listRequest.current;
+    setListLoading(true);
+    setListError(null);
+
+    try {
+      const data = await api<TicketSummary[]>(API.tickets);
+      if (request !== listRequest.current) return;
+      setTickets(data);
+      setSelectedId((selected) => selected ?? data[0]?.id ?? null);
+    } catch (error: unknown) {
+      if (request === listRequest.current) setListError(describeError(error));
+    } finally {
+      if (request === listRequest.current) setListLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTickets();
+    return () => {
+      listRequest.current += 1;
+    };
+  }, [loadTickets]);
+
+  function handleCreated(ticket: Ticket) {
+    setCreating(false);
+    setSelectedId(ticket.id);
+    void loadTickets();
+  }
+
+  return (
+    <main className="support" aria-labelledby="support-heading">
+      <header className="support-header">
+        <div>
+          <h1 id="support-heading">Support</h1>
+          <p>Open a support ticket or follow up on a conversation.</p>
+        </div>
+        <button
+          className="support-button support-button-primary"
+          type="button"
+          onClick={() => setCreating(true)}
+        >
+          <span className="support-plus" aria-hidden="true">
+            +
+          </span>
+          New ticket
+        </button>
+      </header>
+
+      <div className="support-layout">
+        <aside
+          className="support-panel support-inbox"
+          aria-labelledby="tickets-heading"
+          aria-busy={listLoading}
+        >
+          <div className="support-inbox-header">
+            <h2 id="tickets-heading">Your tickets</h2>
+            {tickets && <span className="support-count">{tickets.length}</span>}
+          </div>
+          {listLoading && (
+            <p className="support-list-note support-muted" role="status">
+              {tickets ? 'Refreshing tickets…' : 'Loading tickets…'}
+            </p>
+          )}
+          {listError && (
+            <div className="support-list-note">
+              <p className="support-error" role="alert">
+                {tickets ? 'Could not refresh tickets.' : 'Could not load tickets.'} {listError}
+              </p>
+              <button
+                className="support-button support-button-secondary"
+                type="button"
+                onClick={() => void loadTickets()}
+              >
+                Retry ticket list
+              </button>
+            </div>
+          )}
+          {tickets?.length === 0 && !listLoading && !listError && (
+            <p className="support-list-note support-muted">You don’t have any tickets yet.</p>
+          )}
+          {tickets && tickets.length > 0 && (
+            <ul className="support-ticket-list">
+              {tickets.map((ticket) => (
+                <li key={ticket.id}>
+                  <button
+                    className="support-ticket"
+                    type="button"
+                    aria-pressed={ticket.id === selectedId}
+                    onClick={() => setSelectedId(ticket.id)}
+                  >
+                    <span className="support-ticket-meta">
+                      <span className="support-ticket-reference">#{ticket.id}</span>
+                      <TicketStatusBadge status={ticket.status} />
+                    </span>
+                    <span className="support-ticket-subject">{ticket.subject}</span>
+                    <span className="support-ticket-date">
+                      Updated <TicketTime value={ticket.updatedAt} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+        {selectedId === null ? (
+          <div className="support-panel support-placeholder">
+            <h2>Conversation</h2>
+            <p className="support-muted">Choose a ticket to read its messages.</p>
+          </div>
+        ) : (
+          <TicketThread
+            key={selectedId}
+            ticketId={selectedId}
+            onReplySaved={() => void loadTickets()}
+          />
+        )}
+      </div>
+
+      {creating && (
+        <NewTicketDialog onDismiss={() => setCreating(false)} onCreated={handleCreated} />
+      )}
+    </main>
+  );
+}
