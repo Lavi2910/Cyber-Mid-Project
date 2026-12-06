@@ -72,10 +72,11 @@ after(async () => {
   }
 });
 
-async function login(username: string) {
+// Pass the browser's current cookie, if it has one, to log in again from the same browser.
+async function login(username: string, currentCookie = '') {
   const response = await fetch(`${origin}/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Cookie: currentCookie },
     body: JSON.stringify({ username, password, portal: 'customer' }),
   });
   assert.equal(response.status, 200);
@@ -122,4 +123,20 @@ test('locking a user stops their existing session', async () => {
 
   await control.query(`UPDATE "${schema}".users SET status = 'locked' WHERE id = $1`, [users.omer]);
   assert.equal((await me(cookie)).status, 401);
+});
+
+// Logging in twice in the same browser must not leave the first session alive after logout.
+test('logging in again replaces the previous session of the same browser', async () => {
+  const firstCookie = await login('dana');
+  const secondCookie = await login('dana', firstCookie);
+
+  assert.equal((await me(firstCookie)).status, 401);
+  assert.equal((await me(secondCookie)).status, 200);
+
+  await fetch(`${origin}/logout`, { method: 'POST', headers: { Cookie: secondCookie } });
+  const { rowCount } = await control.query(
+    `SELECT 1 FROM "${schema}".sessions WHERE user_id = $1`,
+    [users.dana],
+  );
+  assert.equal(rowCount, 0);
 });

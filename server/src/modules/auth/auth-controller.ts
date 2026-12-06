@@ -1,5 +1,6 @@
 import type { CookieOptions, Request, Response } from 'express';
 import { config } from '../../config.ts';
+import { audit } from '../../lib/audit.ts';
 import { SESSION_COOKIE_NAME } from '../../constants.ts';
 import { authenticatedUser, sessionIdFromCookie, type AuthUser } from '../../lib/auth.ts';
 import { requiredText } from '../../lib/validate.ts';
@@ -37,14 +38,22 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   const user = await authService.findUserByLogin(username, password, role);
   if (!user) {
+    await audit(null, 'login.failed');
     res.status(401).json({ error: 'Wrong username or password' });
     return;
+  }
+
+  // Logging in again in the same browser replaces its cookie, so drop the old session too.
+  const previousSessionId = sessionIdFromCookie(req);
+  if (previousSessionId !== null) {
+    await authService.deleteSession(previousSessionId);
   }
 
   const sessionId = await authService.createSession(user.id, remember);
   // Without "Keep me logged in" there is no maxAge, so the browser drops the cookie when it closes.
   const maxAge = remember ? authService.sessionLifetimeMs(true) : undefined;
   res.cookie(SESSION_COOKIE_NAME, sessionId, { ...cookieOptions, maxAge });
+  await audit(user.id, 'login.succeeded');
   res.json({ data: { user } });
 }
 
@@ -54,6 +63,7 @@ export async function logout(req: Request, res: Response): Promise<void> {
     await authService.deleteSession(sessionId);
   }
   res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
+  await audit(authenticatedUser(req).id, 'logout');
   res.status(204).end();
 }
 

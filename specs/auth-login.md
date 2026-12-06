@@ -35,7 +35,7 @@ The server signs the user in only if all of these hold: the username exists, the
 
 The password is checked in SQL with pgcrypto, the same way the seed hashes it: `password_hash = crypt($2, password_hash)`.
 
-On success the server creates a row in `sessions` (a new random `id`, the `user_id`, and `expires_at`, see Cookie) and sets the `sid` cookie to that `id`.
+On success the server creates a row in `sessions` (a new random `id`, the `user_id`, and `expires_at`, see Cookie) and sets the `sid` cookie to that `id`. If the browser already sent a `sid` (someone logs in again in the same browser), that old session row is deleted first, so a later logout leaves no session behind.
 
 Responses:
 
@@ -47,6 +47,14 @@ Responses:
 ### `POST /api/auth/logout`
 
 Signed-in users (`requireAuth`). Deletes this session's row from `sessions` and clears the `sid` cookie. Returns `204` with no body.
+
+### Audit events
+
+Through the shared `audit(actorId, event)` helper (`specs/shared-contracts.md`):
+
+- `login.succeeded`, actor = the user who logged in.
+- `login.failed`, actor = `null` (the username may not exist, and looking it up would add a query just for the log).
+- `logout`, actor = the user who logged out.
 
 ### `GET /api/auth/me`
 
@@ -135,6 +143,8 @@ API (this task):
 - [ ] After logout, the session row is gone and the old `sid` gets 401.
 - [ ] An expired session returns 401.
 - [ ] Locking a user makes their existing session return 401.
+- [ ] Logging in twice in the same browser and then logging out leaves no session row for that browser.
+- [ ] Login success, login failure and logout each call `audit()` with the event above.
 - [ ] The server does not start when `SESSION_TTL_HOURS` or `REMEMBER_ME_DAYS` is not a positive number.
 - [ ] A customer gets 403 on an admin route; the admin gets through.
 - [ ] Passwords are stored hashed, never in plain text.
