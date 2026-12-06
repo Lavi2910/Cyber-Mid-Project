@@ -69,6 +69,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
+      # The shared ESLint config and its plugins are installed at the repo root.
+      - run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -97,6 +100,7 @@ jobs:
     env:
       DATABASE_URL: postgres://bastion:bastion@localhost:5432/bastion_test
       NODE_ENV: test
+      SEED_USER_PASSWORD: ci-test-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -104,6 +108,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
+      # The shared ESLint config and its plugins are installed at the repo root.
+      - run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -118,4 +125,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: cp .env.example .env
       - run: docker compose build
