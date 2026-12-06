@@ -21,7 +21,7 @@ Every signed-in customer page shares one layout: the training notice on top, a d
 
 No new endpoints.
 
-- "Log out" calls slice A's `POST /api/auth/logout` through `client/src/api.ts`.
+- "Log out" calls slice A's `POST /api/auth/logout` through `client/src/lib/api.ts`.
 
 ## Database
 
