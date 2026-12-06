@@ -10,7 +10,6 @@ type Ticket = {
 };
 
 type TicketSummary = Ticket & { updatedAt: Date };
-type TicketCreation = { ticket: Ticket; created: boolean };
 
 type TicketMessage = {
   id: number;
@@ -21,10 +20,6 @@ type TicketMessage = {
 };
 
 type TicketThread = Ticket & { messages: TicketMessage[] };
-type TicketReplyResult =
-  | { status: 'created' | 'replayed'; message: TicketMessage }
-  | { status: 'not-found' }
-  | { status: 'conflict' };
 
 export async function listTickets(userId: number): Promise<TicketSummary[]> {
   const result = await db.query<TicketSummary>(
@@ -87,16 +82,15 @@ async function insertMessage(
   ticketId: number,
   actor: AuthUser,
   body: string,
-  requestId: string | null = null,
 ): Promise<TicketMessage> {
   const {
     rows: [message],
   } = await client.query<TicketMessage>(
-    `INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at, reply_request_id)
-     VALUES ($1, $2, $3, $4, clock_timestamp(), $5)
+    `INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at)
+     VALUES ($1, $2, $3, $4, clock_timestamp())
      RETURNING id, (SELECT display_name FROM users WHERE id = $2) AS "authorName",
                is_staff AS "isStaff", body, created_at AS "createdAt"`,
-    [ticketId, actor.id, actor.role === 'admin', body, requestId],
+    [ticketId, actor.id, actor.role === 'admin', body],
   );
 
   await client.query(
@@ -112,78 +106,35 @@ export async function createTicket(
   actor: AuthUser,
   subject: string,
   body: string,
-  requestId: string | null,
-): Promise<TicketCreation | null> {
-  const result = await inTransaction<TicketCreation | null>(async (client) => {
+): Promise<Ticket> {
+  const ticket = await inTransaction(async (client) => {
     const {
       rows: [ticket],
     } = await client.query<Ticket>(
-      `INSERT INTO tickets (user_id, subject, creation_request_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (user_id, creation_request_id) DO NOTHING
-       RETURNING id, subject, status`,
-      [actor.id, subject, requestId],
+      'INSERT INTO tickets (user_id, subject) VALUES ($1, $2) RETURNING id, subject, status',
+      [actor.id, subject],
     );
-    if (ticket) {
-      await insertMessage(client, ticket.id, actor, body);
-      return { ticket, created: true };
-    }
-
-    // A separate statement can see the transaction that won a concurrent insert.
-    const {
-      rows: [original],
-    } = await client.query<Ticket & { initialBody: string }>(
-      `SELECT id, subject, status,
-              (SELECT body FROM ticket_messages WHERE ticket_id = tickets.id ORDER BY id LIMIT 1)
-                AS "initialBody"
-       FROM tickets
-       WHERE user_id = $1 AND creation_request_id = $2`,
-      [actor.id, requestId],
-    );
-    if (!original || original.subject !== subject || original.initialBody !== body) return null;
-    return {
-      ticket: { id: original.id, subject: original.subject, status: original.status },
-      created: false,
-    };
+    await insertMessage(client, ticket.id, actor, body);
+    return ticket;
   });
-  if (result?.created) await audit(actor.id, 'ticket.created');
-  return result;
+  await audit(actor.id, 'ticket.created');
+  return ticket;
 }
 
 export async function replyToTicket(
   id: number,
   actor: AuthUser,
   body: string,
-  requestId: string | null,
-): Promise<TicketReplyResult> {
-  const result = await inTransaction<TicketReplyResult>(async (client) => {
+): Promise<TicketMessage | null> {
+  const message = await inTransaction(async (client) => {
     // Serialize replies to the same ticket before assigning their activity timestamps.
     const { rowCount } = await client.query(
       'SELECT id FROM tickets WHERE id = $1 AND (user_id = $2 OR $3::boolean) FOR UPDATE',
       [id, actor.id, actor.role === 'admin'],
     );
-    if (!rowCount) return { status: 'not-found' };
-
-    if (requestId !== null) {
-      const {
-        rows: [original],
-      } = await client.query<TicketMessage>(
-        `SELECT messages.id, authors.display_name AS "authorName",
-                messages.is_staff AS "isStaff", messages.body, messages.created_at AS "createdAt"
-         FROM ticket_messages AS messages
-         JOIN users AS authors ON authors.id = messages.author_id
-         WHERE messages.ticket_id = $1 AND messages.author_id = $2 AND messages.reply_request_id = $3`,
-        [id, actor.id, requestId],
-      );
-      if (original) {
-        if (original.body !== body) return { status: 'conflict' };
-        return { status: 'replayed', message: original };
-      }
-    }
-
-    const message = await insertMessage(client, id, actor, body, requestId);
-    return { status: 'created', message };
+    if (!rowCount) return null;
+    return insertMessage(client, id, actor, body);
   });
-  if (result.status === 'created') await audit(actor.id, 'ticket.replied');
-  return result;
+  if (message) await audit(actor.id, 'ticket.replied');
+  return message;
 }

@@ -1,14 +1,8 @@
 import type { Request, Response } from 'express';
-import { MAX_TICKET_ID, TICKET_REQUEST_ID_PATTERN } from '../../constants.ts';
+import { MAX_TICKET_ID } from '../../constants.ts';
 import { authenticatedUser } from '../../lib/auth.ts';
 import { parsePositiveId, requiredText } from '../../lib/validate.ts';
 import * as ticketsService from './tickets-service.ts';
-
-function optionalRequestId(value: unknown): string | null | undefined {
-  if (value === undefined) return null;
-  if (typeof value === 'string' && TICKET_REQUEST_ID_PATTERN.test(value)) return value;
-  return undefined;
-}
 
 export async function list(req: Request, res: Response): Promise<void> {
   const data = await ticketsService.listTickets(authenticatedUser(req).id);
@@ -23,22 +17,8 @@ export async function create(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const requestId = optionalRequestId(req.body.requestId);
-  if (requestId === undefined) {
-    res.status(400).json({ error: 'Invalid ticket request ID' });
-    return;
-  }
-  const result = await ticketsService.createTicket(
-    authenticatedUser(req),
-    subject,
-    body,
-    requestId,
-  );
-  if (!result) {
-    res.status(409).json({ error: 'Ticket request ID was already used with different content' });
-    return;
-  }
-  res.status(result.created ? 201 : 200).json({ data: result.ticket });
+  const data = await ticketsService.createTicket(authenticatedUser(req), subject, body);
+  res.status(201).json({ data });
 }
 
 export async function detail(req: Request<{ id: string }>, res: Response): Promise<void> {
@@ -69,19 +49,10 @@ export async function reply(req: Request<{ id: string }>, res: Response): Promis
     return;
   }
 
-  const requestId = optionalRequestId(req.body.requestId);
-  if (requestId === undefined) {
-    res.status(400).json({ error: 'Invalid ticket request ID' });
-    return;
-  }
-  const result = await ticketsService.replyToTicket(id, authenticatedUser(req), body, requestId);
-  if (result.status === 'not-found') {
+  const data = await ticketsService.replyToTicket(id, authenticatedUser(req), body);
+  if (!data) {
     res.status(404).json({ error: 'Ticket not found' });
     return;
   }
-  if (result.status === 'conflict') {
-    res.status(409).json({ error: 'Ticket request ID was already used with different content' });
-    return;
-  }
-  res.status(result.status === 'created' ? 201 : 200).json({ data: result.message });
+  res.status(201).json({ data });
 }

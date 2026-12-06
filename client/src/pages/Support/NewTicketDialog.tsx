@@ -1,98 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API } from '../../constants.ts';
-import { pendingSubmission } from './pending-submission.ts';
-import { isTicket, supportRequest } from './support-api.ts';
-import { describeError } from './support-types.ts';
-import type { Ticket } from './support-types.ts';
+import { api } from '../../lib/api.ts';
+import { describeError, type Ticket } from './support-types.ts';
 
 type NewTicketDialogProps = {
-  open: boolean;
-  userId: number;
-  onSessionError: (error: unknown) => boolean;
   onDismiss: () => void;
-  onCreated: (ticket: Ticket, dialogWasOpen: boolean) => void;
+  onCreated: (ticket: Ticket) => void;
 };
 
-export function NewTicketDialog({
-  open,
-  userId,
-  onSessionError,
-  onDismiss,
-  onCreated,
-}: NewTicketDialogProps) {
+export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const pending = useRef(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [createdId, setCreatedId] = useState<number | null>(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!open) return;
     const dialog = dialogRef.current;
     dialog?.showModal();
     return () => dialog?.close();
-  }, [open]);
+  }, []);
 
   function dismiss() {
-    if (!pending.current) {
-      setSubject('');
-      setBody('');
-      setError(null);
-      setCreatedId(null);
-    }
+    if (saving) return;
     dialogRef.current?.close();
     onDismiss();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const draft = { subject: subject.trim(), body: body.trim() };
-    if (!draft.subject || !draft.body || pending.current) return;
-    pending.current = true;
+    if (saving || !subject.trim() || !body.trim()) return;
     setSaving(true);
-    setError(null);
-    setCreatedId(null);
+    setError('');
 
     try {
-      const submission = await pendingSubmission(userId, API.tickets, [draft.subject, draft.body]);
-      const ticket = await supportRequest(API.tickets, isTicket, {
+      const ticket = await api<Ticket>(API.tickets, {
         method: 'POST',
-        body: { ...draft, requestId: submission.requestId },
+        body: { subject: subject.trim(), body: body.trim() },
       });
-      submission.complete();
-      const dialogWasOpen = dialogRef.current?.open === true;
-      setSubject('');
-      setBody('');
-      if (!dialogWasOpen) setCreatedId(ticket.id);
+      if (!ticket?.id) throw new Error('The server returned an invalid ticket.');
       dialogRef.current?.close();
-      onCreated(ticket, dialogWasOpen);
+      onCreated(ticket);
     } catch (error: unknown) {
-      if (!onSessionError(error)) setError(describeError(error));
+      setError(describeError(error));
     } finally {
-      pending.current = false;
       setSaving(false);
     }
-  }
-
-  if (!open) {
-    if (error) {
-      return (
-        <p className="support-error support-create-notice" role="alert">
-          Could not create the ticket. {error} Open New ticket to retry.
-        </p>
-      );
-    }
-    if (saving || createdId !== null) {
-      return (
-        <p className="support-muted support-create-notice" role="status">
-          {saving ? 'Creating ticket…' : `Ticket #${createdId} was created.`}
-        </p>
-      );
-    }
-    return null;
   }
 
   return (
@@ -105,7 +58,7 @@ export function NewTicketDialog({
         dismiss();
       }}
     >
-      <form className="support-dialog-form" onSubmit={submit} aria-busy={saving}>
+      <form onSubmit={submit} aria-busy={saving}>
         <h2 id="new-ticket-heading">New ticket</h2>
         <label htmlFor="new-ticket-subject">Subject</label>
         <input
@@ -130,15 +83,11 @@ export function NewTicketDialog({
           </p>
         )}
         <div className="support-actions">
-          <button
-            className="support-button support-button-secondary"
-            type="button"
-            onClick={dismiss}
-          >
-            {saving ? 'Close' : 'Cancel'}
+          <button className="support-secondary" type="button" onClick={dismiss} disabled={saving}>
+            Cancel
           </button>
           <button
-            className="support-button support-button-primary"
+            className="support-primary"
             type="submit"
             disabled={saving || !subject.trim() || !body.trim()}
           >

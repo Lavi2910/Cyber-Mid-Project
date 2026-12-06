@@ -25,7 +25,7 @@ Anyone on the team can clone the repo, copy `.env.example` to `.env`, run `docke
 
 `/api/auth/me` is added now so the client's login guard works with `DEV_USER_ID`. Login and logout come with the auth feature.
 
-Any other path under `/api` returns `404 { error: "Not found" }`. The shared error handler returns `413 { error: "Request body is too large" }` when Express rejects an oversized JSON body. Unexpected errors are logged on the server and return `500 { error: "Something went wrong" }` without a stack trace.
+Any other path under `/api` returns `404 { error: "Not found" }`. Any thrown error returns `500 { error: "Something went wrong" }` and is logged on the server, without the stack trace in the response.
 
 ## Database
 

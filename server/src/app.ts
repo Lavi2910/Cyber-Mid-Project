@@ -22,17 +22,6 @@ app.use('/api', (_req, res) => {
 // Express 5 sends errors from async routes here too, so routes need no try/catch.
 // The 4 arguments are what tell Express this is the error handler.
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  if (
-    err instanceof Error &&
-    'type' in err &&
-    err.type === 'entity.too.large' &&
-    'status' in err &&
-    err.status === 413
-  ) {
-    res.status(413).json({ error: 'Request body is too large' });
-    return;
-  }
-
   // Express rejects malformed JSON and route encoding before calling route handlers.
   if (
     (err instanceof SyntaxError || err instanceof URIError) &&

@@ -12,10 +12,9 @@ export class ApiError extends Error {
   }
 }
 
-export type ApiOptions = {
+type ApiOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
-  signal?: AbortSignal;
 };
 
 // Usage: const { user } = await api<{ user: User }>(API.me);
@@ -27,7 +26,6 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       credentials: 'include',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal,
     });
   } catch {
     throw new ApiError('Cannot reach the server', 0);
@@ -37,12 +35,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     return undefined as T;
   }
 
-  const json: { data?: T; error?: string } | null = await response.json().catch(() => null);
+  const json: { data?: T; error?: string } = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new ApiError(json?.error ?? 'Something went wrong', response.status);
+    throw new ApiError(json.error ?? 'Something went wrong', response.status);
   }
-  if (json?.data == null) {
-    throw new ApiError('Could not read the server response', response.status);
-  }
-  return json.data;
+  return json.data as T;
 }

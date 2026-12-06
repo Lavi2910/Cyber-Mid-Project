@@ -6,9 +6,7 @@ export type Ticket = {
   status: TicketStatus;
 };
 
-export type TicketSummary = Ticket & {
-  updatedAt: string | null;
-};
+export type TicketSummary = Ticket & { updatedAt: string | null };
 
 export type TicketMessage = {
   id: number;
@@ -18,16 +16,7 @@ export type TicketMessage = {
   createdAt: string | null;
 };
 
-export type TicketDetails = Ticket & {
-  messages: TicketMessage[];
-};
-
-export type TicketReply = {
-  body: string;
-  sending: boolean;
-  error: string | null;
-  sentMessages: TicketMessage[];
-};
+export type TicketDetails = Ticket & { messages: TicketMessage[] };
 
 export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';

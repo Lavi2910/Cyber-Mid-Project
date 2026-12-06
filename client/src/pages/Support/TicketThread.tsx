@@ -1,114 +1,105 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API } from '../../constants.ts';
-import { isTicketDetails, supportRequest } from './support-api.ts';
+import { api } from '../../lib/api.ts';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
-import { describeError } from './support-types.ts';
-import type { TicketDetails, TicketReply } from './support-types.ts';
-
-type ThreadState = {
-  ticket: TicketDetails | null;
-  completedRevision: number | null;
-  error: string | null;
-};
+import { describeError, type TicketDetails, type TicketMessage } from './support-types.ts';
 
 type TicketThreadProps = {
   ticketId: number;
-  revision: number;
-  onRefresh: () => void;
-  onSessionError: (error: unknown) => boolean;
-  reply: TicketReply;
-  onReplyChange: (body: string) => void;
-  onReplySubmit: () => void;
+  onReplying: (replying: boolean) => void;
+  onReplySaved: () => void;
 };
 
-export function TicketThread({
-  ticketId,
-  revision,
-  onRefresh,
-  onSessionError,
-  reply,
-  onReplyChange,
-  onReplySubmit,
-}: TicketThreadProps) {
-  const [{ ticket, completedRevision, error }, setState] = useState<ThreadState>({
-    ticket: null,
-    completedRevision: null,
-    error: null,
-  });
-  const loading = completedRevision !== revision;
-  const { body, sending, error: replyError, sentMessages } = reply;
+export function TicketThread({ ticketId, onReplying, onReplySaved }: TicketThreadProps) {
+  const [ticket, setTicket] = useState<TicketDetails | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [reply, setReply] = useState('');
+  const [replyError, setReplyError] = useState('');
+  const [sending, setSending] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
-  const loadedMessages = ticket?.messages ?? [];
-  const loadedIds = new Set(loadedMessages.map((message) => message.id));
-  const messages = [
-    ...loadedMessages,
-    ...sentMessages.filter((message) => !loadedIds.has(message.id)),
-  ];
 
   useEffect(() => {
     let active = true;
-    supportRequest(API.ticket(ticketId), isTicketDetails)
-      .then((ticket) => {
-        if (active) setState({ ticket, completedRevision: revision, error: null });
+    api<TicketDetails>(API.ticket(ticketId))
+      .then((data) => {
+        if (data?.id !== ticketId || !Array.isArray(data.messages)) {
+          throw new Error('The server returned an invalid conversation.');
+        }
+        if (active) setTicket(data);
       })
       .catch((error: unknown) => {
-        if (active && !onSessionError(error)) {
-          setState((current) => ({
-            ...current,
-            completedRevision: revision,
-            error: describeError(error),
-          }));
-        }
+        if (active) setLoadError(describeError(error));
       });
     return () => {
       active = false;
     };
-  }, [ticketId, revision, onSessionError]);
+  }, [ticketId]);
 
   useEffect(() => {
     const messages = messagesRef.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
-  }, [messages.length]);
+  }, [ticket?.messages.length]);
 
-  if (!ticket && loading) {
+  async function sendReply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const body = reply.trim();
+    if (!ticket || ticket.status !== 'open' || !body || sending) return;
+
+    setSending(true);
+    onReplying(true);
+    setReplyError('');
+    try {
+      const message = await api<TicketMessage>(API.ticketMessages(ticket.id), {
+        method: 'POST',
+        body: { body },
+      });
+      if (!message?.id) throw new Error('The server returned an invalid reply.');
+      setTicket({ ...ticket, messages: [...ticket.messages, message] });
+      setReply('');
+      onReplySaved();
+    } catch (error: unknown) {
+      setReplyError(describeError(error));
+    } finally {
+      setSending(false);
+      onReplying(false);
+    }
+  }
+
+  if (loadError) {
     return (
-      <p className="support-panel support-placeholder" role="status">
+      <p className="support-panel support-thread-note support-error" role="alert">
+        Could not load the conversation. {loadError}
+      </p>
+    );
+  }
+
+  if (!ticket) {
+    return (
+      <p className="support-panel support-thread-note" role="status">
         Loading conversation…
       </p>
     );
   }
 
-  const loadError = !loading && error !== null && (
-    <div className="support-list-note">
-      <p className="support-error" role="alert">
-        {ticket ? 'Could not refresh the conversation.' : 'Could not load the conversation.'}{' '}
-        {error}
-      </p>
-      <button className="support-button support-button-secondary" type="button" onClick={onRefresh}>
-        Retry conversation
-      </button>
-    </div>
-  );
-
-  if (!ticket) {
-    return <div className="support-panel">{loadError}</div>;
-  }
-
+  const openedAt = ticket.messages[0]?.createdAt;
   return (
     <section className="support-panel support-thread" aria-labelledby="ticket-subject">
       <header className="support-thread-header">
         <div>
-          <p className="support-ticket-reference">Ticket #{ticket.id}</p>
           <h2 id="ticket-subject">{ticket.subject}</h2>
+          <small>
+            Ticket #{ticket.id}
+            {openedAt && (
+              <>
+                {' '}
+                · Opened <TicketTime value={openedAt} />
+              </>
+            )}
+          </small>
         </div>
         <TicketStatusBadge status={ticket.status} />
       </header>
-      {loading && (
-        <p className="support-list-note support-muted" role="status">
-          Refreshing conversation…
-        </p>
-      )}
-      {loadError}
+
       <div
         ref={messagesRef}
         className="support-messages"
@@ -116,59 +107,60 @@ export function TicketThread({
         aria-label="Conversation messages"
         tabIndex={0}
       >
-        {messages.length === 0 ? (
-          <p className="support-muted">There are no messages on this ticket yet.</p>
+        {ticket.messages.length === 0 ? (
+          <p>There are no messages on this ticket yet.</p>
         ) : (
           <ol aria-live="polite">
-            {messages.map((message) => (
+            {ticket.messages.map((message) => (
               <li key={message.id} className="support-message" data-staff={message.isStaff}>
-                <div className="support-message-meta">
-                  <strong>{message.authorName}</strong>
-                  {message.isStaff && <span className="support-staff-label">Support staff</span>}
-                  <TicketTime value={message.createdAt} includeTime />
-                </div>
+                {message.isStaff && <small>{message.authorName} · Bastion support</small>}
                 <p>{message.body}</p>
               </li>
             ))}
           </ol>
         )}
       </div>
-      <form
-        className="support-reply"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onReplySubmit();
-        }}
-        aria-busy={sending}
-      >
-        <label htmlFor="ticket-reply">Reply</label>
-        <textarea
-          id="ticket-reply"
-          rows={3}
-          placeholder="Write a reply…"
-          value={body}
-          onChange={(event) => onReplyChange(event.target.value)}
-          readOnly={sending}
-          required
-        />
-        {replyError && (
-          <p className="support-error" role="alert">
-            Could not send the reply. {replyError}
-          </p>
-        )}
-        <div className="support-actions support-reply-actions">
-          <button className="support-button support-button-secondary" type="button" disabled>
-            Attach file
-          </button>
-          <button
-            className="support-button support-button-primary"
-            type="submit"
-            disabled={sending || !body.trim()}
-          >
-            {sending ? 'Sending…' : 'Send reply'}
-          </button>
-        </div>
-      </form>
+
+      {ticket.status === 'closed' ? (
+        <p className="support-reply">This ticket is closed.</p>
+      ) : (
+        <form className="support-reply" onSubmit={sendReply} aria-busy={sending}>
+          <label htmlFor="ticket-reply">Reply</label>
+          <div className="support-formatting" role="group" aria-label="Message formatting">
+            <button type="button" disabled aria-label="Bold">
+              <strong>B</strong>
+            </button>
+            <button type="button" disabled aria-label="Italic">
+              <i>I</i>
+            </button>
+            <button type="button" disabled aria-label="Insert link">
+              ↗
+            </button>
+          </div>
+          <textarea
+            id="ticket-reply"
+            rows={3}
+            placeholder="Write a message"
+            value={reply}
+            onChange={(event) => setReply(event.target.value)}
+            readOnly={sending}
+            required
+          />
+          {replyError && (
+            <p className="support-error" role="alert">
+              Could not send the reply. {replyError}
+            </p>
+          )}
+          <div className="support-actions">
+            <button className="support-attachment" type="button" disabled>
+              Attach file
+            </button>
+            <button className="support-primary" type="submit" disabled={sending || !reply.trim()}>
+              {sending ? 'Sending…' : 'Send'}
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

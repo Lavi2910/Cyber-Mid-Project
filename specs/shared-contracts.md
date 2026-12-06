@@ -50,8 +50,8 @@ export async function audit(actorId: number | null, event: string): Promise<void
 
 - Success: `res.json({ data })`. No body: `res.status(204).end()`.
 - Error: `res.status(code).json({ error: "Short message" })`.
-- Codes: `400` bad input, `401` not logged in, `403` not allowed, `404` not found (also for other users' data), `413` request body over the configured limit, `500` anything unexpected.
-- The shared error handler in `server/src/app.ts` returns JSON for known request errors. It logs unexpected errors and returns `500 { error: "Something went wrong" }`. No stack traces to the client.
+- Codes: `400` bad input, `401` not logged in, `403` not allowed, `404` not found (also for other users' data), `500` anything unexpected.
+- One error handler in `server/src/app.ts` catches thrown errors, logs them and returns `500 { error: "Something went wrong" }`. No stack traces to the client.
 - The client helper `client/src/lib/api.ts` returns `data`, or throws an `Error` with the `error` message.
 
 ## Folder layout (from the split doc)
