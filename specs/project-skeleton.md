@@ -93,11 +93,14 @@ In Docker the server builds its `DATABASE_URL` from the `POSTGRES_*` values (hos
 
 CORS: the server allows requests with cookies only from `CLIENT_ORIGIN`.
 
+Docker publishes the `db`, `server` and `client` ports on `127.0.0.1` only, so other machines on the same network can't reach the dev stack (which logs anyone in as `DEV_USER_ID`).
+
 ## CI
 
 - The `client` and `server` jobs also run `npm ci` at the root, because the shared ESLint config lives there.
 - The `server` job sets `SEED_USER_PASSWORD`, so `npm run migrate` can run the seeds.
-- The `docker-compose` job copies `.env.example` to `.env` before `docker compose build`.
+- The `docker-compose` job copies `.env.example` to `.env`, starts everything on an empty database with `docker compose up --wait`, and checks that `/api/health` and the client answer (a smoke test). On failure it prints the container logs.
+- The `server` service has a Docker healthcheck on `/api/health`, so `--wait` knows when migrations are done and the API is up.
 
 ## Libraries
 
