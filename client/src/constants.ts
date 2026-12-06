@@ -2,9 +2,11 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  transactions: '/transactions',
 };
 
 // API paths the client calls, passed to api(). Each slice adds its own endpoints.
 export const API = {
   me: '/auth/me',
+  transactions: '/transactions',
 };

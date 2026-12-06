@@ -3,14 +3,15 @@ import { RequireAuth } from './components/RequireAuth/RequireAuth.tsx';
 import { ROUTES } from './constants.ts';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
+import { TransactionsPage } from './pages/Transactions/TransactionsPage.tsx';
 
 // Every page of the app is listed here.
 export const router = createBrowserRouter([
   { path: ROUTES.home, element: <HomePage /> },
   { path: ROUTES.login, element: <LoginPage /> },
   {
-    // Signed-in pages go in children (the AppShell layout route and its pages).
+    // The AppShell layout will wrap signed-in pages once it lands.
     element: <RequireAuth />,
-    children: [],
+    children: [{ path: ROUTES.transactions, element: <TransactionsPage /> }],
   },
 ]);
