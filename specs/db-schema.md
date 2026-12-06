@@ -25,6 +25,7 @@ db/
     002_accounts.sql   (B) accounts, payees, transactions
     003_history.sql    (C) statements
     004_support.sql    (D) tickets, ticket_messages, audit_log
+    005_ticket_creation_request.sql (D) deduplicate new ticket submissions
   seeds/
     001_auth.sql
     002_accounts.sql
@@ -121,14 +122,15 @@ The runner applies migrations in number order, then seeds in number order. Forei
 
 **tickets**
 
-| Column     | Type                         | Notes                                  |
-| ---------- | ---------------------------- | -------------------------------------- |
-| id         | INTEGER PK                   | 4417, 4390, 4312, 4421 from the design |
-| user_id    | INTEGER NOT NULL → users.id  | customer who opened it                 |
-| subject    | TEXT NOT NULL                |                                        |
-| status     | TEXT NOT NULL DEFAULT 'open' | `open` or `closed`                     |
-| created_at | TIMESTAMPTZ                  |                                        |
-| updated_at | TIMESTAMPTZ                  | last message time, for sorting         |
+| Column              | Type                         | Notes                                  |
+| ------------------- | ---------------------------- | -------------------------------------- |
+| id                  | INTEGER PK                   | 4417, 4390, 4312, 4421 from the design |
+| user_id             | INTEGER NOT NULL → users.id  | customer who opened it                 |
+| subject             | TEXT NOT NULL                |                                        |
+| status              | TEXT NOT NULL DEFAULT 'open' | `open` or `closed`                     |
+| created_at          | TIMESTAMPTZ                  |                                        |
+| updated_at          | TIMESTAMPTZ                  | last message time, for sorting         |
+| creation_request_id | UUID                         | optional key, unique per user          |
 
 **ticket_messages**
 

@@ -6,7 +6,7 @@ import type { Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 
-type Actor = 'owner' | 'other' | 'admin';
+type Actor = 'owner' | 'other' | 'admin' | 'retryOwner' | 'retryOther';
 type Ticket = { id: number; subject: string; status: string };
 type TicketItem = Ticket & { updatedAt: string };
 type Message = {
@@ -23,7 +23,13 @@ assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 
 const schema = `cmp19_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
-const actorIds: Record<Actor, number> = { owner: 1, other: 2, admin: 3 };
+const actorIds: Record<Actor, number> = {
+  owner: 1,
+  other: 2,
+  admin: 3,
+  retryOwner: 4,
+  retryOther: 5,
+};
 let appServer: Server | undefined;
 let appDb: pg.Pool | undefined;
 let useActor: (actor: Actor | null) => void;
@@ -45,7 +51,7 @@ before(async () => {
   useActor = (actor) => {
     config.devUserId = actor === null ? null : actorIds[actor];
   };
-  for (const name of ['001_auth.sql', '004_support.sql']) {
+  for (const name of ['001_auth.sql', '004_support.sql', '005_ticket_creation_request.sql']) {
     const migration = await readFile(
       new URL(`../../../../db/migrations/${name}`, import.meta.url),
       'utf8',
@@ -56,8 +62,10 @@ before(async () => {
     `INSERT INTO users (id, username, password_hash, display_name, role)
      VALUES ($1, 'owner', 'test-only', 'Ticket Owner', 'customer'),
             ($2, 'other', 'test-only', 'Other Customer', 'customer'),
-            ($3, 'staff', 'test-only', 'Support Agent', 'admin')`,
-    [actorIds.owner, actorIds.other, actorIds.admin],
+            ($3, 'staff', 'test-only', 'Support Agent', 'admin'),
+            ($4, 'retry_owner', 'test-only', 'Retry Customer', 'customer'),
+            ($5, 'retry_other', 'test-only', 'Another Retry Customer', 'customer')`,
+    [actorIds.owner, actorIds.other, actorIds.admin, actorIds.retryOwner, actorIds.retryOther],
   );
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');
@@ -148,6 +156,40 @@ test('creating a ticket or replying with an oversized JSON body returns 413', as
     assert.equal(response.status, 413);
     assert.deepEqual(response.json, { error: 'Request body is too large' });
   }
+});
+
+test('retrying ticket creation returns the original ticket and only creates one message', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('retryOwner');
+  const input = { subject: 'Retried ticket', body: 'Original message', requestId: randomUUID() };
+  const invalid = await request('', { ...input, requestId: 'invalid' });
+  assert.equal(invalid.status, 400);
+
+  const responses = await Promise.all([request<Ticket>('', input), request<Ticket>('', input)]);
+  const created = responses.find((response) => response.status === 201);
+  assert.ok(created);
+  const ticket = created.json.data;
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 201]);
+  for (const response of responses) assert.deepEqual(response.json.data, ticket);
+
+  const replay = await request<Ticket>('', input);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.json.data, ticket);
+  const thread = await request<Thread>(`/${ticket.id}`);
+  assert.deepEqual(
+    thread.json.data.messages.map((message) => message.body),
+    [input.body],
+  );
+  assert.equal(audit.mock.callCount(), 1);
+
+  const conflict = await request('', { ...input, body: 'Different message' });
+  assert.equal(conflict.status, 409);
+  assert.equal(audit.mock.callCount(), 1);
+
+  useActor('retryOther');
+  const other = await request<Ticket>('', input);
+  assert.equal(other.status, 201);
+  assert.notEqual(other.json.data.id, ticket.id);
 });
 
 test('owners and admins can open and reply, with server-derived staff flags and activity order', async (t) => {

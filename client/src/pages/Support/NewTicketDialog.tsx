@@ -14,6 +14,7 @@ type NewTicketDialogProps = {
 export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
+  const submission = useRef<{ subject: string; body: string; requestId: string } | null>(null);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
@@ -29,6 +30,7 @@ export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogP
 
   function dismiss() {
     if (!pending.current) {
+      submission.current = null;
       setSubject('');
       setBody('');
       setError(null);
@@ -40,7 +42,14 @@ export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogP
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!subject.trim() || !body.trim() || pending.current) return;
+    const draft = { subject: subject.trim(), body: body.trim() };
+    if (!draft.subject || !draft.body || pending.current) return;
+    const previous = submission.current;
+    const request =
+      previous?.subject === draft.subject && previous.body === draft.body
+        ? previous
+        : { ...draft, requestId: crypto.randomUUID() };
+    submission.current = request;
     pending.current = true;
     setSaving(true);
     setError(null);
@@ -49,9 +58,11 @@ export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogP
     try {
       const ticket = await api<Ticket>(API.tickets, {
         method: 'POST',
-        body: { subject: subject.trim(), body: body.trim() },
+        body: request,
       });
+      if (!Number.isSafeInteger(ticket?.id)) throw new Error('Could not read the server response');
       const dialogWasOpen = dialogRef.current?.open === true;
+      submission.current = null;
       setSubject('');
       setBody('');
       if (!dialogWasOpen) setCreatedId(ticket.id);

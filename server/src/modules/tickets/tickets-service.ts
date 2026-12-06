@@ -10,6 +10,7 @@ type Ticket = {
 };
 
 type TicketSummary = Ticket & { updatedAt: Date };
+type TicketCreation = { ticket: Ticket; created: boolean };
 
 type TicketMessage = {
   id: number;
@@ -106,19 +107,42 @@ export async function createTicket(
   actor: AuthUser,
   subject: string,
   body: string,
-): Promise<Ticket> {
-  const ticket = await inTransaction(async (client) => {
+  requestId: string | null,
+): Promise<TicketCreation | null> {
+  const result = await inTransaction<TicketCreation | null>(async (client) => {
     const {
       rows: [ticket],
     } = await client.query<Ticket>(
-      'INSERT INTO tickets (user_id, subject) VALUES ($1, $2) RETURNING id, subject, status',
-      [actor.id, subject],
+      `INSERT INTO tickets (user_id, subject, creation_request_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, creation_request_id) DO NOTHING
+       RETURNING id, subject, status`,
+      [actor.id, subject, requestId],
     );
-    await insertMessage(client, ticket.id, actor, body);
-    return ticket;
+    if (ticket) {
+      await insertMessage(client, ticket.id, actor, body);
+      return { ticket, created: true };
+    }
+
+    // A separate statement can see the transaction that won a concurrent insert.
+    const {
+      rows: [original],
+    } = await client.query<Ticket & { initialBody: string }>(
+      `SELECT id, subject, status,
+              (SELECT body FROM ticket_messages WHERE ticket_id = tickets.id ORDER BY id LIMIT 1)
+                AS "initialBody"
+       FROM tickets
+       WHERE user_id = $1 AND creation_request_id = $2`,
+      [actor.id, requestId],
+    );
+    if (!original || original.subject !== subject || original.initialBody !== body) return null;
+    return {
+      ticket: { id: original.id, subject: original.subject, status: original.status },
+      created: false,
+    };
   });
-  await audit(actor.id, 'ticket.created');
-  return ticket;
+  if (result?.created) await audit(actor.id, 'ticket.created');
+  return result;
 }
 
 export async function replyToTicket(

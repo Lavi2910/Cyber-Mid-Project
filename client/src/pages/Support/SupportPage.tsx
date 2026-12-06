@@ -13,6 +13,7 @@ const EMPTY_REPLY: TicketReply = { body: '', sending: false, error: null, sentMe
 export function SupportPage() {
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [threadRevision, setThreadRevision] = useState(0);
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -48,6 +49,15 @@ export function SupportPage() {
     setCreating(false);
     if (dialogWasOpen) setSelectedId(ticket.id);
     void loadTickets();
+  }
+
+  function refreshThread() {
+    setThreadRevision((revision) => revision + 1);
+  }
+
+  function selectTicket(ticketId: number) {
+    if (ticketId === selectedId) refreshThread();
+    else setSelectedId(ticketId);
   }
 
   function updateReply(ticketId: number, changes: Partial<TicketReply>) {
@@ -146,7 +156,7 @@ export function SupportPage() {
                     className="support-ticket"
                     type="button"
                     aria-pressed={ticket.id === selectedId}
-                    onClick={() => setSelectedId(ticket.id)}
+                    onClick={() => selectTicket(ticket.id)}
                   >
                     <span className="support-ticket-meta">
                       <span className="support-ticket-reference">#{ticket.id}</span>
@@ -171,6 +181,8 @@ export function SupportPage() {
           <TicketThread
             key={selectedId}
             ticketId={selectedId}
+            revision={threadRevision}
+            onRefresh={refreshThread}
             reply={replies[selectedId] ?? EMPTY_REPLY}
             onReplyChange={(body) => updateReply(selectedId, { body })}
             onReplySubmit={() => void sendReply(selectedId)}

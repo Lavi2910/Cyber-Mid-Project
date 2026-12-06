@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { MAX_TICKET_ID } from '../../constants.ts';
+import { MAX_TICKET_ID, TICKET_REQUEST_ID_PATTERN } from '../../constants.ts';
 import { authenticatedUser } from '../../lib/auth.ts';
 import { parsePositiveId, requiredText } from '../../lib/validate.ts';
 import * as ticketsService from './tickets-service.ts';
@@ -17,8 +17,25 @@ export async function create(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const data = await ticketsService.createTicket(authenticatedUser(req), subject, body);
-  res.status(201).json({ data });
+  const requestId: unknown = req.body.requestId;
+  if (
+    requestId !== undefined &&
+    (typeof requestId !== 'string' || !TICKET_REQUEST_ID_PATTERN.test(requestId))
+  ) {
+    res.status(400).json({ error: 'Invalid ticket request ID' });
+    return;
+  }
+  const result = await ticketsService.createTicket(
+    authenticatedUser(req),
+    subject,
+    body,
+    requestId ?? null,
+  );
+  if (!result) {
+    res.status(409).json({ error: 'Ticket request ID was already used with different content' });
+    return;
+  }
+  res.status(result.created ? 201 : 200).json({ data: result.ticket });
 }
 
 export async function detail(req: Request<{ id: string }>, res: Response): Promise<void> {

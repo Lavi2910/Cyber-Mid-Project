@@ -5,24 +5,38 @@ import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { describeError } from './support-types.ts';
 import type { TicketDetails, TicketReply } from './support-types.ts';
 
-type ThreadState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; ticket: TicketDetails };
+type ThreadState = {
+  ticket: TicketDetails | null;
+  completedRevision: number | null;
+  error: string | null;
+};
 
 type TicketThreadProps = {
   ticketId: number;
+  revision: number;
+  onRefresh: () => void;
   reply: TicketReply;
   onReplyChange: (body: string) => void;
   onReplySubmit: () => void;
 };
 
-export function TicketThread({ ticketId, reply, onReplyChange, onReplySubmit }: TicketThreadProps) {
-  const [state, setState] = useState<ThreadState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+export function TicketThread({
+  ticketId,
+  revision,
+  onRefresh,
+  reply,
+  onReplyChange,
+  onReplySubmit,
+}: TicketThreadProps) {
+  const [{ ticket, completedRevision, error }, setState] = useState<ThreadState>({
+    ticket: null,
+    completedRevision: null,
+    error: null,
+  });
+  const loading = completedRevision !== revision;
   const { body, sending, error: replyError, sentMessages } = reply;
   const messagesRef = useRef<HTMLDivElement>(null);
-  const loadedMessages = state.status === 'ready' ? state.ticket.messages : [];
+  const loadedMessages = ticket?.messages ?? [];
   const loadedIds = new Set(loadedMessages.map((message) => message.id));
   const messages = [
     ...loadedMessages,
@@ -33,27 +47,28 @@ export function TicketThread({ ticketId, reply, onReplyChange, onReplySubmit }: 
     let active = true;
     api<TicketDetails>(API.ticket(ticketId))
       .then((ticket) => {
-        if (active) setState({ status: 'ready', ticket });
+        if (active) setState({ ticket, completedRevision: revision, error: null });
       })
       .catch((error: unknown) => {
-        if (active) setState({ status: 'error', message: describeError(error) });
+        if (active) {
+          setState((current) => ({
+            ...current,
+            completedRevision: revision,
+            error: describeError(error),
+          }));
+        }
       });
     return () => {
       active = false;
     };
-  }, [ticketId, attempt]);
+  }, [ticketId, revision]);
 
   useEffect(() => {
     const messages = messagesRef.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
   }, [messages.length]);
 
-  function retry() {
-    setState({ status: 'loading' });
-    setAttempt((current) => current + 1);
-  }
-
-  if (state.status === 'loading') {
+  if (!ticket && loading) {
     return (
       <p className="support-panel support-placeholder" role="status">
         Loading conversation…
@@ -61,20 +76,22 @@ export function TicketThread({ ticketId, reply, onReplyChange, onReplySubmit }: 
     );
   }
 
-  if (state.status === 'error') {
-    return (
-      <div className="support-panel support-placeholder">
-        <p className="support-error" role="alert">
-          Could not load the conversation. {state.message}
-        </p>
-        <button className="support-button support-button-secondary" type="button" onClick={retry}>
-          Retry conversation
-        </button>
-      </div>
-    );
+  const loadError = !loading && error !== null && (
+    <div className="support-list-note">
+      <p className="support-error" role="alert">
+        {ticket ? 'Could not refresh the conversation.' : 'Could not load the conversation.'}{' '}
+        {error}
+      </p>
+      <button className="support-button support-button-secondary" type="button" onClick={onRefresh}>
+        Retry conversation
+      </button>
+    </div>
+  );
+
+  if (!ticket) {
+    return <div className="support-panel">{loadError}</div>;
   }
 
-  const { ticket } = state;
   return (
     <section className="support-panel support-thread" aria-labelledby="ticket-subject">
       <header className="support-thread-header">
@@ -84,6 +101,12 @@ export function TicketThread({ ticketId, reply, onReplyChange, onReplySubmit }: 
         </div>
         <TicketStatusBadge status={ticket.status} />
       </header>
+      {loading && (
+        <p className="support-list-note support-muted" role="status">
+          Refreshing conversation…
+        </p>
+      )}
+      {loadError}
       <div
         ref={messagesRef}
         className="support-messages"
