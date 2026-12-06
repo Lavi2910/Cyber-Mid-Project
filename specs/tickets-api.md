@@ -36,7 +36,7 @@ Use the `tickets` and `ticket_messages` tables from CMP-18 and read `users.displ
 
 - Use a DB transaction to create the ticket and first message together. When adding a reply, insert the message and update `tickets.updated_at` from the reply timestamp in the same transaction. A failed write must roll back both changes.
 - After each successful commit, call the shared `audit()` helper with `ticket.created` or `ticket.replied` and the caller's ID. An audit failure must not change the outcome of the ticket request.
-- Register the routes in the shared Express app and use its existing authentication and error handling.
+- Register the router in the shared Express app. Keep endpoint registration and authentication middleware in `tickets-routes.ts`, request validation and HTTP responses in `tickets-controller.ts`, and ticket operations, queries and audit calls in `tickets-service.ts`.
 
 ## UI
 

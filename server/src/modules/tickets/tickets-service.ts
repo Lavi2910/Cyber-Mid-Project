@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { audit } from '../../lib/audit.ts';
 import type { AuthUser } from '../../lib/auth.ts';
 import { db } from '../../lib/db.ts';
 
@@ -106,7 +107,7 @@ export async function createTicket(
   subject: string,
   body: string,
 ): Promise<Ticket> {
-  return inTransaction(async (client) => {
+  const ticket = await inTransaction(async (client) => {
     const {
       rows: [ticket],
     } = await client.query<Ticket>(
@@ -116,6 +117,8 @@ export async function createTicket(
     await insertMessage(client, ticket.id, actor, body);
     return ticket;
   });
+  await audit(actor.id, 'ticket.created');
+  return ticket;
 }
 
 export async function replyToTicket(
@@ -123,7 +126,7 @@ export async function replyToTicket(
   actor: AuthUser,
   body: string,
 ): Promise<TicketMessage | null> {
-  return inTransaction(async (client) => {
+  const message = await inTransaction(async (client) => {
     // Serialize replies to the same ticket before assigning their activity timestamps.
     const { rowCount } = await client.query(
       'SELECT id FROM tickets WHERE id = $1 AND (user_id = $2 OR $3::boolean) FOR UPDATE',
@@ -132,4 +135,6 @@ export async function replyToTicket(
     if (!rowCount) return null;
     return insertMessage(client, id, actor, body);
   });
+  if (message) await audit(actor.id, 'ticket.replied');
+  return message;
 }
