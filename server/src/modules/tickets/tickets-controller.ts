@@ -4,6 +4,12 @@ import { authenticatedUser } from '../../lib/auth.ts';
 import { parsePositiveId, requiredText } from '../../lib/validate.ts';
 import * as ticketsService from './tickets-service.ts';
 
+function optionalRequestId(value: unknown): string | null | undefined {
+  if (value === undefined) return null;
+  if (typeof value === 'string' && TICKET_REQUEST_ID_PATTERN.test(value)) return value;
+  return undefined;
+}
+
 export async function list(req: Request, res: Response): Promise<void> {
   const data = await ticketsService.listTickets(authenticatedUser(req).id);
   res.json({ data });
@@ -17,11 +23,8 @@ export async function create(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const requestId: unknown = req.body.requestId;
-  if (
-    requestId !== undefined &&
-    (typeof requestId !== 'string' || !TICKET_REQUEST_ID_PATTERN.test(requestId))
-  ) {
+  const requestId = optionalRequestId(req.body.requestId);
+  if (requestId === undefined) {
     res.status(400).json({ error: 'Invalid ticket request ID' });
     return;
   }
@@ -29,7 +32,7 @@ export async function create(req: Request, res: Response): Promise<void> {
     authenticatedUser(req),
     subject,
     body,
-    requestId ?? null,
+    requestId,
   );
   if (!result) {
     res.status(409).json({ error: 'Ticket request ID was already used with different content' });
@@ -66,10 +69,19 @@ export async function reply(req: Request<{ id: string }>, res: Response): Promis
     return;
   }
 
-  const data = await ticketsService.replyToTicket(id, authenticatedUser(req), body);
-  if (!data) {
+  const requestId = optionalRequestId(req.body.requestId);
+  if (requestId === undefined) {
+    res.status(400).json({ error: 'Invalid ticket request ID' });
+    return;
+  }
+  const result = await ticketsService.replyToTicket(id, authenticatedUser(req), body, requestId);
+  if (result.status === 'not-found') {
     res.status(404).json({ error: 'Ticket not found' });
     return;
   }
-  res.status(201).json({ data });
+  if (result.status === 'conflict') {
+    res.status(409).json({ error: 'Ticket request ID was already used with different content' });
+    return;
+  }
+  res.status(result.status === 'created' ? 201 : 200).json({ data: result.message });
 }

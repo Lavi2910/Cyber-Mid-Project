@@ -51,7 +51,12 @@ before(async () => {
   useActor = (actor) => {
     config.devUserId = actor === null ? null : actorIds[actor];
   };
-  for (const name of ['001_auth.sql', '004_support.sql', '005_ticket_creation_request.sql']) {
+  for (const name of [
+    '001_auth.sql',
+    '004_support.sql',
+    '005_ticket_creation_request.sql',
+    '006_ticket_reply_request.sql',
+  ]) {
     const migration = await readFile(
       new URL(`../../../../db/migrations/${name}`, import.meta.url),
       'utf8',
@@ -190,6 +195,35 @@ test('retrying ticket creation returns the original ticket and only creates one 
   const other = await request<Ticket>('', input);
   assert.equal(other.status, 201);
   assert.notEqual(other.json.data.id, ticket.id);
+});
+
+test('retrying a reply returns the original message once for the same ticket and author', async (t) => {
+  useActor('retryOwner');
+  const ticket = await openTicket('Ticket with a retried reply', 'Original message');
+  const path = `/${ticket.id}/messages`;
+  const audit = t.mock.method(console, 'info', () => undefined);
+  const input = { body: 'Retried reply', requestId: randomUUID() };
+  assert.equal((await request(path, { ...input, requestId: null })).status, 400);
+
+  const responses = await Promise.all([
+    request<Message>(path, input),
+    request<Message>(path, input),
+  ]);
+  const original = responses.find((response) => response.status === 201)?.json.data;
+  assert.ok(original);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 201]);
+  for (const response of responses) assert.deepEqual(response.json.data, original);
+  const conflict = await request(path, { ...input, body: 'Different reply' });
+  assert.equal(conflict.status, 409);
+  assert.equal(audit.mock.callCount(), 1);
+
+  useActor('retryOther');
+  assert.equal((await request(path, input)).status, 404);
+  useActor('admin');
+  const adminReply = await request<Message>(path, input);
+  assert.equal(adminReply.status, 201);
+  assert.notEqual(adminReply.json.data.id, original.id);
+  assert.equal(adminReply.json.data.isStaff, true);
 });
 
 test('owners and admins can open and reply, with server-derived staff flags and activity order', async (t) => {

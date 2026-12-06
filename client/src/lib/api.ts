@@ -35,9 +35,12 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     return undefined as T;
   }
 
-  const json: { data?: T; error?: string } = await response.json().catch(() => ({}));
+  const json: { data?: T; error?: string } | null = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(json.error ?? 'Something went wrong', response.status);
+    throw new ApiError(json?.error ?? 'Something went wrong', response.status);
   }
-  return json.data as T;
+  if (json?.data == null) {
+    throw new ApiError('Could not read the server response', response.status);
+  }
+  return json.data;
 }

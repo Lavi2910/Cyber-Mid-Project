@@ -21,6 +21,10 @@ type TicketMessage = {
 };
 
 type TicketThread = Ticket & { messages: TicketMessage[] };
+type TicketReplyResult =
+  | { status: 'created' | 'replayed'; message: TicketMessage }
+  | { status: 'not-found' }
+  | { status: 'conflict' };
 
 export async function listTickets(userId: number): Promise<TicketSummary[]> {
   const result = await db.query<TicketSummary>(
@@ -83,15 +87,16 @@ async function insertMessage(
   ticketId: number,
   actor: AuthUser,
   body: string,
+  requestId: string | null = null,
 ): Promise<TicketMessage> {
   const {
     rows: [message],
   } = await client.query<TicketMessage>(
-    `INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at)
-     VALUES ($1, $2, $3, $4, clock_timestamp())
+    `INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at, reply_request_id)
+     VALUES ($1, $2, $3, $4, clock_timestamp(), $5)
      RETURNING id, (SELECT display_name FROM users WHERE id = $2) AS "authorName",
                is_staff AS "isStaff", body, created_at AS "createdAt"`,
-    [ticketId, actor.id, actor.role === 'admin', body],
+    [ticketId, actor.id, actor.role === 'admin', body, requestId],
   );
 
   await client.query(
@@ -149,16 +154,36 @@ export async function replyToTicket(
   id: number,
   actor: AuthUser,
   body: string,
-): Promise<TicketMessage | null> {
-  const message = await inTransaction(async (client) => {
+  requestId: string | null,
+): Promise<TicketReplyResult> {
+  const result = await inTransaction<TicketReplyResult>(async (client) => {
     // Serialize replies to the same ticket before assigning their activity timestamps.
     const { rowCount } = await client.query(
       'SELECT id FROM tickets WHERE id = $1 AND (user_id = $2 OR $3::boolean) FOR UPDATE',
       [id, actor.id, actor.role === 'admin'],
     );
-    if (!rowCount) return null;
-    return insertMessage(client, id, actor, body);
+    if (!rowCount) return { status: 'not-found' };
+
+    if (requestId !== null) {
+      const {
+        rows: [original],
+      } = await client.query<TicketMessage>(
+        `SELECT messages.id, authors.display_name AS "authorName",
+                messages.is_staff AS "isStaff", messages.body, messages.created_at AS "createdAt"
+         FROM ticket_messages AS messages
+         JOIN users AS authors ON authors.id = messages.author_id
+         WHERE messages.ticket_id = $1 AND messages.author_id = $2 AND messages.reply_request_id = $3`,
+        [id, actor.id, requestId],
+      );
+      if (original) {
+        if (original.body !== body) return { status: 'conflict' };
+        return { status: 'replayed', message: original };
+      }
+    }
+
+    const message = await insertMessage(client, id, actor, body, requestId);
+    return { status: 'created', message };
   });
-  if (message) await audit(actor.id, 'ticket.replied');
-  return message;
+  if (result.status === 'created') await audit(actor.id, 'ticket.replied');
+  return result;
 }

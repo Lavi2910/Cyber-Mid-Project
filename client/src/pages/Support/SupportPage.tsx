@@ -8,7 +8,13 @@ import { describeError } from './support-types.ts';
 import type { Ticket, TicketMessage, TicketReply, TicketSummary } from './support-types.ts';
 import './support.css';
 
-const EMPTY_REPLY: TicketReply = { body: '', sending: false, error: null, sentMessages: [] };
+const EMPTY_REPLY: TicketReply = {
+  body: '',
+  submission: null,
+  sending: false,
+  error: null,
+  sentMessages: [],
+};
 
 export function SupportPage() {
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
@@ -71,16 +77,19 @@ export function SupportPage() {
     const reply = replies[ticketId];
     const body = reply?.body.trim();
     if (!body || pendingReplies.current.has(ticketId)) return;
+    const request =
+      reply.submission?.body === body ? reply.submission : { body, requestId: crypto.randomUUID() };
     pendingReplies.current.add(ticketId);
-    updateReply(ticketId, { sending: true, error: null });
+    updateReply(ticketId, { submission: request, sending: true, error: null });
 
     try {
       const message = await api<TicketMessage>(API.ticketMessages(ticketId), {
         method: 'POST',
-        body: { body },
+        body: request,
       });
       updateReply(ticketId, {
         body: '',
+        submission: null,
         sending: false,
         sentMessages: [...reply.sentMessages, message],
       });
