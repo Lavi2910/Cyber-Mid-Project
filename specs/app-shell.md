@@ -81,6 +81,13 @@ Paths live in `client/src/constants.ts` (or the skeleton's existing constants fi
 
 All five are child routes of the AppShell layout route. API paths stay under `/api`, so they never clash with these.
 
+**Authenticated user context:** AppShell reads the authenticated
+user from `RequireAuth` using `useOutletContext()` and forwards
+the same context through `<Outlet context={context} />`.
+This ensures that all child pages can access the authenticated
+user using `useOutletContext()` without losing the context
+provided by `RequireAuth`.
+
 ## UI
 
 ### Files
