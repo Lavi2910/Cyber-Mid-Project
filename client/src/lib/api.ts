@@ -15,6 +15,7 @@ export class ApiError extends Error {
 type ApiOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  signal?: AbortSignal;
 };
 
 // Usage: const { user } = await api<{ user: User }>(API.me);
@@ -26,6 +27,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       credentials: 'include',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
     });
   } catch {
     throw new ApiError('Cannot reach the server', 0);

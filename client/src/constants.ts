@@ -12,3 +12,5 @@ export const API = {
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
 };
+
+export const TICKET_REPLY_TIMEOUT_MS = 15_000;

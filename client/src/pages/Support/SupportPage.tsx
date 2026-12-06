@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API } from '../../constants.ts';
+import { API, TICKET_REPLY_TIMEOUT_MS } from '../../constants.ts';
 import { api } from '../../lib/api.ts';
 import { NewTicketDialog } from './NewTicketDialog.tsx';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
@@ -59,6 +59,7 @@ export function SupportPage() {
 
   function refreshThread() {
     setThreadRevision((revision) => revision + 1);
+    void loadTickets();
   }
 
   function selectTicket(ticketId: number) {
@@ -79,6 +80,7 @@ export function SupportPage() {
     if (!body || pendingReplies.current.has(ticketId)) return;
     const request =
       reply.submission?.body === body ? reply.submission : { body, requestId: crypto.randomUUID() };
+    const signal = AbortSignal.timeout(TICKET_REPLY_TIMEOUT_MS);
     pendingReplies.current.add(ticketId);
     updateReply(ticketId, { submission: request, sending: true, error: null });
 
@@ -86,6 +88,7 @@ export function SupportPage() {
       const message = await api<TicketMessage>(API.ticketMessages(ticketId), {
         method: 'POST',
         body: request,
+        signal,
       });
       updateReply(ticketId, {
         body: '',
@@ -95,7 +98,10 @@ export function SupportPage() {
       });
       void loadTickets();
     } catch (error: unknown) {
-      updateReply(ticketId, { sending: false, error: describeError(error) });
+      updateReply(ticketId, {
+        sending: false,
+        error: signal.aborted ? 'The request timed out. Try again.' : describeError(error),
+      });
     } finally {
       pendingReplies.current.delete(ticketId);
     }
