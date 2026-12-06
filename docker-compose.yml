@@ -1,5 +1,6 @@
 # Runs the whole app: `cp .env.example .env`, then `docker compose up`.
 # Start over with an empty database: `docker compose down -v`.
+# Ports listen on 127.0.0.1 only: other machines on your network can't reach the dev stack.
 services:
   db:
     image: postgres:16
@@ -8,11 +9,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - '${POSTGRES_PORT}:5432'
+      - '127.0.0.1:${POSTGRES_PORT}:5432'
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
       interval: 2s
       timeout: 5s
       retries: 15
@@ -26,7 +27,7 @@ services:
       # Inside Docker the database host is the "db" service, not localhost.
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     ports:
-      - '${PORT}:${PORT}'
+      - '127.0.0.1:${PORT}:${PORT}'
     volumes:
       # Your local code, so edits reload without rebuilding. node_modules stay the image's own.
       - ./server:/app/server
@@ -35,12 +36,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # Healthy once migrations have run and the API answers (used by `docker compose up --wait` in CI).
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:${PORT}/api/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   client:
     build: ./client
     env_file: .env
     ports:
-      - '${CLIENT_PORT}:${CLIENT_PORT}'
+      - '127.0.0.1:${CLIENT_PORT}:${CLIENT_PORT}'
     volumes:
       - ./client:/app/client
       - /app/client/node_modules

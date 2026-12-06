@@ -6,11 +6,13 @@ on:
   push:
     branches: [main]
 
+# A new push to the same branch cancels the run that is still going.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Rejects branch names that don't follow <type>/<short-name>.
   branch-name:
     name: branch-name
     if: github.event_name == 'pull_request'
@@ -25,67 +27,64 @@ jobs:
             exit 1
           fi
 
+  # Lint and formatting for the whole repo, with the shared root config.
   lint:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
+      - name: Install root tools (ESLint, Prettier)
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
 
-  detect:
-    name: detect
-    runs-on: ubuntu-latest
-    outputs:
-      client: ${{ steps.d.outputs.client }}
-      server: ${{ steps.d.outputs.server }}
-      compose: ${{ steps.d.outputs.compose }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: d
-        # Until the skeleton lands, missing apps are skipped (skipped counts as passing).
-        run: |
-          echo "client=$([ -f client/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "server=$([ -f server/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "compose=$([ -f docker-compose.yml ] || [ -f compose.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
+  # The React app: lint, type check, production build and tests.
   client:
     name: client
-    needs: detect
-    if: needs.detect.outputs.client == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
       # The shared ESLint config and its plugins are installed at the repo root.
-      - run: npm ci
+      - name: Install root tools (ESLint)
+        run: npm ci
         working-directory: .
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test --if-present
+      - name: Install client dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Run tests (if any)
+        run: npm test --if-present
 
+  # The Express API: lint, type check, migrations and seeds on a real Postgres, and tests.
   server:
     name: server
-    needs: detect
-    if: needs.detect.outputs.server == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: server
+    # A throwaway Postgres for this job only.
     services:
       postgres:
         image: postgres:16
@@ -102,28 +101,44 @@ jobs:
       NODE_ENV: test
       SEED_USER_PASSWORD: ci-test-password
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
       # The shared ESLint config and its plugins are installed at the repo root.
-      - run: npm ci
+      - name: Install root tools (ESLint)
+        run: npm ci
         working-directory: .
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run build --if-present
-      - run: npm run migrate --if-present
-      - run: npm test --if-present
+      - name: Install server dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Run migrations and seeds
+        run: npm run migrate
+      - name: Run tests (if any)
+        run: npm test --if-present
 
+  # Smoke test: start the whole stack on an empty database and check that it answers.
   compose:
     name: docker-compose
-    needs: detect
-    if: needs.detect.outputs.compose == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: cp .env.example .env
-      - run: docker compose build
+      - name: Check out the code
+        uses: actions/checkout@v4
+      - name: Create .env from the example
+        run: cp .env.example .env
+      - name: Build and start all containers, wait until healthy
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Check that the API answers
+        run: curl --fail --silent --show-error http://localhost:3000/api/health
+      - name: Check that the client answers
+        run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 --output /dev/null http://localhost:5173
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs
