@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import type { Server } from 'node:http';
+import { after, before, test } from 'node:test';
+import pg from 'pg';
+
+type Actor = 'owner' | 'other' | 'admin';
+type Ticket = { id: number; subject: string; status: string };
+type TicketItem = Ticket & { updatedAt: string };
+type Message = {
+  id: number;
+  authorName: string;
+  isStaff: boolean;
+  body: string;
+  createdAt: string;
+};
+type Thread = Ticket & { messages: Message[] };
+
+const databaseUrl = process.env.DATABASE_URL;
+assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
+
+const schema = `cmp19_${randomUUID().replaceAll('-', '')}`;
+const control = new pg.Pool({ connectionString: databaseUrl });
+const actorIds: Record<Actor, number> = { owner: 1, other: 2, admin: 3 };
+let appServer: Server | undefined;
+let appDb: pg.Pool | undefined;
+let useActor: (actor: Actor | null) => void;
+let origin: string;
+
+before(async () => {
+  await control.query(`CREATE SCHEMA "${schema}"`);
+  const url = new URL(databaseUrl);
+  const options = url.searchParams.get('options');
+  url.searchParams.set('options', `${options ?? ''} -csearch_path=${schema},public`.trim());
+  process.env.DATABASE_URL = url.href;
+  process.env.PORT = '0';
+  process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
+
+  const { db } = await import('../../lib/db.ts');
+  appDb = db;
+  const { config } = await import('../../config.ts');
+  const { app } = await import('../../app.ts');
+  useActor = (actor) => {
+    config.devUserId = actor === null ? null : actorIds[actor];
+  };
+  for (const name of ['001_auth.sql', '004_support.sql']) {
+    const migration = await readFile(
+      new URL(`../../../../db/migrations/${name}`, import.meta.url),
+      'utf8',
+    );
+    await db.query(migration);
+  }
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, display_name, role)
+     VALUES ($1, 'owner', 'test-only', 'Ticket Owner', 'customer'),
+            ($2, 'other', 'test-only', 'Other Customer', 'customer'),
+            ($3, 'staff', 'test-only', 'Support Agent', 'admin')`,
+    [actorIds.owner, actorIds.other, actorIds.admin],
+  );
+  appServer = app.listen(0, '127.0.0.1');
+  await once(appServer, 'listening');
+  const address = appServer.address();
+  assert.ok(address && typeof address !== 'string');
+  origin = `http://127.0.0.1:${address.port}/api/tickets`;
+});
+
+after(async () => {
+  try {
+    if (appServer) {
+      await new Promise<void>((resolve, reject) => {
+        appServer!.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+    await appDb?.end();
+    // The generated schema is dedicated to this test process.
+    await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+  } finally {
+    await control.end();
+    process.env.DATABASE_URL = databaseUrl;
+  }
+});
+
+async function request<T>(path = '', body?: unknown) {
+  const response = await fetch(
+    origin + path,
+    body === undefined
+      ? undefined
+      : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+  );
+  return {
+    status: response.status,
+    json: (await response.json()) as { data: T; error?: string },
+  };
+}
+
+async function openTicket(subject: string, body: string) {
+  const response = await request<Ticket>('', { subject, body });
+  assert.equal(response.status, 201);
+  return response.json.data;
+}
+
+test('all ticket endpoints reject unsigned requests and validate signed-in input', async () => {
+  useActor(null);
+  for (const response of [
+    await request(),
+    await request('', { subject: 'Test', body: 'Body' }),
+    await request('/1'),
+    await request('/1/messages', { body: 'Body' }),
+  ]) {
+    assert.equal(response.status, 401);
+    assert.deepEqual(response.json, { error: 'Not logged in' });
+  }
+
+  useActor('owner');
+  for (const id of ['abc', '0', '-1', '1.5', '2147483648']) {
+    assert.equal((await request(`/${id}`)).status, 400);
+    assert.equal((await request(`/${id}/messages`, { body: 'Reply' })).status, 400);
+  }
+  for (const payload of [{}, { subject: '   ', body: 'x' }, { subject: 'x', body: 10 }]) {
+    assert.equal((await request('', payload)).status, 400);
+  }
+  for (const payload of [{}, { body: '   ' }, { body: ['x'] }]) {
+    assert.equal((await request('/1/messages', payload)).status, 400);
+  }
+});
+
+test('owners and admins can open and reply, with server-derived staff flags and activity order', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const first = await openTicket('First ticket', 'Original message');
+  const second = await openTicket('Second ticket', 'Second message');
+  assert.deepEqual(first, { id: first.id, subject: 'First ticket', status: 'open' });
+  const initialList = (await request<TicketItem[]>()).json.data;
+  assert.deepEqual(
+    initialList.map((ticket) => ticket.id),
+    [second.id, first.id],
+  );
+
+  const initial = await request<Thread>(`/${first.id}`);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.json.data.messages.length, 1);
+  const [original] = initial.json.data.messages;
+  assert.equal(original.authorName, 'Ticket Owner');
+  assert.equal(original.body, 'Original message');
+  assert.equal(original.isStaff, false);
+  assert.equal(new Date(original.createdAt).toISOString(), original.createdAt);
+
+  useActor('other');
+  const otherTicket = await openTicket('Other customer ticket', 'Other body');
+  assert.deepEqual(
+    (await request<TicketItem[]>()).json.data.map(({ id }) => id),
+    [otherTicket.id],
+  );
+  const denied = await request(`/${first.id}`);
+  const missing = await request('/2147483647');
+  assert.deepEqual(denied, missing);
+  assert.equal(denied.status, 404);
+  const deniedReply = await request(`/${first.id}/messages`, { body: 'Denied' });
+  assert.deepEqual(deniedReply, denied);
+
+  useActor('admin');
+  assert.deepEqual((await request()).json, { data: [] });
+  assert.deepEqual(await request(`/${first.id}`), initial);
+  const staff = await request<Message>(`/${first.id}/messages`, {
+    body: 'Staff reply',
+    isStaff: false,
+  });
+  assert.equal(staff.status, 201);
+  assert.equal(staff.json.data.authorName, 'Support Agent');
+  assert.equal(staff.json.data.isStaff, true);
+
+  useActor('owner');
+  await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [first.id]);
+  const replies = await Promise.all([
+    request<Message>(`/${first.id}/messages`, { body: 'Owner reply', isStaff: true }),
+    request<Message>(`/${first.id}/messages`, { body: 'Follow-up' }),
+  ]);
+  for (const reply of replies) {
+    assert.equal(reply.status, 201);
+    assert.equal(reply.json.data.isStaff, false);
+  }
+  const final = (await request<Thread>(`/${first.id}`)).json.data;
+  assert.equal(final.status, 'closed');
+  assert.deepEqual(final.messages.slice(0, 2), [original, staff.json.data]);
+  assert.deepEqual(
+    final.messages
+      .slice(2)
+      .map(({ id }) => id)
+      .sort((a, b) => a - b),
+    replies.map(({ json }) => json.data.id).sort((a, b) => a - b),
+  );
+  const latest = (await request<TicketItem[]>()).json.data;
+  assert.deepEqual(
+    latest.map(({ id }) => id),
+    [first.id, second.id],
+  );
+  assert.equal(latest[0].updatedAt, final.messages.at(-1)?.createdAt);
+  assert.deepEqual(
+    audit.mock.calls.map(({ arguments: [, entry] }) => entry),
+    [
+      { actorId: actorIds.owner, event: 'ticket.created' },
+      { actorId: actorIds.owner, event: 'ticket.created' },
+      { actorId: actorIds.other, event: 'ticket.created' },
+      { actorId: actorIds.admin, event: 'ticket.replied' },
+      { actorId: actorIds.owner, event: 'ticket.replied' },
+      { actorId: actorIds.owner, event: 'ticket.replied' },
+    ],
+  );
+});
+
+test('failed database writes roll back, while a failed audit leaves the ticket committed', async (t) => {
+  useActor('owner');
+  const db = appDb!;
+  const audit = t.mock.method(console, 'info', () => {
+    throw new Error('Audit sink unavailable in test');
+  });
+  t.mock.method(console, 'error', () => undefined);
+  const created = await openTicket('Audit failure fixture', 'Stored despite audit failure');
+  assert.equal(audit.mock.callCount(), 1);
+  assert.equal((await request(`/${created.id}`)).status, 200);
+
+  await db.query("ALTER TABLE ticket_messages ADD CHECK (body <> 'reject first message')");
+  const failedCreate = await request('', {
+    subject: 'Roll back this ticket',
+    body: 'reject first message',
+  });
+  assert.equal(failedCreate.status, 500);
+  assert.deepEqual(failedCreate.json, { error: 'Something went wrong' });
+  assert.equal(
+    (await db.query("SELECT id FROM tickets WHERE subject = 'Roll back this ticket'")).rowCount,
+    0,
+  );
+
+  const {
+    rows: [fixture],
+  } = await db.query<{ id: number }>(
+    "INSERT INTO tickets (user_id, subject) VALUES ($1, 'Rollback reply fixture') RETURNING id",
+    [actorIds.owner],
+  );
+  await db.query(
+    "ALTER TABLE tickets ADD CHECK (subject <> 'Rollback reply fixture' OR updated_at = created_at)",
+  );
+  const failedReply = await request(`/${fixture.id}/messages`, { body: 'Roll back this message' });
+  assert.equal(failedReply.status, 500);
+  assert.equal((await request<Thread>(`/${fixture.id}`)).json.data.messages.length, 0);
+  assert.equal(audit.mock.callCount(), 1);
+});

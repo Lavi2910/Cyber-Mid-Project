@@ -31,3 +31,13 @@ After adding a library, rebuild the images: `docker compose up --build`.
 From the repo root, once: `npm install`. Then `npm run lint` and `npm run format`. See CONTRIBUTING.md.
 
 Specs are in `specs/`, rules for AI agents in AGENTS.md.
+
+## Support tickets API
+
+With the CMP-18 migrations applied, authenticated callers can list and create
+tickets at `/api/tickets`, read a thread at `/api/tickets/:id`, and post a reply
+at `/api/tickets/:id/messages`. Lists show the caller's own tickets. Admins can
+read and reply to any ticket and their messages are marked as staff replies.
+
+Run `npm test` from `server/` with `DATABASE_URL` set to a local test database.
+The Tickets API tests create and clean up their own database schema.

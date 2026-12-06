@@ -9,6 +9,7 @@
     "dev": "node --env-file-if-exists=../.env --watch src/index.ts",
     "start": "node --env-file-if-exists=../.env src/index.ts",
     "migrate": "node --env-file-if-exists=../.env src/scripts/migrate.ts",
+    "test": "node --env-file-if-exists=../.env --test \"src/**/*.test.ts\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
