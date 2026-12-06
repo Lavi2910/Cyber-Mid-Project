@@ -123,6 +123,8 @@ Every dependency in any `package.json` is listed here with why we use it. Add a 
 | prettier               | root (dev)           | Formats code the same way for everyone (`npm run format`)  |
 | express                | server               | HTTP server and routing                                    |
 | pg                     | server               | PostgreSQL client, for raw SQL queries                     |
+| cookie-parser          | server               | Reads the `sid` login cookie into `req.cookies`            |
+| @types/cookie-parser   | server (dev)         | TypeScript types for cookie-parser                         |
 | @types/express         | server (dev)         | TypeScript types for Express                               |
 | @types/pg              | server (dev)         | TypeScript types for pg                                    |
 | @types/node            | server (dev)         | TypeScript types for Node                                  |

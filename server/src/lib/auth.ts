@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config.ts';
-import { db } from './db.ts';
+import { SESSION_COOKIE_NAME } from '../constants.ts';
+import { findUserById, findUserBySession } from '../modules/auth/auth-service.ts';
 
 export type AuthUser = {
   id: number;
@@ -18,18 +19,19 @@ declare global {
   }
 }
 
-async function findUserById(id: number): Promise<AuthUser | null> {
-  const result = await db.query<AuthUser>(
-    'SELECT id, username, display_name AS "displayName", role FROM users WHERE id = $1',
-    [id],
-  );
-  return result.rows[0] ?? null;
+export function sessionIdFromCookie(req: Request): string | null {
+  const value: unknown = req.cookies?.[SESSION_COOKIE_NAME];
+  return typeof value === 'string' && value !== '' ? value : null;
 }
 
-// Day 0 stub: acts as the DEV_USER_ID user. The real version (auth-login spec)
-// reads the sid cookie first; the signature stays the same.
+// A valid sid cookie wins. Without one, DEV_USER_ID (if set) stands in so teammates can work
+// until the Login page is merged; then this fallback is removed (see specs/auth-login.md).
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const user = config.devUserId === null ? null : await findUserById(config.devUserId);
+  const sessionId = sessionIdFromCookie(req);
+  let user = sessionId === null ? null : await findUserBySession(sessionId);
+  if (!user && config.devUserId !== null) {
+    user = await findUserById(config.devUserId);
+  }
   if (!user) {
     res.status(401).json({ error: 'Not logged in' });
     return;
