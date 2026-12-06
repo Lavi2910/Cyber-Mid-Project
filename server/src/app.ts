@@ -22,9 +22,15 @@ app.use('/api', (_req, res) => {
 // Express 5 sends errors from async routes here too, so routes need no try/catch.
 // The 4 arguments are what tell Express this is the error handler.
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  // express.json() throws this when the request body is not valid JSON.
-  if (err instanceof SyntaxError && 'status' in err && err.status === 400) {
-    res.status(400).json({ error: 'Invalid JSON' });
+  // Express rejects malformed JSON and route encoding before calling route handlers.
+  if (
+    (err instanceof SyntaxError || err instanceof URIError) &&
+    'status' in err &&
+    err.status === 400
+  ) {
+    res
+      .status(400)
+      .json({ error: err instanceof URIError ? 'Invalid URL parameter' : 'Invalid JSON' });
     return;
   }
   console.error(err);

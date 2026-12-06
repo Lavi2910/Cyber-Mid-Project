@@ -3,8 +3,8 @@ CREATE TABLE tickets (
     user_id INTEGER NOT NULL REFERENCES users(id),
     subject TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
-    created_at TIMESTAMPTZ DEFAULT now(),
-    updated_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE ticket_messages (
@@ -13,7 +13,7 @@ CREATE TABLE ticket_messages (
     author_id INTEGER NOT NULL REFERENCES users(id),
     is_staff BOOLEAN NOT NULL DEFAULT false,
     body TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE audit_log (

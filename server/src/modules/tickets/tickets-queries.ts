@@ -8,14 +8,14 @@ type Ticket = {
   status: 'open' | 'closed';
 };
 
-type TicketSummary = Ticket & { updatedAt: Date | null };
+type TicketSummary = Ticket & { updatedAt: Date };
 
 type TicketMessage = {
   id: number;
   authorName: string;
   isStaff: boolean;
   body: string;
-  createdAt: Date | null;
+  createdAt: Date;
 };
 
 type TicketThread = Ticket & { messages: TicketMessage[] };
@@ -25,7 +25,7 @@ export async function listTickets(userId: number): Promise<TicketSummary[]> {
     `SELECT id, subject, status, updated_at AS "updatedAt"
      FROM tickets
      WHERE user_id = $1
-     ORDER BY updated_at DESC NULLS LAST, id DESC`,
+     ORDER BY updated_at DESC, id DESC`,
     [userId],
   );
   return result.rows;
@@ -50,7 +50,7 @@ export async function getTicket(id: number, actor: AuthUser): Promise<TicketThre
      JOIN tickets ON tickets.id = messages.ticket_id
      JOIN users AS authors ON authors.id = messages.author_id
      WHERE tickets.id = $1 AND (tickets.user_id = $2 OR $3::boolean)
-     ORDER BY messages.created_at ASC NULLS LAST, messages.id ASC`,
+     ORDER BY messages.created_at ASC, messages.id ASC`,
     access,
   );
   return { ...ticket, messages };

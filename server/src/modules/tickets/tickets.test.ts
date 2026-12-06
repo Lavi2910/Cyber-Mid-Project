@@ -122,6 +122,14 @@ test('all ticket endpoints reject unsigned requests and validate signed-in input
     assert.equal((await request(`/${id}`)).status, 400);
     assert.equal((await request(`/${id}/messages`, { body: 'Reply' })).status, 400);
   }
+  const malformedEncoding = '/%E0%A4';
+  for (const response of [
+    await request(malformedEncoding),
+    await request(`${malformedEncoding}/messages`, { body: 'Reply' }),
+  ]) {
+    assert.equal(response.status, 400);
+    assert.deepEqual(response.json, { error: 'Invalid URL parameter' });
+  }
   for (const payload of [{}, { subject: '   ', body: 'x' }, { subject: 'x', body: 10 }]) {
     assert.equal((await request('', payload)).status, 400);
   }
@@ -250,4 +258,22 @@ test('failed database writes roll back, while a failed audit leaves the ticket c
   assert.equal(failedReply.status, 500);
   assert.equal((await request<Thread>(`/${fixture.id}`)).json.data.messages.length, 0);
   assert.equal(audit.mock.callCount(), 1);
+});
+
+test('tickets and messages require timestamps', async (t) => {
+  t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const { id } = await openTicket('Required timestamps fixture', 'Original message');
+  const db = appDb!;
+
+  await assert.rejects(db.query('UPDATE tickets SET created_at = NULL WHERE id = $1', [id]), {
+    code: '23502',
+  });
+  await assert.rejects(db.query('UPDATE tickets SET updated_at = NULL WHERE id = $1', [id]), {
+    code: '23502',
+  });
+  await assert.rejects(
+    db.query('UPDATE ticket_messages SET created_at = NULL WHERE ticket_id = $1', [id]),
+    { code: '23502' },
+  );
 });
