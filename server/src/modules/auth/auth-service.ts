@@ -47,13 +47,15 @@ export async function createSession(userId: number, remember: boolean): Promise<
   return sessionId;
 }
 
-// Expired sessions are ignored here, so they stop working right away.
+// Expired sessions and locked users are ignored here, so they stop working right away.
 export async function findUserBySession(sessionId: string): Promise<AuthUser | null> {
   const result = await db.query<AuthUser>(
     `SELECT ${USER_COLUMNS}
      FROM sessions
      JOIN users ON users.id = sessions.user_id
-     WHERE sessions.id = $1 AND sessions.expires_at > now()`,
+     WHERE sessions.id = $1
+       AND sessions.expires_at > now()
+       AND users.status = 'active'`,
     [sessionId],
   );
   return result.rows[0] ?? null;

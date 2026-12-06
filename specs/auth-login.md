@@ -60,7 +60,7 @@ The signatures and `req.user` shape do not change, so no other slice has to chan
 
 - `requireAuth`:
   1. Reads the `sid` cookie.
-  2. Looks up the session with that `id` whose `expires_at` is still in the future, joined to its user.
+  2. Looks up the session with that `id` whose `expires_at` is still in the future and whose user is still `active`. Locking an account stops its existing sessions right away.
   3. If found, sets `req.user = { id, username, displayName, role }` and continues.
   4. If not found and `DEV_USER_ID` is set, loads that user instead (dev fallback, see below).
   5. Otherwise `401` `{ "error": "Not logged in" }`.
@@ -87,7 +87,7 @@ Seed: admin, dana.k, yoav.l, maya.c, omer.s, each with `SEED_USER_PASSWORD` from
 - `Secure` when `COOKIE_SECURE=true` (new env var, `false` in `.env.example` for local http; `true` in production, which runs on https).
 - Without "Keep me logged in": a browser-session cookie (no `Max-Age`, gone when the browser closes). The session row expires after `SESSION_TTL_HOURS`.
 - With it: cookie `Max-Age` and session row both last `REMEMBER_ME_DAYS`.
-- Both values come from env vars (`SESSION_TTL_HOURS` and `REMEMBER_ME_DAYS`, already in `.env.example`).
+- Both values come from env vars (`SESSION_TTL_HOURS` and `REMEMBER_ME_DAYS`, already in `.env.example`). The server checks at startup that both are positive numbers and refuses to start otherwise.
 - Logout clears the cookie with the same name and path.
 
 ## Server files
@@ -100,6 +100,10 @@ Each backend module has three files (team rule):
 - `server/src/lib/auth.ts`: `requireAuth` and `requireAdmin`, using the service to look up the session.
 - `server/src/config.ts`: reads `SESSION_TTL_HOURS`, `REMEMBER_ME_DAYS` and `COOKIE_SECURE`.
 - The `health` module is split the same way (`health-routes.ts`, `health-controller.ts`, `health-service.ts`), with no change to what `GET /api/health` returns.
+
+## Tests
+
+`server/src/modules/auth/auth.test.ts`, an integration test in the same style as the tickets test: log in, check that `/me` returns the user, log out, check that the old cookie gets 401 and the session row is gone. Plus: a locked user's existing session gets 401.
 
 ## Libraries
 
@@ -130,6 +134,8 @@ API (this task):
 - [ ] `GET /api/auth/me` returns the user with the cookie and 401 without it (with `DEV_USER_ID` empty).
 - [ ] After logout, the session row is gone and the old `sid` gets 401.
 - [ ] An expired session returns 401.
+- [ ] Locking a user makes their existing session return 401.
+- [ ] The server does not start when `SESSION_TTL_HOURS` or `REMEMBER_ME_DAYS` is not a positive number.
 - [ ] A customer gets 403 on an admin route; the admin gets through.
 - [ ] Passwords are stored hashed, never in plain text.
 - [ ] With `DEV_USER_ID` set and no cookie, `requireAuth` returns that user; with a valid cookie, the cookie's user wins.

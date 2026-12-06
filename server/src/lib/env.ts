@@ -5,3 +5,13 @@ export function requireEnv(name: string): string {
   }
   return value;
 }
+
+// For counts like hours or days: a typo in .env should stop the server at startup,
+// not cause a 500 on the first login.
+export function requirePositiveNumber(name: string): number {
+  const value = Number(requireEnv(name));
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Env var ${name} must be a positive number.`);
+  }
+  return value;
+}
