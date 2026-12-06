@@ -1,24 +1,8 @@
 import type { Request, Response } from 'express';
+import { MAX_TICKET_ID } from '../../constants.ts';
+import { authenticatedUser } from '../../lib/auth.ts';
+import { parsePositiveId, requiredText } from '../../lib/validate.ts';
 import * as ticketsService from './tickets-service.ts';
-
-const MAX_TICKET_ID = 2_147_483_647;
-
-function authenticatedUser(req: Request) {
-  if (!req.user) throw new Error('Ticket route is missing an authenticated user');
-  return req.user;
-}
-
-function ticketId(value: string): number | null {
-  if (!/^\d+$/.test(value)) return null;
-  const id = Number(value);
-  return id > 0 && id <= MAX_TICKET_ID ? id : null;
-}
-
-function requiredText(input: unknown, key: 'subject' | 'body'): string | null {
-  if (typeof input !== 'object' || input === null || !(key in input)) return null;
-  const value = (input as Record<string, unknown>)[key];
-  return typeof value === 'string' && value.trim() && !value.includes('\0') ? value : null;
-}
 
 export async function list(req: Request, res: Response): Promise<void> {
   const data = await ticketsService.listTickets(authenticatedUser(req).id);
@@ -38,7 +22,7 @@ export async function create(req: Request, res: Response): Promise<void> {
 }
 
 export async function detail(req: Request<{ id: string }>, res: Response): Promise<void> {
-  const id = ticketId(req.params.id);
+  const id = parsePositiveId(req.params.id, MAX_TICKET_ID);
   if (id === null) {
     res.status(400).json({ error: 'Invalid ticket ID' });
     return;
@@ -53,7 +37,7 @@ export async function detail(req: Request<{ id: string }>, res: Response): Promi
 }
 
 export async function reply(req: Request<{ id: string }>, res: Response): Promise<void> {
-  const id = ticketId(req.params.id);
+  const id = parsePositiveId(req.params.id, MAX_TICKET_ID);
   if (id === null) {
     res.status(400).json({ error: 'Invalid ticket ID' });
     return;

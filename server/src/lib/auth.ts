@@ -38,6 +38,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   next();
 }
 
+// Controllers use this after requireAuth has populated the request.
+export function authenticatedUser(req: Request): AuthUser {
+  if (!req.user) throw new Error('Authenticated handler is missing a user');
+  return req.user;
+}
+
 // Runs after requireAuth.
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   if (req.user?.role !== 'admin') {

@@ -76,11 +76,15 @@ For agents: if there is no agreed spec for the task, say so and help write one i
 
 ## Backend (server/)
 
-- One folder per feature: `server/src/modules/<module>/` holding its routes and queries (e.g. `auth/`, `transfers/`). Shared helpers in `server/src/lib/`.
-- Routes stay thin: read the request, call a function, send the response.
+- One folder per feature: `server/src/modules/<module>/` (e.g. `auth/`, `transfers/`). Each module has three files, and each file has one job:
+  - `<module>-routes.ts`: maps each URL to a controller function and its middleware (`requireAuth`, `requireAdmin`). No logic.
+  - `<module>-controller.ts`: reads and validates the request, calls the service, sends the response (and cookies). No SQL.
+  - `<module>-service.ts`: business rules and the parameterized SQL. Never touches `req` or `res`.
+- Shared helpers go in `server/src/lib/` (e.g. `auth.ts`, `db.ts`). Request checks that several modules need, like "is this a positive id", go in `lib/validate.ts` instead of being copied into each controller.
+- Fixed values that are not settings (limits, cookie names, page sizes) go in `server/src/constants.ts`. Settings from env vars go in `server/src/config.ts`.
 - Responses are JSON. Success looks like `{ "data": ... }`. Errors look like `{ "error": "Short message" }` with the right status code (400 bad input, 401 not logged in, 403 not allowed, 404 not found, 500 server error).
 - Wrap async route code so errors reach one central error handler. Never send stack traces to the client.
-- Validate input at the route (required fields, types, ranges) unless the missing check is a planted vulnerability.
+- Validate input in the controller (required fields, types, ranges) unless the missing check is a planted vulnerability.
 
 ## Database (raw SQL)
 
