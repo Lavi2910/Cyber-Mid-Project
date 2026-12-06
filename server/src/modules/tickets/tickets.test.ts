@@ -138,6 +138,18 @@ test('all ticket endpoints reject unsigned requests and validate signed-in input
   }
 });
 
+test('creating a ticket or replying with an oversized JSON body returns 413', async () => {
+  useActor('owner');
+  const body = 'x'.repeat(110 * 1024);
+  for (const response of [
+    await request('', { subject: 'Oversized ticket', body }),
+    await request('/1/messages', { body }),
+  ]) {
+    assert.equal(response.status, 413);
+    assert.deepEqual(response.json, { error: 'Request body is too large' });
+  }
+});
+
 test('owners and admins can open and reply, with server-derived staff flags and activity order', async (t) => {
   const audit = t.mock.method(console, 'info', () => undefined);
   useActor('owner');
