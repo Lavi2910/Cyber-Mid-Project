@@ -34,6 +34,11 @@ export async function login(req: Request, res: Response): Promise<void> {
     res.status(400).json({ error: 'Invalid portal' });
     return;
   }
+  // Optional: missing means "not ticked", but anything other than true/false is a client bug.
+  if (fields.remember !== undefined && typeof fields.remember !== 'boolean') {
+    res.status(400).json({ error: 'Remember must be true or false' });
+    return;
+  }
   const remember = fields.remember === true;
 
   const user = await authService.findUserByLogin(username, password, role);

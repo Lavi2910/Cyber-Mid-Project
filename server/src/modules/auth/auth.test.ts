@@ -140,3 +140,14 @@ test('logging in again replaces the previous session of the same browser', async
   );
   assert.equal(rowCount, 0);
 });
+
+// "remember" must be a real boolean: the text "true" is a client bug, not "ticked".
+test('remember sent as text is rejected', async () => {
+  const response = await fetch(`${origin}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'dana', password, portal: 'customer', remember: 'true' }),
+  });
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { error: 'Remember must be true or false' });
+});

@@ -42,6 +42,7 @@ Responses:
 - `200` `{ "data": { "user": { "id": 100245, "username": "dana.k", "displayName": "Dana Katz", "role": "customer" } } }` and sets the `sid` cookie.
 - `400` `{ "error": "Username and password are required" }` when either is missing or empty.
 - `400` `{ "error": "Invalid portal" }` when `portal` is not `customer` or `admin`.
+- `400` `{ "error": "Remember must be true or false" }` when `remember` is sent but is not a boolean (for example the text `"true"`).
 - `401` `{ "error": "Wrong username or password" }` for every other failure (unknown user, wrong password, role does not match the portal, account not `active`).
 
 ### `POST /api/auth/logout`
@@ -92,7 +93,7 @@ Seed: admin, dana.k, yoav.l, maya.c, omer.s, each with `SEED_USER_PASSWORD` from
 ## Cookie
 
 - Name `sid` (in `server/src/constants.ts`), `HttpOnly`, `SameSite=Lax`, `Path=/`.
-- `Secure` when `COOKIE_SECURE=true` (new env var, `false` in `.env.example` for local http; `true` in production, which runs on https).
+- `Secure` when `COOKIE_SECURE=true` (new env var, `false` in `.env.example` for local http; `true` in production, which runs on https). The server refuses to start unless it is exactly `true` or `false`, so a typo cannot quietly turn `Secure` off.
 - Without "Keep me logged in": a browser-session cookie (no `Max-Age`, gone when the browser closes). The session row expires after `SESSION_TTL_HOURS`.
 - With it: cookie `Max-Age` and session row both last `REMEMBER_ME_DAYS`.
 - Both values come from env vars (`SESSION_TTL_HOURS` and `REMEMBER_ME_DAYS`, already in `.env.example`). The server checks at startup that both are positive numbers and refuses to start otherwise.
@@ -136,6 +137,7 @@ API (this task):
 - [ ] Correct username and password returns 200 and sets an `HttpOnly` `sid` cookie, and a matching row exists in `sessions`.
 - [ ] Wrong password and unknown username both return 401 with the same message.
 - [ ] A missing username or password returns 400.
+- [ ] `remember` sent as anything but `true` or `false` returns 400.
 - [ ] A locked user (omer.s) gets 401 with the normal message.
 - [ ] An admin logging in with `portal: "customer"`, or a customer with `portal: "admin"`, gets 401 with the normal message.
 - [ ] Without "Keep me logged in", `expires_at` is `SESSION_TTL_HOURS` from now and the cookie has no `Max-Age`; with it, both are `REMEMBER_ME_DAYS`.
@@ -145,7 +147,7 @@ API (this task):
 - [ ] Locking a user makes their existing session return 401.
 - [ ] Logging in twice in the same browser and then logging out leaves no session row for that browser.
 - [ ] Login success, login failure and logout each call `audit()` with the event above.
-- [ ] The server does not start when `SESSION_TTL_HOURS` or `REMEMBER_ME_DAYS` is not a positive number.
+- [ ] The server does not start when `SESSION_TTL_HOURS` or `REMEMBER_ME_DAYS` is not a positive number, or `COOKIE_SECURE` is not `true` or `false`.
 - [ ] A customer gets 403 on an admin route; the admin gets through.
 - [ ] Passwords are stored hashed, never in plain text.
 - [ ] With `DEV_USER_ID` set and no cookie, `requireAuth` returns that user; with a valid cookie, the cookie's user wins.

@@ -6,6 +6,15 @@ export function requireEnv(name: string): string {
   return value;
 }
 
+// For on/off settings: only the exact words true or false, so a typo can't silently mean false.
+export function requireBoolean(name: string): boolean {
+  const value = requireEnv(name);
+  if (value !== 'true' && value !== 'false') {
+    throw new Error(`Env var ${name} must be true or false.`);
+  }
+  return value === 'true';
+}
+
 // For counts like hours or days: a typo in .env should stop the server at startup,
 // not cause a 500 on the first login.
 export function requirePositiveNumber(name: string): number {
