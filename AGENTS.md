@@ -76,11 +76,15 @@ For agents: if there is no agreed spec for the task, say so and help write one i
 
 ## Backend (server/)
 
-- One folder per feature: `server/src/modules/<module>/` holding its routes and queries (e.g. `auth/`, `transfers/`). Shared helpers in `server/src/lib/`.
-- Routes stay thin: read the request, call a function, send the response.
+- One folder per feature: `server/src/modules/<module>/` (e.g. `auth/`, `transfers/`). Each module has three files, and each file has one job:
+  - `<module>-routes.ts`: maps each URL to a controller function and its middleware (`requireAuth`, `requireAdmin`). No logic.
+  - `<module>-controller.ts`: reads and validates the request, calls the service, sends the response (and cookies). No SQL.
+  - `<module>-service.ts`: business rules and the parameterized SQL. Never touches `req` or `res`.
+- Shared helpers go in `server/src/lib/` (e.g. `auth.ts`, `db.ts`). Request checks that several modules need, like "is this a positive id", go in `lib/validate.ts` instead of being copied into each controller.
+- Fixed values that are not settings (limits, cookie names, page sizes) go in `server/src/constants.ts`. Settings from env vars go in `server/src/config.ts`.
 - Responses are JSON. Success looks like `{ "data": ... }`. Errors look like `{ "error": "Short message" }` with the right status code (400 bad input, 401 not logged in, 403 not allowed, 404 not found, 500 server error).
 - Wrap async route code so errors reach one central error handler. Never send stack traces to the client.
-- Validate input at the route (required fields, types, ranges) unless the missing check is a planted vulnerability.
+- Validate input in the controller (required fields, types, ranges) unless the missing check is a planted vulnerability.
 
 ## Database (raw SQL)
 
@@ -108,15 +112,28 @@ For agents: if there is no agreed spec for the task, say so and help write one i
 
 Every dependency in any `package.json` is listed here with why we use it. Add a row when you add one, remove it when you remove one.
 
-| Library                | Where      | Why                                                        |
-| ---------------------- | ---------- | ---------------------------------------------------------- |
-| eslint                 | root (dev) | Finds code mistakes (`npm run lint`)                       |
-| @eslint/js             | root (dev) | ESLint's recommended JavaScript rules                      |
-| globals                | root (dev) | Tells ESLint which globals exist in Node and the browser   |
-| eslint-config-prettier | root (dev) | Turns off ESLint rules that clash with Prettier            |
-| typescript             | root (dev) | TypeScript compiler, used for type checks (`tsc --noEmit`) |
-| typescript-eslint      | root (dev) | Lets ESLint read TypeScript and adds its recommended rules |
-| prettier               | root (dev) | Formats code the same way for everyone (`npm run format`)  |
+| Library                | Where                | Why                                                        |
+| ---------------------- | -------------------- | ---------------------------------------------------------- |
+| eslint                 | root (dev)           | Finds code mistakes (`npm run lint`)                       |
+| @eslint/js             | root (dev)           | ESLint's recommended JavaScript rules                      |
+| globals                | root (dev)           | Tells ESLint which globals exist in Node and the browser   |
+| eslint-config-prettier | root (dev)           | Turns off ESLint rules that clash with Prettier            |
+| typescript             | root (dev)           | TypeScript compiler, used for type checks (`tsc --noEmit`) |
+| typescript-eslint      | root (dev)           | Lets ESLint read TypeScript and adds its recommended rules |
+| prettier               | root (dev)           | Formats code the same way for everyone (`npm run format`)  |
+| express                | server               | HTTP server and routing                                    |
+| pg                     | server               | PostgreSQL client, for raw SQL queries                     |
+| @types/express         | server (dev)         | TypeScript types for Express                               |
+| @types/pg              | server (dev)         | TypeScript types for pg                                    |
+| @types/node            | server (dev)         | TypeScript types for Node                                  |
+| typescript             | client, server (dev) | Type checks in each app (`npm run typecheck`)              |
+| react                  | client               | UI library                                                 |
+| react-dom              | client               | Renders React in the browser                               |
+| react-router           | client               | Pages, links and the login guard                           |
+| vite                   | client (dev)         | Dev server with hot reload, and the production build       |
+| @vitejs/plugin-react   | client (dev)         | Lets Vite compile React (JSX)                              |
+| @types/react           | client (dev)         | TypeScript types for React                                 |
+| @types/react-dom       | client (dev)         | TypeScript types for react-dom                             |
 
 ## Git and PRs
 
