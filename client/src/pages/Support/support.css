@@ -368,6 +368,10 @@
   margin-block-start: var(--space-sm);
 }
 
+.support-create-notice {
+  margin-block-end: var(--space-lg);
+}
+
 .support-dialog {
   inline-size: min(32rem, calc(100% - 2 * var(--space-md)));
   max-block-size: calc(100dvh - 2 * var(--space-md));

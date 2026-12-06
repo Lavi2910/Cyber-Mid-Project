@@ -6,26 +6,34 @@ import { describeError } from './support-types.ts';
 import type { Ticket } from './support-types.ts';
 
 type NewTicketDialogProps = {
+  open: boolean;
   onDismiss: () => void;
-  onCreated: (ticket: Ticket) => void;
+  onCreated: (ticket: Ticket, dialogWasOpen: boolean) => void;
 };
 
-export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) {
+export function NewTicketDialog({ open, onDismiss, onCreated }: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!open) return;
     const dialog = dialogRef.current;
     dialog?.showModal();
     return () => dialog?.close();
-  }, []);
+  }, [open]);
 
   function dismiss() {
-    if (pending.current) return;
+    if (!pending.current) {
+      setSubject('');
+      setBody('');
+      setError(null);
+      setCreatedId(null);
+    }
     dialogRef.current?.close();
     onDismiss();
   }
@@ -36,20 +44,43 @@ export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) 
     pending.current = true;
     setSaving(true);
     setError(null);
+    setCreatedId(null);
 
     try {
       const ticket = await api<Ticket>(API.tickets, {
         method: 'POST',
         body: { subject: subject.trim(), body: body.trim() },
       });
+      const dialogWasOpen = dialogRef.current?.open === true;
+      setSubject('');
+      setBody('');
+      if (!dialogWasOpen) setCreatedId(ticket.id);
       dialogRef.current?.close();
-      onCreated(ticket);
+      onCreated(ticket, dialogWasOpen);
     } catch (error: unknown) {
       setError(describeError(error));
     } finally {
       pending.current = false;
       setSaving(false);
     }
+  }
+
+  if (!open) {
+    if (error) {
+      return (
+        <p className="support-error support-create-notice" role="alert">
+          Could not create the ticket. {error} Open New ticket to retry.
+        </p>
+      );
+    }
+    if (saving || createdId !== null) {
+      return (
+        <p className="support-muted support-create-notice" role="status">
+          {saving ? 'Creating ticket…' : `Ticket #${createdId} was created.`}
+        </p>
+      );
+    }
+    return null;
   }
 
   return (
@@ -91,9 +122,8 @@ export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) 
             className="support-button support-button-secondary"
             type="button"
             onClick={dismiss}
-            disabled={saving}
           >
-            Cancel
+            {saving ? 'Close' : 'Cancel'}
           </button>
           <button
             className="support-button support-button-primary"

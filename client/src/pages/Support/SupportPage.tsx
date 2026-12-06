@@ -5,8 +5,10 @@ import { NewTicketDialog } from './NewTicketDialog.tsx';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { TicketThread } from './TicketThread.tsx';
 import { describeError } from './support-types.ts';
-import type { Ticket, TicketSummary } from './support-types.ts';
+import type { Ticket, TicketMessage, TicketReply, TicketSummary } from './support-types.ts';
 import './support.css';
+
+const EMPTY_REPLY: TicketReply = { body: '', sending: false, error: null, sentMessages: [] };
 
 export function SupportPage() {
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
@@ -14,7 +16,9 @@ export function SupportPage() {
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [replies, setReplies] = useState<Record<number, TicketReply>>({});
   const listRequest = useRef(0);
+  const pendingReplies = useRef(new Set<number>());
 
   const loadTickets = useCallback(async () => {
     const request = ++listRequest.current;
@@ -40,10 +44,42 @@ export function SupportPage() {
     };
   }, [loadTickets]);
 
-  function handleCreated(ticket: Ticket) {
+  function handleCreated(ticket: Ticket, dialogWasOpen: boolean) {
     setCreating(false);
-    setSelectedId(ticket.id);
+    if (dialogWasOpen) setSelectedId(ticket.id);
     void loadTickets();
+  }
+
+  function updateReply(ticketId: number, changes: Partial<TicketReply>) {
+    setReplies((current) => ({
+      ...current,
+      [ticketId]: { ...(current[ticketId] ?? EMPTY_REPLY), ...changes },
+    }));
+  }
+
+  async function sendReply(ticketId: number) {
+    const reply = replies[ticketId];
+    const body = reply?.body.trim();
+    if (!body || pendingReplies.current.has(ticketId)) return;
+    pendingReplies.current.add(ticketId);
+    updateReply(ticketId, { sending: true, error: null });
+
+    try {
+      const message = await api<TicketMessage>(API.ticketMessages(ticketId), {
+        method: 'POST',
+        body: { body },
+      });
+      updateReply(ticketId, {
+        body: '',
+        sending: false,
+        sentMessages: [...reply.sentMessages, message],
+      });
+      void loadTickets();
+    } catch (error: unknown) {
+      updateReply(ticketId, { sending: false, error: describeError(error) });
+    } finally {
+      pendingReplies.current.delete(ticketId);
+    }
   }
 
   return (
@@ -64,6 +100,11 @@ export function SupportPage() {
           New ticket
         </button>
       </header>
+      <NewTicketDialog
+        open={creating}
+        onDismiss={() => setCreating(false)}
+        onCreated={handleCreated}
+      />
 
       <div className="support-layout">
         <aside
@@ -130,14 +171,12 @@ export function SupportPage() {
           <TicketThread
             key={selectedId}
             ticketId={selectedId}
-            onReplySaved={() => void loadTickets()}
+            reply={replies[selectedId] ?? EMPTY_REPLY}
+            onReplyChange={(body) => updateReply(selectedId, { body })}
+            onReplySubmit={() => void sendReply(selectedId)}
           />
         )}
       </div>
-
-      {creating && (
-        <NewTicketDialog onDismiss={() => setCreating(false)} onCreated={handleCreated} />
-      )}
     </main>
   );
 }

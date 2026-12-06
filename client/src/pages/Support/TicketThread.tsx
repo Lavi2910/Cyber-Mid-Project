@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { API } from '../../constants.ts';
 import { api } from '../../lib/api.ts';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { describeError } from './support-types.ts';
-import type { TicketDetails, TicketMessage } from './support-types.ts';
+import type { TicketDetails, TicketReply } from './support-types.ts';
 
 type ThreadState =
   | { status: 'loading' }
@@ -13,18 +12,22 @@ type ThreadState =
 
 type TicketThreadProps = {
   ticketId: number;
-  onReplySaved: () => void;
+  reply: TicketReply;
+  onReplyChange: (body: string) => void;
+  onReplySubmit: () => void;
 };
 
-export function TicketThread({ ticketId, onReplySaved }: TicketThreadProps) {
+export function TicketThread({ ticketId, reply, onReplyChange, onReplySubmit }: TicketThreadProps) {
   const [state, setState] = useState<ThreadState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [body, setBody] = useState('');
-  const [sending, setSending] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
-  const pending = useRef(false);
+  const { body, sending, error: replyError, sentMessages } = reply;
   const messagesRef = useRef<HTMLDivElement>(null);
-  const messageCount = state.status === 'ready' ? state.ticket.messages.length : 0;
+  const loadedMessages = state.status === 'ready' ? state.ticket.messages : [];
+  const loadedIds = new Set(loadedMessages.map((message) => message.id));
+  const messages = [
+    ...loadedMessages,
+    ...sentMessages.filter((message) => !loadedIds.has(message.id)),
+  ];
 
   useEffect(() => {
     let active = true;
@@ -43,41 +46,11 @@ export function TicketThread({ ticketId, onReplySaved }: TicketThreadProps) {
   useEffect(() => {
     const messages = messagesRef.current;
     if (messages) messages.scrollTop = messages.scrollHeight;
-  }, [messageCount]);
+  }, [messages.length]);
 
   function retry() {
     setState({ status: 'loading' });
     setAttempt((current) => current + 1);
-  }
-
-  async function sendReply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!body.trim() || pending.current) return;
-    pending.current = true;
-    setSending(true);
-    setReplyError(null);
-
-    try {
-      const message = await api<TicketMessage>(API.ticketMessages(ticketId), {
-        method: 'POST',
-        body: { body: body.trim() },
-      });
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              status: 'ready',
-              ticket: { ...current.ticket, messages: [...current.ticket.messages, message] },
-            }
-          : current,
-      );
-      setBody('');
-      onReplySaved();
-    } catch (error: unknown) {
-      setReplyError(describeError(error));
-    } finally {
-      pending.current = false;
-      setSending(false);
-    }
   }
 
   if (state.status === 'loading') {
@@ -118,11 +91,11 @@ export function TicketThread({ ticketId, onReplySaved }: TicketThreadProps) {
         aria-label="Conversation messages"
         tabIndex={0}
       >
-        {ticket.messages.length === 0 ? (
+        {messages.length === 0 ? (
           <p className="support-muted">There are no messages on this ticket yet.</p>
         ) : (
           <ol aria-live="polite">
-            {ticket.messages.map((message) => (
+            {messages.map((message) => (
               <li key={message.id} className="support-message" data-staff={message.isStaff}>
                 <div className="support-message-meta">
                   <strong>{message.authorName}</strong>
@@ -135,14 +108,21 @@ export function TicketThread({ ticketId, onReplySaved }: TicketThreadProps) {
           </ol>
         )}
       </div>
-      <form className="support-reply" onSubmit={sendReply} aria-busy={sending}>
+      <form
+        className="support-reply"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onReplySubmit();
+        }}
+        aria-busy={sending}
+      >
         <label htmlFor="ticket-reply">Reply</label>
         <textarea
           id="ticket-reply"
           rows={3}
           placeholder="Write a reply…"
           value={body}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => onReplyChange(event.target.value)}
           readOnly={sending}
           required
         />
