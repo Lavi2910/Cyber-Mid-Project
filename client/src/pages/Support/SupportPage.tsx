@@ -94,7 +94,7 @@ export function SupportPage() {
             key={selectedId}
             ticketId={selectedId}
             onReplying={setReplying}
-            onReplySaved={() => void loadTickets()}
+            onTicketChanged={() => void loadTickets()}
           />
         )}
       </div>

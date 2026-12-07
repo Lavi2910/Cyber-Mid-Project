@@ -7,10 +7,10 @@ import { describeError, type TicketDetails, type TicketMessage } from './support
 type TicketThreadProps = {
   ticketId: number;
   onReplying: (replying: boolean) => void;
-  onReplySaved: () => void;
+  onTicketChanged: () => void;
 };
 
-export function TicketThread({ ticketId, onReplying, onReplySaved }: TicketThreadProps) {
+export function TicketThread({ ticketId, onReplying, onTicketChanged }: TicketThreadProps) {
   const [ticket, setTicket] = useState<TicketDetails | null>(null);
   const [loadError, setLoadError] = useState('');
   const [reply, setReply] = useState('');
@@ -56,9 +56,20 @@ export function TicketThread({ ticketId, onReplying, onReplySaved }: TicketThrea
       if (!message?.id) throw new Error('The server returned an invalid reply.');
       setTicket({ ...ticket, messages: [...ticket.messages, message] });
       setReply('');
-      onReplySaved();
+      onTicketChanged();
     } catch (error: unknown) {
       setReplyError(describeError(error));
+      // The ticket may have been closed since this conversation was loaded.
+      try {
+        const current = await api<TicketDetails>(API.ticket(ticket.id));
+        if (current?.id !== ticket.id || !Array.isArray(current.messages)) {
+          throw new Error('The server returned an invalid conversation.', { cause: error });
+        }
+        setTicket(current);
+      } catch {
+        // Keep the existing conversation, draft and original submission error.
+      }
+      onTicketChanged();
     } finally {
       setSending(false);
       onReplying(false);
@@ -121,6 +132,11 @@ export function TicketThread({ ticketId, onReplying, onReplySaved }: TicketThrea
         )}
       </div>
 
+      {replyError && (
+        <p className="support-error" role="alert">
+          Could not send the reply. {replyError}
+        </p>
+      )}
       {ticket.status === 'closed' ? (
         <p className="support-reply">This ticket is closed.</p>
       ) : (
@@ -146,11 +162,6 @@ export function TicketThread({ ticketId, onReplying, onReplySaved }: TicketThrea
             readOnly={sending}
             required
           />
-          {replyError && (
-            <p className="support-error" role="alert">
-              Could not send the reply. {replyError}
-            </p>
-          )}
           <div className="support-actions">
             <button className="support-attachment" type="button" disabled>
               Attach file
