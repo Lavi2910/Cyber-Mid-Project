@@ -84,6 +84,7 @@ Full detail in `specs/auth-login.md`.
 - `POST /api/tickets` body `{ subject, body }` → `201 { data: { id, subject, status } }`. Creates the ticket and its first message.
 - `GET /api/tickets/:id` → `200 { data: { id, subject, status, messages: [{ id, authorName, isStaff, body, createdAt }] } }`. Admins can open any ticket.
 - `POST /api/tickets/:id/messages` body `{ body }` → `201 { data: <message> }`. When an admin posts, `isStaff = true`. This is also how the admin inbox replies.
+  - Approved CMP-19 policy change (Noam, 2026-12-07): replies require an open ticket. An authorized customer or admin receives `409 { error: "Ticket is closed" }` for a closed ticket; no message, ticket update or reply audit event is written. Missing or inaccessible tickets still return `404`. See `specs/tickets-api.md` for transaction and concurrency requirements. The current server still permits closed-ticket replies until this policy is implemented.
 - `GET /api/admin/users?q=` → `200 { data: [{ id, displayName, username, role, status, balanceCents }] }` (the table columns in the design; `balanceCents` is the sum of the customer's accounts). `q` searches username, name and email.
 - `GET /api/admin/stats` → `200 { data: { customers, openTickets, lockedAccounts, transfersToday } }`, matching the design's cards: Customers, Open tickets, Locked accounts, Transfers today.
 - `GET /api/admin/tickets` → `200 { data: [{ id, subject, status, customerName, updatedAt }] }`.
