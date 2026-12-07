@@ -184,7 +184,6 @@ test('owners and admins can open and reply, with server-derived staff flags and 
   assert.equal(staff.json.data.isStaff, true);
 
   useActor('owner');
-  await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [first.id]);
   const replies = await Promise.all([
     request<Message>(`/${first.id}/messages`, { body: 'Owner reply', isStaff: true }),
     request<Message>(`/${first.id}/messages`, { body: 'Follow-up' }),
@@ -194,7 +193,7 @@ test('owners and admins can open and reply, with server-derived staff flags and 
     assert.equal(reply.json.data.isStaff, false);
   }
   const final = (await request<Thread>(`/${first.id}`)).json.data;
-  assert.equal(final.status, 'closed');
+  assert.equal(final.status, 'open');
   assert.deepEqual(final.messages.slice(0, 2), [original, staff.json.data]);
   assert.deepEqual(
     final.messages
@@ -220,6 +219,84 @@ test('owners and admins can open and reply, with server-derived staff flags and 
       { actorId: actorIds.owner, event: 'ticket.replied' },
     ],
   );
+});
+
+test('closed tickets reject owner and admin replies without writes or audit events', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const ticket = await openTicket('Closed ticket fixture', 'Original message');
+  assert.equal((await request<Thread>(`/${ticket.id}`)).json.data.status, 'open');
+  await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [ticket.id]);
+  const beforeThread = await request<Thread>(`/${ticket.id}`);
+  const beforeRows = await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id]);
+  const auditCount = audit.mock.callCount();
+
+  for (const actor of ['owner', 'admin'] as const) {
+    useActor(actor);
+    const response = await request(`/${ticket.id}/messages`, { body: 'Rejected reply' });
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.json, { error: 'Ticket is closed' });
+    assert.deepEqual(await request<Thread>(`/${ticket.id}`), beforeThread);
+  }
+  useActor('other');
+  const denied = await request(`/${ticket.id}/messages`, { body: 'Not mine' });
+  const missing = await request('/2147483647/messages', { body: 'Missing' });
+  assert.equal(denied.status, 404);
+  assert.deepEqual(denied, missing);
+  assert.deepEqual(
+    (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
+    beforeRows.rows,
+  );
+  assert.equal(audit.mock.callCount(), auditCount);
+});
+
+test('a reply waiting for a closure sees the closed status after the closure commits', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const ticket = await openTicket('Concurrent closure fixture', 'Original message');
+  const auditCount = audit.mock.callCount();
+  const closer = await appDb!.connect();
+  let committed = false;
+  try {
+    await closer.query('BEGIN');
+    await closer.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [ticket.id]);
+    const {
+      rows: [{ pid }],
+    } = await closer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    const beforeRows = await closer.query('SELECT * FROM tickets WHERE id = $1', [ticket.id]);
+    const reply = request(`/${ticket.id}/messages`, { body: 'Too late' });
+
+    // Wait for a real database lock wait, rather than assuming request timing.
+    let waiting = false;
+    const deadline = Date.now() + 5000;
+    while (!waiting && Date.now() < deadline) {
+      const {
+        rows: [state],
+      } = await control.query<{ waiting: boolean }>(
+        'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))) AS waiting',
+        [pid],
+      );
+      waiting = state.waiting;
+      if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(waiting, 'Reply must wait for the closure transaction');
+    await closer.query('COMMIT');
+    committed = true;
+    const response = await reply;
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.json, { error: 'Ticket is closed' });
+    const thread = await request<Thread>(`/${ticket.id}`);
+    assert.equal(thread.json.data.status, 'closed');
+    assert.equal(thread.json.data.messages.length, 1);
+    assert.deepEqual(
+      (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
+      beforeRows.rows,
+    );
+    assert.equal(audit.mock.callCount(), auditCount);
+  } finally {
+    if (!committed) await closer.query('ROLLBACK');
+    closer.release();
+  }
 });
 
 test('failed database writes roll back, while a failed audit leaves the ticket committed', async (t) => {
