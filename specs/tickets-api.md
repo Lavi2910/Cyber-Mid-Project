@@ -10,7 +10,7 @@ Customers can list, open and reply to their own support tickets. Admins can read
 
 ## Approved policy change — 2026-12-07
 
-The review of Support in PR #10 found that replies still succeed after a ticket is closed. Fixing this requires changing the Tickets API specification: the previous policy allowed authorized replies to closed tickets. Noam approved rejecting them for both customers and admins on 2026-12-07 and authorized proceeding without further team approval. This specification change does not change the current server behavior; server enforcement remains to be implemented.
+The review of Support in PR #10 found that replies still succeed after a ticket is closed. The previous policy allowed authorized replies to closed tickets. Noam approved rejecting them for both customers and admins on 2026-12-07 and authorized proceeding without further team approval. The server now enforces this policy inside the reply transaction.
 
 ## Out of scope
 
@@ -57,10 +57,10 @@ The Support page consumes all four endpoints. The Admin inbox reuses the detail 
 - [ ] A customer gets the same `404` for reading or replying to another customer's ticket as for a missing ticket. The denied reply changes no rows.
 - [ ] An admin can read another user's ticket and reply while it is open. The response and subsequent detail both show `isStaff: true` for the admin's reply and `isStaff: false` for a customer's reply, regardless of extra client-supplied fields.
 - [ ] The detail lists replies oldest first. A successful reply updates the ticket's activity time and affects its position in the owner's list.
-- [ ] Both an owner and an admin receive `409 { error: "Ticket is closed" }` when replying to a closed ticket. Its messages, status and activity timestamp remain unchanged, and no `ticket.replied` audit event is emitted.
-- [ ] A reply to another customer's closed ticket still returns `404`, not `409`, and changes no rows.
-- [ ] If a customer loads an open ticket, it is then closed, and the customer sends a reply, the server rejects it with `409`. The customer can still read the closed conversation.
-- [ ] If a closure holds the ticket row lock and a reply waits for it, committing the closure causes the waiting reply to return `409` without inserting a message.
+- [x] Both an owner and an admin receive `409 { error: "Ticket is closed" }` when replying to a closed ticket. Its messages, status and activity timestamp remain unchanged, and no `ticket.replied` audit event is emitted.
+- [x] A reply to another customer's closed ticket still returns `404`, not `409`, and changes no rows.
+- [x] If a customer loads an open ticket, it is then closed, and the customer sends a reply, the server rejects it with `409`. The customer can still read the closed conversation.
+- [x] If a closure holds the ticket row lock and a reply waits for it, committing the closure causes the waiting reply to return `409` without inserting a message.
 - [ ] Malformed IDs and missing, non-string or blank required fields return `400` with `{ error }`. Failed writes leave no half-created ticket or reply.
 - [ ] Successful writes emit the corresponding audit event. Audit failures do not fail the request.
 - [ ] The checks can create their own ticket data once the schema and server are available. They do not require the four design tickets.
@@ -68,6 +68,10 @@ The Support page consumes all four endpoints. The Admin inbox reuses the detail 
 ## Scope clarification
 
 Reopening tickets remains out of scope.
+
+## Validation — 2026-12-07
+
+All six Tickets API integration tests passed on a separate local PostgreSQL instance using Node 24. The tests exercise real HTTP requests and SQL, including rejection for owners and admins, unchanged ticket rows and messages, no reply audit event on rejection, unchanged `404` access behavior, and a reply observed waiting on the database row lock until a closure commits. Existing open-ticket reply, input validation, transaction rollback and timestamp checks also passed.
 
 ## References
 
