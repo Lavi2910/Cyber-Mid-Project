@@ -25,11 +25,6 @@ export async function findUserByLogin(
   return result.rows[0] ?? null;
 }
 
-export async function findUserById(id: number): Promise<AuthUser | null> {
-  const result = await db.query<AuthUser>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]);
-  return result.rows[0] ?? null;
-}
-
 // How long a new session lasts, in milliseconds.
 export function sessionLifetimeMs(remember: boolean): number {
   return remember ? config.rememberMeDays * MS_PER_DAY : config.sessionTtlHours * MS_PER_HOUR;

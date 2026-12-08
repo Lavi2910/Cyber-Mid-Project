@@ -24,10 +24,28 @@ assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 const schema = `cmp19_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
 const actorIds: Record<Actor, number> = { owner: 1, other: 2, admin: 3 };
+const password = randomUUID();
+// Each actor logs in once; requests then send that actor's sid cookie like a browser would.
+const cookies: Partial<Record<Actor, string>> = {};
+let currentCookie = '';
 let appServer: Server | undefined;
 let appDb: pg.Pool | undefined;
-let useActor: (actor: Actor | null) => void;
 let origin: string;
+
+function useActor(actor: Actor | null) {
+  currentCookie = actor === null ? '' : (cookies[actor] ?? '');
+}
+
+async function login(username: string, portal: 'customer' | 'admin') {
+  const response = await fetch(`${origin}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, portal }),
+  });
+  assert.equal(response.status, 200);
+  // "sid=<id>; Path=/; HttpOnly; ..." -> "sid=<id>", the part the browser sends back.
+  return (response.headers.get('set-cookie') ?? '').split(';')[0];
+}
 
 before(async () => {
   await control.query(`CREATE SCHEMA "${schema}"`);
@@ -40,11 +58,7 @@ before(async () => {
 
   const { db } = await import('../../lib/db.ts');
   appDb = db;
-  const { config } = await import('../../config.ts');
   const { app } = await import('../../app.ts');
-  useActor = (actor) => {
-    config.devUserId = actor === null ? null : actorIds[actor];
-  };
   for (const name of ['001_auth.sql', '004_support.sql']) {
     const migration = await readFile(
       new URL(`../../../../db/migrations/${name}`, import.meta.url),
@@ -54,16 +68,20 @@ before(async () => {
   }
   await db.query(
     `INSERT INTO users (id, username, password_hash, display_name, role)
-     VALUES ($1, 'owner', 'test-only', 'Ticket Owner', 'customer'),
-            ($2, 'other', 'test-only', 'Other Customer', 'customer'),
-            ($3, 'staff', 'test-only', 'Support Agent', 'admin')`,
-    [actorIds.owner, actorIds.other, actorIds.admin],
+     VALUES ($1, 'owner', crypt($4, gen_salt('bf')), 'Ticket Owner', 'customer'),
+            ($2, 'other', crypt($4, gen_salt('bf')), 'Other Customer', 'customer'),
+            ($3, 'staff', crypt($4, gen_salt('bf')), 'Support Agent', 'admin')`,
+    [actorIds.owner, actorIds.other, actorIds.admin, password],
   );
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');
   const address = appServer.address();
   assert.ok(address && typeof address !== 'string');
-  origin = `http://127.0.0.1:${address.port}/api/tickets`;
+  origin = `http://127.0.0.1:${address.port}/api`;
+
+  cookies.owner = await login('owner', 'customer');
+  cookies.other = await login('other', 'customer');
+  cookies.admin = await login('staff', 'admin');
 });
 
 after(async () => {
@@ -83,16 +101,11 @@ after(async () => {
 });
 
 async function request<T>(path = '', body?: unknown) {
-  const response = await fetch(
-    origin + path,
-    body === undefined
-      ? undefined
-      : {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
-  );
+  const response = await fetch(`${origin}/tickets${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: currentCookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return {
     status: response.status,
     json: (await response.json()) as { data: T; error?: string },

@@ -5,8 +5,6 @@ import { requireBoolean, requireEnv, requirePositiveNumber } from './lib/env.ts'
 export const config = {
   port: Number(requireEnv('PORT')),
   clientOrigin: requireEnv('CLIENT_ORIGIN'),
-  // Empty means no dev user: only real login works.
-  devUserId: process.env.DEV_USER_ID ? Number(process.env.DEV_USER_ID) : null,
   sessionTtlHours: requirePositiveNumber('SESSION_TTL_HOURS'),
   rememberMeDays: requirePositiveNumber('REMEMBER_ME_DAYS'),
   // Secure cookies are only sent over https, so local http needs 'false'.
