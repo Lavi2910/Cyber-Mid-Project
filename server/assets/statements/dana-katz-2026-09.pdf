@@ -1,0 +1,66 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 1593 >>
+stream
+1 1 1 rg 0 0 612 792 re f
+0.07 0.14 0.22 rg 0 638 612 154 re f
+BT /F2 14 Tf 1 1 1 rg 48 746 Td (BASTION BANK) Tj ET
+BT /F2 32 Tf 1 1 1 rg 48 696 Td (Monthly statement) Tj ET
+BT /F1 17 Tf 1 1 1 rg 49 665 Td (September 2026) Tj ET
+0.91 0.96 0.95 rg 48 580 516 30 re f
+BT /F2 11 Tf 0.00 0.35 0.32 rg 61 590 Td (FICTIONAL TRAINING MATERIAL) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 48 543 Td (ACCOUNT HOLDER) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 48 521 Td (Dana Katz) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 335 543 Td (CURRENT ACCOUNT) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 335 521 Td (***-**0245) Tj ET
+BT /F2 20 Tf 0.07 0.14 0.22 rg 48 463 Td (Illustrative activity) Tj ET
+BT /F1 12 Tf 0.30 0.38 0.44 rg 48 442 Td (Sample entries only. Not derived from transaction history.) Tj ET
+0.91 0.96 0.95 rg 48 386 516 30 re f
+BT /F2 10 Tf 0.00 0.35 0.32 rg 60 397 Td (DATE) Tj ET
+BT /F2 10 Tf 0.00 0.35 0.32 rg 181 397 Td (DESCRIPTION) Tj ET
+BT /F2 10 Tf 0.00 0.35 0.32 rg 458 397 Td (AMOUNT \(USD\)) Tj ET
+BT /F1 12 Tf 0.07 0.14 0.22 rg 60 359 Td (2026-09-05) Tj ET
+BT /F1 12 Tf 0.07 0.14 0.22 rg 181 359 Td (Training credit) Tj ET
+BT /F1 12 Tf 0.07 0.14 0.22 rg 458 359 Td (+195.50) Tj ET
+0.91 0.96 0.95 rg 48 341 516 1 re f
+BT /F1 12 Tf 0.07 0.14 0.22 rg 60 314 Td (2026-09-17) Tj ET
+BT /F1 12 Tf 0.07 0.14 0.22 rg 181 314 Td (Sample Stationery) Tj ET
+BT /F1 12 Tf 0.07 0.14 0.22 rg 458 314 Td (-12.75) Tj ET
+0.91 0.96 0.95 rg 48 296 516 1 re f
+BT /F1 10 Tf 0.30 0.38 0.44 rg 48 70 Td (Bastion Bank training sample. Not an official bank record.) Tj ET
+BT /F1 10 Tf 0.30 0.38 0.44 rg 527 70 Td (1 / 1) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Title (Bastion Bank training statement - Dana Katz - September 2026) /Author (Bastion Bank Training) /Subject (Fictional training material) >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000000321 00000 n 
+0000000396 00000 n 
+0000002040 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 7 0 R >>
+startxref
+2202
+%%EOF

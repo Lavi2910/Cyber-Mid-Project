@@ -1,13 +1,20 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { STATEMENTS_CACHE_CONTROL } from './constants.ts';
 import { cors } from './lib/cors.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
+import { statementsRouter } from './modules/statements/statements-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
 import { transactionsRouter } from './modules/transactions/transactions-routes.ts';
 
 export const app = express();
 
+// Apply the private cache policy even to errors from shared middleware.
+app.use('/api/statements', (_req, res, next) => {
+  res.set('Cache-Control', STATEMENTS_CACHE_CONTROL);
+  next();
+});
 app.use(cors);
 app.use(express.json());
 
@@ -16,6 +23,7 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/tickets', ticketsRouter);
 app.use('/api/transactions', transactionsRouter);
+app.use('/api/statements', statementsRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' });

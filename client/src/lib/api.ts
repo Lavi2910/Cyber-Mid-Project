@@ -1,7 +1,9 @@
 // The one way the client talks to the server. Sends the session cookie, sends and
-// reads JSON, returns the response's `data`, and throws ApiError on any error.
+// reads JSON or downloads a PDF, and throws ApiError on request errors.
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env?.VITE_API_URL ?? '';
+const PDF_MEDIA_TYPE = 'application/pdf';
+const PDF_SIGNATURE = '%PDF-';
 
 export class ApiError extends Error {
   status: number;
@@ -17,11 +19,9 @@ type ApiOptions = {
   body?: unknown;
 };
 
-// Usage: const { user } = await api<{ user: User }>(API.me);
-export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  let response: Response;
+async function request(path: string, options: ApiOptions = {}): Promise<Response> {
   try {
-    response = await fetch(`${API_URL}/api${path}`, {
+    return await fetch(`${API_URL}/api${path}`, {
       method: options.method ?? 'GET',
       credentials: 'include',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -30,14 +30,48 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   } catch {
     throw new ApiError('Cannot reach the server', 0);
   }
+}
 
+async function responseError(response: Response): Promise<ApiError> {
+  const json: unknown = await response.json().catch(() => null);
+  const message =
+    json && typeof json === 'object' && 'error' in json && typeof json.error === 'string'
+      ? json.error
+      : 'Something went wrong';
+  return new ApiError(message, response.status);
+}
+
+// Usage: const { user } = await api<{ user: User }>(API.me);
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const response = await request(path, options);
   if (response.status === 204) {
     return undefined as T;
   }
 
-  const json: { data?: T; error?: string } = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new ApiError(json.error ?? 'Something went wrong', response.status);
-  }
+  if (!response.ok) throw await responseError(response);
+
+  const json: { data?: T } = await response.json().catch(() => ({}));
   return json.data as T;
+}
+
+export async function apiBlob(path: string): Promise<Blob> {
+  const response = await request(path);
+  if (!response.ok) throw await responseError(response);
+
+  const invalidPdf = new ApiError('Invalid PDF response', response.status);
+  if (response.status !== 200) throw invalidPdf;
+  const mediaType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (mediaType !== PDF_MEDIA_TYPE) throw invalidPdf;
+
+  const blob = await response.blob().catch(() => {
+    throw new ApiError('Could not read the PDF response', response.status);
+  });
+  // A proxy or upstream error page can carry an incorrect PDF header.
+  if (
+    blob.size <= PDF_SIGNATURE.length ||
+    (await blob.slice(0, PDF_SIGNATURE.length).text()) !== PDF_SIGNATURE
+  ) {
+    throw invalidPdf;
+  }
+  return blob;
 }

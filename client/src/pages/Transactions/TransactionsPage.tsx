@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router';
 import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
+import { MonthlyStatements } from './MonthlyStatements.tsx';
 import { EMPTY_FILTERS, TransactionFilters } from './TransactionFilters.tsx';
 import { parseTransactionPage } from './transactions-response.ts';
 import { TransactionsTable } from './TransactionsTable.tsx';
@@ -11,11 +12,7 @@ import './transactions.css';
 const FIRST_PAGE = 1;
 
 type Request = { filters: FilterValues; page: number };
-type Result =
-  | { status: 'ready'; data: TransactionPage }
-  | { status: 'error'; message: string }
-  | { status: 'signedOut' };
-
+type Result = { status: 'ready'; data: TransactionPage } | { status: 'error'; message: string };
 type Load = { request: Request; result: Result | null };
 
 function transactionsPath({ filters, page }: Request): string {
@@ -38,6 +35,20 @@ export function TransactionsPage() {
     request: { filters: EMPTY_FILTERS, page: FIRST_PAGE },
     result: null,
   });
+  const latestRequest = useRef(request);
+  const [signOut] = useState(() => new AbortController());
+  const [signedOut, setSignedOut] = useState(false);
+
+  const handleUnauthorized = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      // Block pending download side effects immediately, before React redirects.
+      signOut.abort();
+      setSignedOut(true);
+      return true;
+    },
+    [signOut],
+  );
 
   useEffect(() => {
     let active = true;
@@ -52,26 +63,25 @@ export function TransactionsPage() {
       .then((data) => parseTransactionPage(data, request.page))
       .then((data) => complete({ status: 'ready', data }))
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.status === 401) {
-          complete({ status: 'signedOut' });
-        } else {
-          complete({
-            status: 'error',
-            message: error instanceof ApiError ? error.message : 'Something went wrong',
-          });
-        }
+        if (!active || latestRequest.current !== request || handleUnauthorized(error)) return;
+        complete({
+          status: 'error',
+          message: error instanceof ApiError ? error.message : 'Something went wrong',
+        });
       });
 
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [handleUnauthorized, request]);
 
   function load(filters: FilterValues, page: number) {
-    setLoad({ request: { filters, page }, result: null });
+    const nextRequest = { filters, page };
+    latestRequest.current = nextRequest;
+    setLoad({ request: nextRequest, result: null });
   }
 
-  if (result?.status === 'signedOut') return <Navigate to={ROUTES.login} replace />;
+  if (signedOut) return <Navigate to={ROUTES.login} replace />;
 
   const data = result?.status === 'ready' ? result.data : null;
   const lastPage = data ? Math.max(FIRST_PAGE, Math.ceil(data.total / data.pageSize)) : FIRST_PAGE;
@@ -87,46 +97,52 @@ export function TransactionsPage() {
 
       <TransactionFilters onApply={(filters) => load(filters, FIRST_PAGE)} />
 
-      <section className="transactions-card transactions-results" aria-label="Transaction results">
-        {data && data.items.length > 0 && <TransactionsTable items={data.items} />}
-        {result?.status === 'error' && (
-          <div className="transactions-retry">
-            <p className="transactions-error" role="alert">
-              Could not load transactions. {result.message}
+      <div className="transactions-content">
+        <section
+          className="transactions-card transactions-results"
+          aria-label="Transaction results"
+        >
+          {data && data.items.length > 0 && <TransactionsTable items={data.items} />}
+          {result?.status === 'error' && (
+            <div className="transactions-retry">
+              <p className="transactions-error" role="alert">
+                Could not load transactions. {result.message}
+              </p>
+              <button type="button" onClick={() => load(request.filters, request.page)}>
+                Retry
+              </button>
+            </div>
+          )}
+          <div className="transactions-footer">
+            <p role="status" aria-atomic="true">
+              {!result && 'Loading transactions…'}
+              {data && resultSummary(data)}
             </p>
-            <button type="button" onClick={() => load(request.filters, request.page)}>
-              Retry
-            </button>
+            <nav aria-label="Transaction pages" hidden={result?.status === 'error'}>
+              {/* Keep focus on the paging control while a new page loads. */}
+              <button
+                type="button"
+                aria-disabled={!canGoBack}
+                onClick={() => {
+                  if (canGoBack) load(request.filters, Math.min(data.page - 1, lastPage));
+                }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                aria-disabled={!canGoNext}
+                onClick={() => {
+                  if (canGoNext) load(request.filters, data.page + 1);
+                }}
+              >
+                Next
+              </button>
+            </nav>
           </div>
-        )}
-        <div className="transactions-footer">
-          <p role="status" aria-atomic="true">
-            {!result && 'Loading transactions…'}
-            {data && resultSummary(data)}
-          </p>
-          <nav aria-label="Transaction pages" hidden={result?.status === 'error'}>
-            {/* Keep focus on the paging control while a new page loads. */}
-            <button
-              type="button"
-              aria-disabled={!canGoBack}
-              onClick={() => {
-                if (canGoBack) load(request.filters, Math.min(data.page - 1, lastPage));
-              }}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              aria-disabled={!canGoNext}
-              onClick={() => {
-                if (canGoNext) load(request.filters, data.page + 1);
-              }}
-            >
-              Next
-            </button>
-          </nav>
-        </div>
-      </section>
+        </section>
+        <MonthlyStatements signOutSignal={signOut.signal} handleUnauthorized={handleUnauthorized} />
+      </div>
     </main>
   );
 }
