@@ -71,11 +71,8 @@ The signatures and `req.user` shape do not change, so no other slice has to chan
   1. Reads the `sid` cookie.
   2. Looks up the session with that `id` whose `expires_at` is still in the future and whose user is still `active`. Locking an account stops its existing sessions right away.
   3. If found, sets `req.user = { id, username, displayName, role }` and continues.
-  4. If not found and `DEV_USER_ID` is set, loads that user instead (dev fallback, see below).
-  5. Otherwise `401` `{ "error": "Not logged in" }`.
+  4. Otherwise `401` `{ "error": "Not logged in" }`.
 - `requireAdmin` runs after `requireAuth` and returns `403` `{ "error": "Admins only" }` unless `req.user.role === 'admin'`.
-
-**Dev fallback.** A real session always wins over `DEV_USER_ID`. The fallback stays only so teammates can keep working until the Login page is merged; then `DEV_USER_ID` is removed from `.env.example` and from `requireAuth`. Leave it empty to test real login.
 
 Expired rows are simply ignored by the lookup. Cleaning them out of the table is out of scope.
 
@@ -120,7 +117,7 @@ Each backend module has three files (team rule):
 
 ## UI
 
-Built in the later Login page task. Two pages from one shared `LoginForm` component (username, password, "Keep me logged in", "Sign in"):
+Built in the later Login page task. Two pages from one shared `LoginForm` component (username, password, "Keep me logged in", "Log in"):
 
 - **Login** at `/login`, following the design. Sends `portal: "customer"`. On success goes to `/overview` (the Overview page in the AppShell, see `specs/app-shell.md`).
 - **Admin login** at `/admin/login`, same form with an "Admin" title. Sends `portal: "admin"`. On success goes to `/admin`.
@@ -141,7 +138,7 @@ API (this task):
 - [ ] A locked user (omer.s) gets 401 with the normal message.
 - [ ] An admin logging in with `portal: "customer"`, or a customer with `portal: "admin"`, gets 401 with the normal message.
 - [ ] Without "Keep me logged in", `expires_at` is `SESSION_TTL_HOURS` from now and the cookie has no `Max-Age`; with it, both are `REMEMBER_ME_DAYS`.
-- [ ] `GET /api/auth/me` returns the user with the cookie and 401 without it (with `DEV_USER_ID` empty).
+- [ ] `GET /api/auth/me` returns the user with the cookie and 401 without it.
 - [ ] After logout, the session row is gone and the old `sid` gets 401.
 - [ ] An expired session returns 401.
 - [ ] Locking a user makes their existing session return 401.
@@ -150,7 +147,6 @@ API (this task):
 - [ ] The server does not start when `SESSION_TTL_HOURS` or `REMEMBER_ME_DAYS` is not a positive number, or `COOKIE_SECURE` is not `true` or `false`.
 - [ ] A customer gets 403 on an admin route; the admin gets through.
 - [ ] Passwords are stored hashed, never in plain text.
-- [ ] With `DEV_USER_ID` set and no cookie, `requireAuth` returns that user; with a valid cookie, the cookie's user wins.
 
 Pages (later Login page task):
 
@@ -158,4 +154,4 @@ Pages (later Login page task):
 
 ## Open questions
 
-None. Decided: admins use a separate login page; account lockout is left for the vulnerabilities phase; the `DEV_USER_ID` fallback is removed when the Login page is merged.
+None. Decided: admins use a separate login page; account lockout is left for the vulnerabilities phase; the `DEV_USER_ID` dev fallback was removed with the Login page.

@@ -29,7 +29,6 @@ Agreed by the whole team. Do not change them without telling everyone.
 
 - Auth: session row in `sessions` table, cookie `sid`.
 - `requireAuth` sets `req.user = { id, username, role }`. `requireAdmin` checks `role`.
-- Until real login lands, `DEV_USER_ID` in `.env` makes `requireAuth` return a fixed user (100245 = Dana, 100001 = admin).
 - `audit(actorId, event)` logs to `audit_log`.
 - All API routes live under `/api`.
 

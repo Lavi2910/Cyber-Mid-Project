@@ -33,9 +33,6 @@ before(async () => {
 
   const { db } = await import('../../lib/db.ts');
   appDb = db;
-  const { config } = await import('../../config.ts');
-  // Only real login: no DEV_USER_ID fallback.
-  config.devUserId = null;
   const { app } = await import('../../app.ts');
 
   const migration = await readFile(

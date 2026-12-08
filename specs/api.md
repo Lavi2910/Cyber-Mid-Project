@@ -92,6 +92,6 @@ Full detail in `specs/auth-login.md`.
 ## Acceptance criteria
 
 - [ ] Every endpoint in the summary exists and returns the shape above.
-- [ ] Every `user` route returns `401` without a session (or `DEV_USER_ID`), every `admin` route returns `403` for a customer.
+- [ ] Every `user` route returns `401` without a session, every `admin` route returns `403` for a customer.
 - [ ] Asking for another user's account, statement or ticket returns `404`.
 - [ ] All errors use `{ error }`.
