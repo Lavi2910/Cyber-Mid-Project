@@ -4,6 +4,10 @@ import { PROFILE_CACHE_CONTROL, STATEMENTS_CACHE_CONTROL } from './constants.ts'
 import { cors } from './lib/cors.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
+import {
+  handlePasswordParserError,
+  sanitizePasswordError,
+} from './modules/profile/profile-controller.ts';
 import { profileRouter } from './modules/profile/profile-routes.ts';
 import { statementsRouter } from './modules/statements/statements-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
@@ -21,6 +25,14 @@ app.use('/api/profile', (_req, res, next) => {
   next();
 });
 app.use(cors);
+// Parse here to preserve scalar validation and sanitize parser errors, but authenticate
+// in the Profile router after shared middleware.
+app.post(
+  '/api/profile/password',
+  express.json({ strict: false }),
+  handlePasswordParserError,
+  sanitizePasswordError,
+);
 // Let profile validation distinguish valid JSON scalars from malformed JSON.
 app.patch('/api/profile', express.json({ strict: false }));
 app.use(express.json());

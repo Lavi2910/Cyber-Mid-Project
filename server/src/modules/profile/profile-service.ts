@@ -1,3 +1,4 @@
+import { PASSWORD_BCRYPT_COST } from '../../constants.ts';
 import { audit } from '../../lib/audit.ts';
 import { db } from '../../lib/db.ts';
 
@@ -50,4 +51,22 @@ export async function updateProfile(
 
   await audit(actorId, 'user.updated');
   return profile;
+}
+
+export async function updatePassword(
+  actorId: number,
+  currentPassword: string,
+  newPassword: string,
+): Promise<boolean> {
+  // PostgreSQL rechecks the password predicate after waiting for a concurrent update.
+  const { rowCount } = await db.query(
+    `UPDATE users
+     SET password_hash = crypt($3, gen_salt('bf', $4))
+     WHERE id = $1 AND password_hash = crypt($2, password_hash)`,
+    [actorId, currentPassword, newPassword, PASSWORD_BCRYPT_COST],
+  );
+  if (rowCount !== 1) return false;
+
+  await audit(actorId, 'password.changed');
+  return true;
 }

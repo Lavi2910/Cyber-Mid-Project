@@ -4,6 +4,7 @@ import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import { parseProfile } from './profile-details.ts';
 import type { Profile } from './profile-details.ts';
+import { ChangePasswordForm } from './ChangePasswordForm.tsx';
 import { ProfileForm } from './ProfileForm.tsx';
 import './profile.css';
 
@@ -66,10 +67,7 @@ export function ProfilePage() {
         )}
 
         <div className="profile-security">
-          <section className="profile-card" aria-labelledby="change-password">
-            <h2 id="change-password">Change password</h2>
-            <p>Not available here yet. Reserved for CMP-17.</p>
-          </section>
+          <ChangePasswordForm />
           <section className="profile-card" aria-labelledby="two-step-verification">
             <h2 id="two-step-verification">Two-step verification</h2>
             <p>Unavailable.</p>

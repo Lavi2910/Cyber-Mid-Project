@@ -17,6 +17,7 @@ export class ApiError extends Error {
 type ApiOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  expectedStatus?: 204;
 };
 
 async function request(path: string, options: ApiOptions = {}): Promise<Response> {
@@ -26,6 +27,8 @@ async function request(path: string, options: ApiOptions = {}): Promise<Response
       credentials: 'include',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // Do not let a redirect replay a request that may carry passwords.
+      ...(options.expectedStatus === 204 ? { redirect: 'error' } : {}),
     });
   } catch {
     throw new ApiError('Cannot reach the server', 0);
@@ -49,6 +52,9 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   }
 
   if (!response.ok) throw await responseError(response);
+  if (options.expectedStatus === 204) {
+    throw new ApiError('Unexpected response status', response.status);
+  }
 
   const json: { data?: T } = await response.json().catch(() => ({}));
   return json.data as T;

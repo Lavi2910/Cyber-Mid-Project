@@ -169,3 +169,19 @@
   color: var(--color-positive);
   font-size: 0.875rem;
 }
+
+.profile-page .profile-password .profile-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile-page .profile-password button:enabled {
+  background: var(--color-text);
+}
+
+.profile-page .profile-password .profile-error {
+  color: var(--color-error);
+}
+
+.profile-page .profile-password .profile-status {
+  color: var(--color-positive);
+}
