@@ -78,7 +78,7 @@ Prepared from `fix/cmp-9-transaction-date` (`b9033f9`, its PR #18 was closed so 
 - `server/src/modules/accounts/accounts-routes.ts`: `GET /` with `requireAuth`.
 - `accounts-controller.ts`: takes the user id from `authenticatedUser(req)`, calls the service, sends `{ data }`.
 - `accounts-service.ts`: the query above, maps `snake_case` to `camelCase`, checks that `BIGINT` values are safe integers.
-- `accounts.test.ts`: the same isolated-schema setup as `tickets.test.ts`. It runs the real CMP-9 migrations and seeds (`001`, `002`), logs in as the seed users through `POST /api/auth/login`, and sends their `sid` cookie, like a browser.
+- `accounts.test.ts`: runs in its own schema with `search_path` set to that schema only, so nothing resolves through `public` (as in CMP-13's tests). pgcrypto's `crypt` and `gen_salt` are reached through two wrapper functions in that schema. It runs the real CMP-9 migrations and seeds (`001`, `002`), logs in as the seed users through `POST /api/auth/login`, sends their `sid` cookie like a browser, and checks at the end that `public` data is unchanged.
 - `server/src/app.ts`: `app.use('/api/accounts', accountsRouter)`.
 
 ## UI
@@ -149,7 +149,7 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 - [ ] Money fields are JSON numbers, not strings.
 - [ ] As Yoav (100317) it returns only account 0317; as Maya (100512) only 0512. As admin (100001) it returns `[]`.
 - [ ] `GET /api/accounts?userId=100317` as Dana still returns only Dana's accounts; user ids in headers are ignored too.
-- [ ] Without a session, with an unknown `sid`, or with a `sid` that was logged out, it returns `401 { error: "Not logged in" }`. The locked seed user cannot log in.
+- [ ] Without a session, with an unknown `sid`, with a `sid` that was logged out, with an expired session, or for a user locked after logging in, it returns `401 { error: "Not logged in" }`. The locked seed user cannot log in.
 - [ ] A database error returns `500 { error: "Something went wrong" }` with no SQL or stack trace.
 - [ ] The accounts query is parameterized (`$1`); no SQL is built from strings.
 - [ ] CMP-10 adds no migration or seed of its own. If the team agrees to include it, the timestamp correction applies on an empty database and on an existing one, and refuses (without changing data) when a `NULL` timestamp exists.

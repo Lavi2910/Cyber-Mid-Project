@@ -23,12 +23,15 @@ const USERS = {
   maya: { id: 100512, username: 'maya.c', portal: 'customer' },
 } as const;
 const MAYA_ACCOUNT = '099-100512';
+// Tables the API would read if search_path ever fell back to public. Fixed names, not input.
+const PUBLIC_TABLES = ['users', 'accounts', 'payees', 'transactions'];
 
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 
 const schema = `cmp10_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
+let publicBefore: Record<string, string> | undefined;
 // The seed hashes this as every user's password, so the test can log in for real.
 const password = randomUUID();
 // Each actor logs in once; requests then send that actor's sid cookie like a browser would.
@@ -74,11 +77,39 @@ async function sessionCookie(actor: Actor): Promise<string> {
   return (response.headers.get('set-cookie') ?? '').split(';')[0];
 }
 
+// Row count and checksum of each existing public table, to prove the test never changes them.
+async function publicSnapshot(): Promise<Record<string, string>> {
+  const snapshot: Record<string, string> = {};
+  for (const table of PUBLIC_TABLES) {
+    const { rows } = await control.query<{ exists: boolean }>(
+      'SELECT to_regclass($1) IS NOT NULL AS exists',
+      [`public.${table}`],
+    );
+    if (!rows[0].exists) continue;
+    const result = await control.query<{ summary: string }>(
+      `SELECT count(*) || ':' || coalesce(md5(json_agg(t ORDER BY t.id)::text), '') AS summary
+       FROM public.${table} AS t`,
+    );
+    snapshot[table] = result.rows[0].summary;
+  }
+  return snapshot;
+}
+
 before(async () => {
+  publicBefore = await publicSnapshot();
+  // The schema pgcrypto lives in, so the test can reach crypt()/gen_salt() without
+  // putting that whole schema (usually public) on the search_path.
+  const { rows: extensions } = await control.query<{ namespace: string }>(
+    `SELECT quote_ident(n.nspname) AS namespace FROM pg_extension e
+     JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pgcrypto'`,
+  );
+  assert.ok(extensions[0], 'The test database needs pgcrypto (run npm run migrate first)');
+  const pgcrypto = extensions[0].namespace;
+
   await control.query(`CREATE SCHEMA "${schema}"`);
   const url = new URL(databaseUrl);
-  const options = url.searchParams.get('options');
-  url.searchParams.set('options', `${options ?? ''} -csearch_path=${schema},public`.trim());
+  // Only the test schema: a missing table is an error, never a read of public's real data.
+  url.searchParams.set('options', `-csearch_path=${schema}`);
   process.env.DATABASE_URL = url.href;
   process.env.PORT = '0';
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
@@ -89,6 +120,18 @@ before(async () => {
 
   await db.query(await readSql('migrations/001_auth.sql'));
   await db.query(await readSql('migrations/002_accounts.sql'));
+  // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
+  // functions in the test schema, as in CMP-13's tests, instead of the extension's schema.
+  await db.query(`
+    CREATE FUNCTION "${schema}".crypt(text, text) RETURNS text
+    LANGUAGE SQL IMMUTABLE STRICT
+    RETURN ${pgcrypto}.crypt($1, $2)
+  `);
+  await db.query(`
+    CREATE FUNCTION "${schema}".gen_salt(text, integer) RETURNS text
+    LANGUAGE SQL VOLATILE STRICT
+    RETURN ${pgcrypto}.gen_salt($1, $2)
+  `);
   await runSeed(db, 'seeds/001_auth.sql');
   await runSeed(db, 'seeds/002_accounts.sql');
 
@@ -113,6 +156,12 @@ after(async () => {
     await appDb?.end();
     // The generated schema is dedicated to this test process.
     await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+    const { rows } = await control.query<{ dropped: boolean }>(
+      'SELECT to_regnamespace($1) IS NULL AS dropped',
+      [schema],
+    );
+    assert.ok(rows[0].dropped, 'The temporary test schema was removed');
+    assert.deepEqual(await publicSnapshot(), publicBefore, 'Public data is unchanged');
   } finally {
     await control.end();
     process.env.DATABASE_URL = databaseUrl;
@@ -258,7 +307,6 @@ test('a balance that is not a safe integer fails without leaking details', async
 test('a database error returns 500 without SQL or stack details', async (t) => {
   t.mock.method(console, 'error', () => undefined);
   // Rename a column so the real query fails inside PostgreSQL, then put it back.
-  // (Renaming the table would not work: search_path falls back to public.accounts.)
   await appDb!.query('ALTER TABLE accounts RENAME COLUMN balance_cents TO balance_hidden');
   try {
     assert.deepEqual(await getAccounts(as('dana')), {
@@ -291,5 +339,58 @@ test('money at the safe integer limits is exact; one past the limit is a 500', a
     assert.equal(logged.mock.callCount(), 2);
   } finally {
     await setMayaBalance('230560');
+  }
+});
+
+test('a missing test table is an error, never a read of public data', async (t) => {
+  t.mock.method(console, 'error', () => undefined);
+  // The schemas unqualified names are looked up in (pg_catalog aside): only the test schema.
+  const { rows } = await appDb!.query<{ schemas: string[] }>(
+    'SELECT current_schemas(false)::text[] AS schemas',
+  );
+  assert.deepEqual(rows[0].schemas, [schema]);
+  // With public on the search_path this would silently return public.accounts' real rows.
+  await appDb!.query('ALTER TABLE accounts RENAME TO accounts_hidden');
+  try {
+    assert.deepEqual(await getAccounts(as('dana')), {
+      status: 500,
+      json: { error: 'Something went wrong' },
+    });
+  } finally {
+    await appDb!.query('ALTER TABLE accounts_hidden RENAME TO accounts');
+  }
+});
+
+// The sid cookie value is the sessions.id token.
+const sessionId = (cookie: string) => cookie.slice(cookie.indexOf('=') + 1);
+
+test('a session past its expiry time gets 401', async () => {
+  // A separate session, so the other tests keep theirs.
+  const cookie = await sessionCookie('yoav');
+  assert.equal((await getAccounts(cookie)).status, 200);
+  // Move only this session's expiry into the past, as if its lifetime had run out.
+  await appDb!.query("UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1", [
+    sessionId(cookie),
+  ]);
+  assert.deepEqual(await getAccounts(cookie), { status: 401, json: { error: 'Not logged in' } });
+  assert.equal((await getAccounts(as('yoav'))).status, 200, "Yoav's other session still works");
+});
+
+test('a user locked after logging in gets 401 on every session', async () => {
+  const fresh = await sessionCookie('yoav');
+  assert.equal((await getAccounts(fresh)).status, 200);
+  assert.equal((await getAccounts(as('yoav'))).status, 200);
+  await appDb!.query("UPDATE users SET status = 'locked' WHERE id = $1", [USERS.yoav.id]);
+  try {
+    for (const cookie of [fresh, as('yoav')]) {
+      assert.deepEqual(await getAccounts(cookie), {
+        status: 401,
+        json: { error: 'Not logged in' },
+      });
+    }
+    // Other users are not affected.
+    assert.equal((await getAccounts(as('dana'))).status, 200);
+  } finally {
+    await appDb!.query("UPDATE users SET status = 'active' WHERE id = $1", [USERS.yoav.id]);
   }
 });

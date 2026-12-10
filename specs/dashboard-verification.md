@@ -9,35 +9,53 @@ Playwright is **not** a project dependency; it is installed in a throwaway folde
 
 ## Results
 
-| Suite                                         | Result     | Notes                                                                                                             |
-| --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| Server tests (`npm test`, real PostgreSQL)    | 21/21 pass | 11 accounts, 4 auth, 6 tickets                                                                                    |
-| Accounts ownership negative control           | 4 fail     | Expected: with `WHERE user_id = $1` removed, the Dana, Yoav/Maya, admin and money tests fail. Restored afterwards |
-| Dashboard in the browser, real login          | 76/76 pass | Dana, Yoav, Maya, admin; this branch alone and with CMP-13's real endpoint                                        |
-| Money formatting (`client/src/lib/format.ts`) | 23/23 pass | Same 23 cases on slice C's `formatUsd` (`feat/cmp-14`) also pass; the two function bodies are identical           |
-| CMP-8 AppShell suite (67 checks)              | 67/67 pass | The `/overview` assertion now expects the Dashboard instead of the Coming soon placeholder (see below)            |
-| CMP-8 logout suite (35 checks)                | 35/35 pass |                                                                                                                   |
-| CMP-8 login integration suite (27 checks)     | 27/27 pass | Same update: "Overview is current and shows the Dashboard"                                                        |
-| Timestamp migration `005`                     | Pass       | Fresh database, upgrade of a `main` database, re-run, and refusal on a `NULL` row: see below                      |
-| Static checks                                 | Pass       | Root `lint` and `format:check`; client `lint`, `typecheck`, `build`; server `lint`, `typecheck`                   |
+| Suite                                         | Result      | Notes                                                                                                                                                                                                            |
+| --------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Server tests (`npm test`, real PostgreSQL)    | 24/24 pass  | 14 accounts, 4 auth, 6 tickets. Run twice in a row, same result; no test schema left behind                                                                                                                      |
+| Accounts ownership negative control           | 4 fail      | Expected: with `WHERE user_id = $1` removed, the Dana, Yoav/Maya, admin and money tests fail. Restored afterwards                                                                                                |
+| Isolation and session negative controls       | 1 fail each | Expected: each of the three tests added for PR #23's review fails alone when its protection is removed (below)                                                                                                   |
+| Dashboard in the browser, real login          | 76/76 pass  | Dana, Yoav, Maya, admin; this branch alone and with CMP-13's real endpoint. Re-run after the PR #23 test changes: 70/70 (the 6 CMP-13 checks need the overlay, which was not started again; no app code changed) |
+| Money formatting (`client/src/lib/format.ts`) | 23/23 pass  | Same 23 cases on slice C's `formatUsd` (`feat/cmp-14`) also pass; the two function bodies are identical                                                                                                          |
+| CMP-8 AppShell suite (67 checks)              | 67/67 pass  | The `/overview` assertion now expects the Dashboard instead of the Coming soon placeholder (see below)                                                                                                           |
+| CMP-8 logout suite (35 checks)                | 35/35 pass  |                                                                                                                                                                                                                  |
+| CMP-8 login integration suite (27 checks)     | 27/27 pass  | Same update: "Overview is current and shows the Dashboard"                                                                                                                                                       |
+| Timestamp migration `005`                     | Pass        | Fresh database, upgrade of a `main` database, re-run, and refusal on a `NULL` row: see below                                                                                                                     |
+| Static checks                                 | Pass        | Root `lint` and `format:check`; client `lint`, `typecheck`, `build`; server `lint`, `typecheck`                                                                                                                  |
 
 ### Server (`accounts.test.ts`)
 
 Runs the real CMP-9 migrations and seeds in its own schema, logs in through `POST /api/auth/login` and sends each user's `sid` cookie.
 
-| Test                                                                                                      | Result |
-| --------------------------------------------------------------------------------------------------------- | ------ |
-| No cookie, empty `sid`, unknown 64-character `sid`, a user id as `sid` → `401 { error: "Not logged in" }` | Pass   |
-| Dana: 3 accounts in id order, exact keys, money as JSON numbers, exact seed values                        | Pass   |
-| Yoav sees only `0317`, Maya only `0512`; none of their account ids are in Dana's list                     | Pass   |
-| `?userId=`, `?user_id=`, `?id=` and a repeated `userId` with other users' values are ignored              | Pass   |
-| `X-User-Id`, `User-Id`, `X-Forwarded-User` headers with Yoav's id are ignored                             | Pass   |
-| Admin session (no accounts) → `200 { data: [] }`                                                          | Pass   |
-| Locked `omer.s` cannot log in: `401`, no cookie                                                           | Pass   |
-| After `POST /api/auth/logout` (`204`) the old `sid` gets `401` on `/api/accounts`                         | Pass   |
-| A `BIGINT` that is not a safe integer → `500 { error: "Something went wrong" }`                           | Pass   |
-| A real PostgreSQL error → `500 { error: "Something went wrong" }`, no SQL or stack                        | Pass   |
-| `±9007199254740991` returned exactly; `±9007199254740992` → `500`                                         | Pass   |
+**Schema isolation (PR #23 review, as in CMP-13's tests):**
+
+- The test's connections use `search_path` = **only** its own `cmp10_<uuid>` schema. Before, it was `<schema>, public`, so a table missing from the test schema silently resolved to the real `public` table (checked: an unqualified `accounts` in an empty schema read `public.accounts`' 6 rows).
+- pgcrypto must already be installed (it is, after `npm run migrate`); the test looks up its schema and creates two wrapper functions in the test schema, `crypt(text, text)` (used by login and the seed) and `gen_salt(text, integer)` (used by the real `seeds/001_auth.sql`). Only those two functions are reachable, not the extension's schema.
+- Before the run it records a row count and checksum of `public.users`, `accounts`, `payees` and `transactions`; afterwards it asserts the test schema was dropped and those four are unchanged (a one-cent change flips the checksum). `public.sessions` is left out on purpose: a running dev server may add sessions to it while the test runs.
+
+| Test                                                                                                                 | Result |
+| -------------------------------------------------------------------------------------------------------------------- | ------ |
+| No cookie, empty `sid`, unknown 64-character `sid`, a user id as `sid` → `401 { error: "Not logged in" }`            | Pass   |
+| Dana: 3 accounts in id order, exact keys, money as JSON numbers, exact seed values                                   | Pass   |
+| Yoav sees only `0317`, Maya only `0512`; none of their account ids are in Dana's list                                | Pass   |
+| `?userId=`, `?user_id=`, `?id=` and a repeated `userId` with other users' values are ignored                         | Pass   |
+| `X-User-Id`, `User-Id`, `X-Forwarded-User` headers with Yoav's id are ignored                                        | Pass   |
+| Admin session (no accounts) → `200 { data: [] }`                                                                     | Pass   |
+| Locked `omer.s` cannot log in: `401`, no cookie                                                                      | Pass   |
+| After `POST /api/auth/logout` (`204`) the old `sid` gets `401` on `/api/accounts`                                    | Pass   |
+| A `BIGINT` that is not a safe integer → `500 { error: "Something went wrong" }`                                      | Pass   |
+| A real PostgreSQL error → `500 { error: "Something went wrong" }`, no SQL or stack                                   | Pass   |
+| `±9007199254740991` returned exactly; `±9007199254740992` → `500`                                                    | Pass   |
+| Only the test schema is searched; with the `accounts` table renamed away → `500`, never `public`'s rows              | Pass   |
+| Expired session: only that session's `expires_at` moved into the past → `401`; the user's other session still `200`  | Pass   |
+| User locked after logging in: both of Yoav's sessions → `401`, Dana unaffected; Yoav set back to `active` afterwards | Pass   |
+
+Negative controls for the three new tests (each change made temporarily, then restored; `auth-service.ts` matched `HEAD` afterwards):
+
+| Protection removed                                                 | Result                                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------- |
+| `public` put back on the test's `search_path`                      | Only "a missing test table is an error…" fails        |
+| `AND sessions.expires_at > now()` removed from `findUserBySession` | Only "a session past its expiry time gets 401" fails  |
+| `AND users.status = 'active'` removed from `findUserBySession`     | Only "a user locked after logging in gets 401…" fails |
 
 The first round used Omer's account for the money-limit tests. Omer is seeded as **locked**, so with real login he cannot get a session; those tests now use Maya's single account and restore her balance afterwards.
 
