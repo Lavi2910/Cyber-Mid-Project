@@ -108,7 +108,7 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 - [ ] Duplicate or non-scalar recognized parameters, recognized bracket notation (including encoded or mixed forms), decoded NUL in `q`, and year `0000` return `400` with `{ error }`. Decimal-digit pages with leading zeros work; genuinely unknown keys are ignored.
 - [ ] Verify ownership in both `items` and `total` in both directions: with the reviewed seed, Dana sees only her 43 rows, and Yoav and Maya each see only their own row. Supplying another user's `userId` or `accountId` in the query changes neither `items` nor `total`.
 - [ ] An authenticated user without accounts, including an admin, gets `200` with `items: []` and `total: 0`.
-- [ ] An unauthenticated request returns `401` when the dev auth fallback is disabled.
+- [ ] A real login session authorizes the request. A missing, unknown, expired or revoked `sid`, a session for a now-locked user, and a `sid` reused after logout all return `401 { "error": "Not logged in" }`.
 - [ ] `amountCents`, `balanceAfterCents` and `total` are JSON safe integers, including when the driver returns strings. Values outside the safe integer range fail without rounding or returning a partial response.
 - [ ] Null `category` stays null, and `createdAt` is an ISO UTC string. While the schema permits null timestamps, a returned row with null `created_at` produces the generic `500` error without a partial response. Once Slice B's migration is available, verify that the database rejects null timestamps.
 - [ ] Database failures and unsafe numeric conversions reach the shared central handler and return `500 { "error": "Something went wrong" }` without SQL, driver details or stack traces.
@@ -117,7 +117,7 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 
 ## Open questions
 
-- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Team agreement still needs confirmation. The merged CMP-9 schema permits null timestamps; Slice B owns the separate `created_at NOT NULL` migration and any cleanup of existing null rows. Do not assume that migration is applied. No schema change is part of CMP-13.
+- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Team agreement still needs confirmation. The merged CMP-9 schema permits null timestamps; Slice B's [`created_at NOT NULL` migration (PR #18)](https://github.com/Lavi2910/Cyber-Mid-Project/pull/18) is still outstanding. Until it merges, CMP-13 retains its defensive null-timestamp tests against the current schema. No schema change is part of CMP-13.
 - Confirm whether CMP-14 should show all accounts or require an explicitly agreed account filter. Do not introduce that filter in CMP-13; the current API returns all owned transactions.
 
 ## References

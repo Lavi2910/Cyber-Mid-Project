@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
@@ -7,19 +7,36 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import type { Pool, PoolClient } from 'pg';
+import { SESSION_COOKIE_NAME, SESSION_ID_BYTES } from '../../constants.ts';
 import type { TransactionPage, TransactionRow } from './transactions-service.ts';
 
 const DANA = 100245;
 const YOAV = 100317;
 const MAYA = 100512;
 const ADMIN = 100001;
+const OMER = 100688;
+const users = {
+  [DANA]: { username: 'dana.k', displayName: 'Dana Katz', role: 'customer', status: 'active' },
+  [YOAV]: { username: 'yoav.l', displayName: 'Yoav Levi', role: 'customer', status: 'active' },
+  [MAYA]: { username: 'maya.c', displayName: 'Maya Cohen', role: 'customer', status: 'active' },
+  [ADMIN]: {
+    username: 'admin',
+    displayName: 'Site Administrator',
+    role: 'admin',
+    status: 'active',
+  },
+  [OMER]: { username: 'omer.s', displayName: 'Omer Shapiro', role: 'customer', status: 'locked' },
+};
+const passwords = new Map<number, string>();
+const cookies = new Map<number, string>();
+const cookiePrefix = `${SESSION_COOKIE_NAME}=`;
+let currentCookie: string | null = null;
 const schema = `cmp13_${randomUUID().replaceAll('-', '')}`;
 const gate = parseInt(schema.slice(6, 18), 16);
 let control: Pool | undefined;
 let db: Pool | undefined;
 let appServer: Server | undefined;
 let origin: string;
-let setActor: (id: number | null) => void;
 let listTransactions: typeof import('./transactions-service.ts').listTransactions;
 let mapTransactionPage: typeof import('./transactions-service.ts').mapTransactionPage;
 let validateTransactionQuery: typeof import('./transactions-controller.ts').validateTransactionQuery;
@@ -50,6 +67,13 @@ before(async () => {
     "SELECT to_regclass('public.transactions') IS NOT NULL AS seeded",
   );
   if (catalog.seeded) originalSeed = await originalTransactions();
+  const {
+    rows: [extension],
+  } = await control.query<{ namespace: string }>(
+    `SELECT quote_ident(n.nspname) AS namespace FROM pg_extension e
+     JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pgcrypto'`,
+  );
+  assert.ok(extension, 'Auth fixtures require pgcrypto to be installed');
   await control.query(`CREATE SCHEMA "${schema}"`);
   const url = new URL(databaseUrl);
   // Never resolve application tables through public, even if a fixture table is missing.
@@ -62,56 +86,44 @@ before(async () => {
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
 
   ({ db } = await import('../../lib/db.ts'));
-  const { config } = await import('../../config.ts');
   ({ listTransactions, mapTransactionPage } = await import('./transactions-service.ts'));
   ({ validateTransactionQuery } = await import('./transactions-controller.ts'));
   const { app } = await import('../../app.ts');
-  setActor = (id) => {
-    config.devUserId = id;
-  };
-  setActor(DANA);
 
   for (const name of ['001_auth.sql', '002_accounts.sql']) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
   }
-  const usersSeed = await readFile(
-    new URL('../../../../db/seeds/001_auth.sql', import.meta.url),
-    'utf8',
-  );
-  const accountsSeed = await readFile(
-    new URL('../../../../db/seeds/002_accounts.sql', import.meta.url),
-    'utf8',
-  );
-  const {
-    rows: [extension],
-  } = await db.query<{ namespace: string }>(
-    `SELECT quote_ident(n.nspname) AS namespace FROM pg_extension e
-     JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pgcrypto'`,
-  );
-  assert.ok(extension, 'Auth fixtures require pgcrypto');
-  const seed = await db.connect();
-  try {
-    await seed.query('BEGIN');
-    // The auth seed needs the existing extension only on this connection.
-    await seed.query(
-      "SELECT set_config('search_path', $1, true), set_config('app.seed_user_password', $2, true)",
-      [`${schema},${extension.namespace}`, randomUUID()],
+  // Login calls unqualified crypt(). Expose only that function, not the extension schema.
+  await db.query(`
+    CREATE FUNCTION "${schema}".crypt(text, text) RETURNS text
+    LANGUAGE SQL IMMUTABLE STRICT
+    RETURN ${extension.namespace}.crypt($1, $2)
+  `);
+  for (const [key, { username, displayName, role, status }] of Object.entries(users)) {
+    const id = Number(key);
+    const password = randomUUID();
+    passwords.set(id, password);
+    await db.query(
+      `INSERT INTO users (id, username, password_hash, display_name, role, status)
+       VALUES ($1, $2, crypt($3, ${extension.namespace}.gen_salt('bf', 10)), $4, $5, $6)`,
+      [id, username, password, displayName, role, status],
     );
-    await seed.query(usersSeed);
-    await seed.query("SELECT set_config('search_path', $1, true)", [schema]);
-    await seed.query(accountsSeed);
-    await seed.query('COMMIT');
-  } finally {
-    seed.release(true);
   }
+  await db.query(
+    await readFile(new URL('../../../../db/seeds/002_accounts.sql', import.meta.url), 'utf8'),
+  );
 
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');
   const address = appServer.address();
   assert.ok(address && typeof address !== 'string');
-  origin = `http://127.0.0.1:${address.port}/api/transactions`;
+  origin = `http://127.0.0.1:${address.port}/api`;
+  for (const actor of [DANA, YOAV, MAYA, ADMIN] as const) {
+    cookies.set(actor, await login(actor));
+  }
+  setActor(DANA);
 });
 
 after(async (t) => {
@@ -152,8 +164,34 @@ after(async (t) => {
   }
 });
 
-async function request(query = '') {
-  const response = await fetch(`${origin}?${query}`, { signal: AbortSignal.timeout(12000) });
+async function login(actor: keyof typeof users): Promise<string> {
+  const { username, role: portal } = users[actor];
+  const password = passwords.get(actor);
+  assert.ok(password !== undefined, 'Fixture password is available');
+  const response = await fetch(`${origin}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, portal }),
+    signal: AbortSignal.timeout(12000),
+  });
+  assert.equal(response.status, 200, `Login succeeded for ${username}`);
+  const cookie = response.headers.get('set-cookie')?.split(';')[0] ?? '';
+  assert.ok(cookie.startsWith(cookiePrefix) && cookie.length > cookiePrefix.length, 'Missing sid');
+  await response.json();
+  return cookie;
+}
+
+function setActor(id: number | null): void {
+  const cookie = id === null ? null : cookies.get(id);
+  assert.ok(cookie !== undefined, 'Selected actor has no fixture session');
+  currentCookie = cookie;
+}
+
+async function request(query = '', cookie = currentCookie) {
+  const response = await fetch(`${origin}/transactions?${query}`, {
+    headers: cookie === null ? undefined : { Cookie: cookie },
+    signal: AbortSignal.timeout(12000),
+  });
   return { status: response.status, body: (await response.json()) as unknown };
 }
 
@@ -496,10 +534,12 @@ test('GET returns the exact envelope and enforces ownership even for an admin', 
   }
 });
 
-test('GET rejects unauthenticated requests and invalid HTTP query parameters', async () => {
+const NOT_LOGGED_IN = { status: 401, body: { error: 'Not logged in' } };
+
+test('GET rejects a missing sid cookie and invalid HTTP query parameters', async () => {
   setActor(null);
   try {
-    assert.deepEqual(await request(), { status: 401, body: { error: 'Not logged in' } });
+    assert.deepEqual(await request(), NOT_LOGGED_IN);
   } finally {
     setActor(DANA);
   }
@@ -527,6 +567,61 @@ test('GET rejects unauthenticated requests and invalid HTTP query parameters', a
     );
   }
   assert.deepEqual(await httpPage('page=0001&other[field]=ignored'), await httpPage());
+});
+
+test('GET accepts a valid session issued by login', async () => {
+  const cookie = await login(DANA);
+  assert.deepEqual(await request('', cookie), {
+    status: 200,
+    body: { data: await read('', DANA) },
+  });
+});
+
+test('GET rejects an unknown sid cookie', async () => {
+  const unknownSid = randomBytes(SESSION_ID_BYTES).toString('hex');
+  assert.deepEqual(await request('', `${cookiePrefix}${unknownSid}`), NOT_LOGGED_IN);
+});
+
+test('GET rejects an expired session', async () => {
+  const cookie = await login(DANA);
+  const { rowCount } = await pool().query(
+    "UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1",
+    [cookie.slice(cookiePrefix.length)],
+  );
+  assert.equal(rowCount, 1);
+  assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+});
+
+test('GET rejects a revoked session', async () => {
+  const cookie = await login(DANA);
+  const { rowCount } = await pool().query('DELETE FROM sessions WHERE id = $1', [
+    cookie.slice(cookiePrefix.length),
+  ]);
+  assert.equal(rowCount, 1);
+  assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+});
+
+test('GET rejects an existing session after its user is locked', async () => {
+  const cookie = await login(MAYA);
+  assert.equal((await request('', cookie)).status, 200);
+  try {
+    await pool().query("UPDATE users SET status = 'locked' WHERE id = $1", [MAYA]);
+    assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+  } finally {
+    await pool().query("UPDATE users SET status = 'active' WHERE id = $1", [MAYA]);
+  }
+});
+
+test('GET rejects a previously valid sid after logout', async () => {
+  const cookie = await login(DANA);
+  assert.equal((await request('', cookie)).status, 200);
+  const logout = await fetch(`${origin}/auth/logout`, {
+    method: 'POST',
+    headers: { Cookie: cookie },
+    signal: AbortSignal.timeout(12000),
+  });
+  assert.equal(logout.status, 204);
+  assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
 });
 
 test('GET sends the same generic 500 for null timestamps, unsafe values, and query failures', async (t) => {
@@ -800,9 +895,12 @@ test('each HTTP response uses one page/count statement through a concurrent comm
     const statements: unknown[] = querySpy.mock.calls
       .slice(start)
       .map(({ arguments: args }) => args[0]);
-    // The other statement is the existing middleware's user lookup, not a second page read.
+    // The middleware looks up the sid once before the page/count query runs.
     assert.equal(statements.length, 2);
-    assert.match(String(statements[0]), /^SELECT id, username/);
+    assert.match(
+      String(statements[0]),
+      /\bFROM sessions\s+JOIN users ON users\.id = sessions\.user_id\s+WHERE sessions\.id = \$1\b/,
+    );
     assert.match(String(statements[1]), /WITH filtered AS/);
     return result;
   };
