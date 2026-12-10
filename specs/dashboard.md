@@ -4,6 +4,8 @@
 - **Status:** Draft
 - **Jira:** CMP-10
 
+> **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-10 before formal team approval, the same way as CMP-8. The status stays **Draft** until the team approves this spec.
+
 ## Goal
 
 A signed-in customer opens Overview and sees a greeting, a balance card for each of their accounts, their 5 most recent transactions, quick links to common tasks, and a static messages widget.
@@ -116,6 +118,7 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 - While loading: "Loading…" in that section.
 - On error: the server's message in that section (`role="alert"`). The rest of the page still works.
 - Empty: "No accounts yet." and "No recent activity."
+- Expired session: if either request returns `401`, the page goes to the Login page (`<Navigate to={ROUTES.login} replace />`), the same way `RequireAuth` and the slice C pages handle it.
 
 ## Acceptance criteria
 
