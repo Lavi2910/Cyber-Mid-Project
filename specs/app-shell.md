@@ -4,6 +4,8 @@
 - **Status:** Draft
 - **Jira:** CMP-8
 
+> **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-8 before formal team approval, the same way CMP-14 and CMP-20 were built. The status stays **Draft** until the team approves this spec on PR #3.
+
 ## Goal
 
 Every signed-in customer page shares one layout: the training notice on top, a dark sidebar with the Bastion Bank logo and the main links, and a content area where each slice shows its page. The same change adds the shared theme (colors and fonts) that every page uses.
@@ -83,7 +85,7 @@ All five are child routes of the AppShell layout route. API paths stay under `/a
 
 **Authenticated user context:** AppShell reads the authenticated
 user from `RequireAuth` using `useOutletContext()` and forwards
-the same context through `<Outlet context={context} />`.
+the same user through `<Outlet context={user} />`.
 This ensures that all child pages can access the authenticated
 user using `useOutletContext()` without losing the context
 provided by `RequireAuth`.
@@ -122,6 +124,8 @@ If the skeleton already has a constants, theme or router file, that file is exte
 
 ## Acceptance criteria
 
+Browser verification results and how to repeat them: `specs/app-shell-verification.md`.
+
 - [ ] Every customer page (the five routes above) is shown inside the AppShell.
 - [ ] The training notice is shown on top of every customer page with the exact text from the design.
 - [ ] The sidebar shows the logo, the 5 links in the design's order, and "Log out" at the bottom.
@@ -141,4 +145,11 @@ If the skeleton already has a constants, theme or router file, that file is exte
 
 ## Open questions
 
-1. **Skeleton hooks (slice A):** confirm, once the client skeleton is merged, the names of its router file, constants file, theme/global CSS file, protected-route guard, `api.ts` helper and the Login page path.
+1. ~~**Skeleton hooks (slice A):** confirm, once the client skeleton is merged, the names of its router file, constants file, theme/global CSS file, protected-route guard, `api.ts` helper and the Login page path.~~ Resolved from the merged skeleton:
+   - Router: `client/src/router.tsx` (`createBrowserRouter` from `react-router`). The AppShell layout route goes in the `children` of the `<RequireAuth />` route.
+   - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The five pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`.
+   - Theme: `client/src/theme.css`, imported in `client/src/main.tsx`. It already defines `--color-primary`, `--color-page-bg`, `--radius` and placeholder `system-ui` fonts; the AppShell adds the missing variables and switches the fonts to the bundled ones.
+   - Protected-route guard: `client/src/components/RequireAuth/RequireAuth.tsx`, which renders `<Outlet context={state.user} />` with the `User` type from `client/src/types.ts`.
+   - API helper: `client/src/lib/api.ts` (`api<T>(path, options)`; `204` returns `undefined`, cookies are sent).
+   - Login page path: `ROUTES.login` = `/login`.
+   - `react-router` is already a client dependency and listed in `AGENTS.md`, so only the two font packages are added.
