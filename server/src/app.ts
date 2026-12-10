@@ -1,6 +1,7 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { cors } from './lib/cors.ts';
+import { accountsRouter } from './modules/accounts/accounts-routes.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
@@ -13,6 +14,7 @@ app.use(express.json());
 // Each module mounts its router here, under /api.
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/accounts', accountsRouter);
 app.use('/api/tickets', ticketsRouter);
 
 app.use('/api', (_req, res) => {
