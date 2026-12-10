@@ -16,7 +16,23 @@ export const API = {
   me: '/auth/me',
   login: '/auth/login',
   logout: '/auth/logout',
+  accounts: '/accounts',
+  transactions: '/transactions',
   tickets: '/tickets',
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
 };
+
+// Names of the account types shown on the Dashboard cards (specs/db-schema.md).
+export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
+  current: 'Current account',
+  savings: 'Savings',
+  credit_card: 'Credit card',
+};
+
+// How many transactions the Dashboard's "Recent activity" shows.
+export const RECENT_ACTIVITY_LIMIT = 5;
+
+// The greeting switches from "morning" to "afternoon" to "evening" at these local hours.
+export const AFTERNOON_START_HOUR = 12;
+export const EVENING_START_HOUR = 18;
