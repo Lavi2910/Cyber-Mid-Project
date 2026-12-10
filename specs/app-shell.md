@@ -1,10 +1,10 @@
 # Spec: AppShell (sidebar layout and theme)
 
 - **Owner:** Adi (slice B)
-- **Status:** Agreed
+- **Status:** Draft
 - **Jira:** CMP-8
 
-> **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-8 before formal team approval, the same way CMP-14 and CMP-20 were built. The status stays **Draft** until the team approves this spec on PR #3.
+> **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-8 before formal team approval, the same way CMP-14 and CMP-20 were built. The status stays **Draft** until the team approves this spec on PR #22. (The spec was first proposed alone on PR #3, which was closed when PR #22 brought the spec and its implementation together.)
 
 ## Goal
 
@@ -23,7 +23,7 @@ Every signed-in customer page shares one layout: the training notice on top, a d
 
 No new endpoints.
 
-- "Log out" calls slice A's `POST /api/auth/logout` through `client/src/lib/api.ts`.
+- "Log out" calls slice A's `POST /api/auth/logout` through `client/src/lib/api.ts`, with `expectedStatus: 204` (see UI, Files) so that only `204` counts as success.
 
 ## Database
 
@@ -83,6 +83,8 @@ Paths live in `client/src/constants.ts` (or the skeleton's existing constants fi
 
 All five are child routes of the AppShell layout route. API paths stay under `/api`, so they never clash with these.
 
+`/support` stays the customer Support route. Noam's real `SupportPage` (PR #10, not merged yet) replaces its `ComingSoon` placeholder inside the AppShell children when it merges; it must not be mounted outside the AppShell.
+
 **Authenticated user context:** AppShell reads the authenticated
 user from `RequireAuth` using `useOutletContext()` and forwards
 the same user through `<Outlet context={user} />`.
@@ -100,6 +102,7 @@ provided by `RequireAuth`.
 - `client/src/theme.css`: shared theme (see above).
 - `client/src/constants.ts`: `ROUTES` for the five customer pages (see above).
 - The skeleton's router file: the AppShell layout route and its five child routes are added there.
+- `client/src/lib/api.ts` (shared helper): gets one optional option, `expectedStatus`. When it is set and the server answers a different 2xx status, `api()` throws `ApiError` with that status. Without the option nothing changes, so every other call keeps its current success behavior.
 
 If the skeleton already has a constants, theme or router file, that file is extended instead (see "Integration with slice A").
 
@@ -119,7 +122,11 @@ If the skeleton already has a constants, theme or router file, that file is exte
 - Links use `NavLink`, so moving between pages does not reload the browser, and the active link gets `aria-current="page"`.
 - A link stays active on deeper paths of its page (e.g. `/transactions/123` highlights Transactions).
 - The sidebar is a `<nav aria-label="Main">`. "Log out" is a `<button>`, because it performs an action and is not a page.
-- Log out: the button is disabled while waiting. On success the user goes to the Login page. On `401` the server has no session for this browser any more, so the user also goes to the Login page. On any other error a short message "Could not log out. Try again." is shown in the sidebar and the user stays on the same page, so they never think they are logged out when they are not. No "logged out" message is ever shown without a successful response.
+- Log out: the button is disabled while waiting.
+  - `204`: the only success. The user goes to the Login page.
+  - `401`: the server has no session for this browser any more, so the user is already logged out and also goes to the Login page.
+  - Anything else: any other 2xx (e.g. `200`, `202`, which do not confirm that the session ended), any other error status (e.g. `404`, `500`) and a network failure. A short message "Could not log out. Try again." is shown in the sidebar, the user stays on the same page and the button is enabled again, so they never think they are logged out when they are not.
+  - The user is never sent to Login without a `204` or `401`.
 - A page that is not built yet shows `ComingSoon` with the page name, e.g. "Transactions: coming soon".
 
 ## Acceptance criteria
@@ -134,7 +141,9 @@ Browser verification results and how to repeat them: `specs/app-shell-verificati
 - [ ] Opening a path directly or refreshing (e.g. `/transactions`) highlights the right link.
 - [ ] Clicking "Log out" sends `POST /api/auth/logout`; on `204` the browser goes to the Login page.
 - [ ] On `401` (session already gone) the browser also goes to the Login page.
-- [ ] On any other logout failure an error message is shown and the page does not change.
+- [ ] On an unexpected 2xx (e.g. `200` or `202`) the error message is shown, the page does not change and "Log out" is enabled again.
+- [ ] On any other logout failure (error status or network failure) the error message is shown, the page does not change and "Log out" is enabled again.
+- [ ] Calls to `api()` without `expectedStatus` behave exactly as before.
 - [ ] The AppShell routes sit inside slice A's protected-route mechanism.
 - [ ] No duplicate router, constants or theme file is created when the skeleton already has one.
 - [ ] The sidebar background is `#0B2E2A`, the primary color is `#0E7C66`, and the sidebar is 240px wide.
@@ -151,6 +160,8 @@ Browser verification results and how to repeat them: `specs/app-shell-verificati
    - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The five pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`. After slice A's login merge, `ROUTES` also holds `adminLogin` and `admin`, and `API` holds `login`; both sets are kept.
    - Theme: `client/src/theme.css`, imported in `client/src/main.tsx`. It already defines `--color-primary`, `--color-page-bg`, `--radius` and placeholder `system-ui` fonts; the AppShell adds the missing variables and switches the fonts to the bundled ones.
    - Protected-route guard: `client/src/components/RequireAuth/RequireAuth.tsx`, which renders `<Outlet context={state.user} />` with the `User` type from `client/src/types.ts`.
-   - API helper: `client/src/lib/api.ts` (`api<T>(path, options)`; `204` returns `undefined`, cookies are sent).
+   - API helper: `client/src/lib/api.ts` (`api<T>(path, options)`; `204` returns `undefined`, cookies are sent). It accepts every 2xx as success, so CMP-8 adds the opt-in `expectedStatus` option for logout (see UI, Files).
    - Login page path: `ROUTES.login` = `/login`.
    - `react-router` is already a client dependency and listed in `AGENTS.md`, so only the two font packages are added.
+2. **Admin and customer routes (slice A, Almog):** `RequireAuth` only checks that someone is logged in, so an admin session that opens `/overview` gets the customer AppShell. The server still checks each API call. Proposed fix: let the existing guard take the allowed role (`<RequireAuth role="customer" />` around the AppShell, `role="admin"` around admin pages) and send a signed-in user with the wrong role to their own home page. This changes slice A's shared guard, so it waits for Almog's agreement and is not part of CMP-8 yet.
+3. **Support page (slice D, Noam):** PR #10 mounts `SupportPage` at `/support` directly under `RequireAuth`, outside the AppShell. Whichever of PR #10 and PR #22 merges second must put `SupportPage` in place of the Support `ComingSoon` inside the AppShell children, and keep a single `support` key in `ROUTES` (see `specs/app-shell-verification.md`, Support integration).

@@ -26,7 +26,9 @@ export function AppShell() {
     setIsLoggingOut(true);
     setLogoutError('');
     try {
-      await api<void>(API.logout, { method: 'POST' });
+      // Only 204 confirms the server ended the session; any other 2xx is treated as
+      // a failure below, so the user is never sent to Login while still signed in.
+      await api<void>(API.logout, { method: 'POST', expectedStatus: 204 });
       // replace: Back should not return to a page of the signed-out session.
       navigate(ROUTES.login, { replace: true });
     } catch (err: unknown) {

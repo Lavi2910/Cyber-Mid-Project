@@ -1,12 +1,14 @@
 # Verification: AppShell (CMP-8)
 
 - **Spec:** `specs/app-shell.md` (status still Draft, see its review note)
-- **Branch:** `feat/cmp-8-app-shell`, uncommitted working tree
+- **Branch:** `feat/cmp-8-app-shell`, PR #22
 - **Run on:** 2026-12-10, macOS, Docker Compose, Playwright headless Chromium at 1440×900
 
 This records how the AppShell was checked in a real browser, so reviewers can repeat it without anyone's scratch files. Playwright is **not** a project dependency; it is installed in a throwaway folder only for this check.
 
-## Results
+There were three rounds. The latest, with real session login, is [Round 3](#round-3-pr-22-review-feedback-2026-12-10); the first two are kept as history.
+
+## Round 1: layout checks (historical, used `DEV_USER_ID`)
 
 | Area                   | Checks | Result | Notes                                                                                                                                                                 |
 | ---------------------- | ------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,18 +23,18 @@ This records how the AppShell was checked in a real browser, so reviewers can re
 | Logout failure (real)  | 5      | Pass   | Real server answers `404` (endpoint not merged): sends `POST`, button disabled while waiting, "Could not log out. Try again." shown, URL unchanged, button re-enabled |
 | User context (manual)  | 1      | Pass   | See "Manual check" below: child pages received Dana's user; AppShell makes no `/api/auth/me` call during navigation                                                   |
 
-**Total: 67 automated checks passed, 0 failed** (exit code 0). The user-context row is a manual check and is not counted.
+**Total: 67 automated checks passed, 0 failed** (exit code 0). The user-context row is a manual check and is not counted. This round ran before slice A's login was merged: every page was signed in through the old `DEV_USER_ID` fallback, the signed-out guard used a stubbed `401`, and the logout endpoint did not exist yet (hence the real `404`). Round 3 re-runs all 67 with real login. The original script is in git history (commit `7027ce5`).
 
 ### Not verified
 
-- ~~**Successful logout**~~: verified with real login in the integration round below.
+- ~~**Successful logout**~~: verified with real login in rounds 2 and 3.
 - **Deeper paths** such as `/transactions/123` keeping the link highlighted. `NavLink` does this by default, but no deeper route exists yet to open.
 
 ### About `min-width: 0` on the content area
 
 Because the content area already has `overflow-y: auto`, its automatic minimum width is already 0, so wide content does not stretch the layout even without the rule. `min-width: 0` keeps it that way if the overflow setting ever changes: with `overflow: visible` the column stayed 1200px wide with the rule and grew to 4000px without it.
 
-## Integration round with real login (merge of `main`, 2026-12-10)
+## Round 2: integration with real login (merge of `main`, 2026-12-10)
 
 After `main` brought in slice A's real login (`sid` session cookie, `DEV_USER_ID` removed), the shell was checked again against the real API on an isolated stack (`docker compose -p cmp8-int`, own database volume, a test-only `SEED_USER_PASSWORD`). Playwright headless Chromium; only the row marked **mocked** fakes a response.
 
@@ -49,20 +51,20 @@ After `main` brought in slice A's real login (`sid` session cookie, `DEV_USER_ID
 | Logout server error (mocked) | 2      | Pass   | **Mocked** `500`: message shown, URL unchanged, button re-enabled; the real session is still valid          |
 | Admin login (real)           | 1      | Pass   | `admin` on `/admin/login` lands on `/admin`                                                                 |
 
-**Total: 27 checks passed, 0 failed.** The first round's script above used `DEV_USER_ID`, which no longer exists, so it was not re-run; its layout, color, font, scroll and focus checks do not depend on auth and the merge did not change the AppShell's CSS or markup.
+**Total: 27 checks passed, 0 failed.** The first round's script used `DEV_USER_ID`, which no longer exists, so it was not re-run in this round; Round 3 re-runs it with real login.
 
 Observed, not part of CMP-8 (see `specs/app-shell.md`, Out of scope):
 
 - `/admin` has no page yet (slice D), so after admin login React Router shows its default "404 Not Found" error screen.
 - An admin session that opens `/overview` gets the customer AppShell, because `RequireAuth` only checks that someone is logged in. The server still decides what each API call returns.
 
-Script (run like the first one, with `PW` set to the stack's `SEED_USER_PASSWORD`, client on port 5873 and API on 3800):
+Script `integration-27.mjs` (see [How to reproduce](#how-to-reproduce); `APP`, `API` and `PW` come from the environment):
 
 ```js
 // Real-API browser checks for CMP-8 AppShell after merging slice A's login.
 import { chromium } from 'playwright';
-const APP = 'http://localhost:5873',
-  API = 'http://localhost:3800';
+const APP = process.env.APP ?? 'http://localhost:5873',
+  API = process.env.API ?? 'http://localhost:3800';
 const PW = process.env.PW;
 const results = [];
 const check = (name, ok, info = '') => {
@@ -327,12 +329,58 @@ console.log(`\n${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);
 ```
 
+## Round 3: PR #22 review feedback (2026-12-10)
+
+Re-run after the review of PR #22: strict logout handling, and the original 67 checks with real session login. Isolated stack `docker compose -p cmp8-verify` (own database volume), client on `5883`, API on `3810`, a test-only `SEED_USER_PASSWORD`, and `DEV_USER_ID` set to empty (the server no longer reads it either). Only the rows marked **mocked** fake a response; everything else hits the real API.
+
+| Suite                                  | Checks | Result | Notes                                                                                                                   |
+| -------------------------------------- | ------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Original 67 AppShell checks (adapted)  | 67     | Pass   | Same assertions as Round 1; signed in as `dana.k` through `/login`. Adaptations below                                   |
+| Logout response handling               | 35     | Pass   | `204` and `401` real; `200` JSON, `200` empty, `202`, `500` and network failure **mocked**; retry after failure is real |
+| Logout negative control                | 9      | Fail   | Expected: same suite with `expectedStatus` removed. The 9 unexpected-2xx checks fail (user sent to `/login`), 26 pass   |
+| Round 2 integration checks (unchanged) | 27     | Pass   | Same script, only the ports differ                                                                                      |
+| User context (manual)                  | 1      | Pass   | Same temporary probe as Round 1 (reverted): `dana.k` reaches child pages; 0 `/api/auth/me` calls on client navigation   |
+| Server tests (`npm test`)              | 10     | Pass   | Run in the isolated stack's server container                                                                            |
+
+Also clean: `npm run lint` and `npm run format:check` at the root; `lint`, `typecheck` and `build` in `client/`; `lint` and `typecheck` in `server/`.
+
+### Logout response handling
+
+| Response                        | Source | Result                                                                                                        |
+| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
+| `204`                           | real   | Button disabled while waiting, `/login`, no error, `sid` cleared, old `sid` gets `401`, Back stays signed out |
+| `401` (session ended elsewhere) | real   | `/login`                                                                                                      |
+| `200` JSON, `200` empty, `202`  | mocked | Error shown, URL unchanged, shell still shown, button enabled again, real session still valid                 |
+| `500`                           | mocked | Same as above                                                                                                 |
+| Network failure (aborted)       | mocked | Same as above; a second click then gets the real `204` and goes to `/login`                                   |
+
+### How the original 67 checks were adapted
+
+All 67 assertions are kept as they were. What changed is how the browser gets signed in or out, and where the logout failure comes from:
+
+1. **Sign-in:** Round 1 was always signed in through `DEV_USER_ID`. Now the script logs in as `dana.k` on `/login` after the two public-page checks, which therefore run signed out.
+2. **Signed-out guard (5 checks):** Round 1 stubbed `/api/auth/me` with a `401`. Now a fresh browser context with no `sid` cookie gets a real `401`. No stub is left in this group.
+3. **Logout failure (5 checks): reproduced with a mocked failure, not the real one.** Round 1 saw a real `404` because the logout endpoint was not merged yet. The endpoint now exists and answers `204`, so that real `404` can no longer happen. The same five assertions (POST sent, button disabled while waiting, message shown, URL unchanged, button enabled again) now run against a **mocked** `404`. The real failure paths are covered by the `401` check above.
+
+Info, not an assertion: the font check now sees 20 font requests instead of 18, because the login page now loads before the shell; all of them still come from the app.
+
+Observed again, not part of CMP-8: `/admin` still shows React Router's "404 Not Found" screen, and an admin session that opens `/overview` still gets the customer AppShell with Overview highlighted (see `specs/app-shell.md`, Open questions 2).
+
+### Support integration (PR #10, not merged)
+
+Checked read-only with `git merge-tree --write-tree feat/cmp-8-app-shell origin/feat/cmp-20`, without merging:
+
+- `client/src/router.tsx`: conflict. PR #10 mounts `SupportPage` directly under `RequireAuth`, so on its own it would show Support without the AppShell. Resolve by keeping the AppShell children and replacing the Support `ComingSoon` with `<SupportPage />`.
+- `client/src/constants.ts`: `ROUTES` merges **without a conflict but with `support` twice** (PR #10 adds it after `login`, CMP-8 after `overview`). TypeScript rejects the duplicate key, so the build would fail until one is removed. `API` conflicts: keep both `logout` and the ticket paths.
+- `client/src/theme.css`: merges cleanly (the two branches add different variables).
+- Layout fit: `SupportPage` renders its own `<main>` with its own padding, as the AppShell expects; the "New ticket" `<dialog>` uses `showModal()`, so the content area's scrolling does not clip it.
+
 ## How to reproduce
 
-1. Start an isolated stack. The separate project name gives it its own database volume, so your normal `docker compose up` data is not touched:
+1. Start an isolated stack. The separate project name gives it its own database volume, so your normal `docker compose up` data is not touched. Use a `.env` copied from `.env.example`, with any test `SEED_USER_PASSWORD` and `DEV_USER_ID` absent:
 
    ```bash
-   cp -n .env.example .env   # first round only: it used DEV_USER_ID, removed since; see the integration round
+   cp -n .env.example .env
    docker compose -p cmp8-test up -d --build --wait
    ```
 
@@ -343,7 +391,12 @@ process.exit(failed ? 1 : 0);
    npm init -y && npm install playwright && npx playwright install chromium
    ```
 
-3. Save the script below as `/tmp/appshell-check/appshell-test.mjs` and run it with `node appshell-test.mjs`. It prints one `PASS`/`FAIL` line per check and exits with `1` if any check fails.
+3. Save the scripts in this file there (`appshell-67.mjs`, `logout-scenarios.mjs` and `integration-27.mjs`) and run each one with the stack's URLs and seed password. Each prints one `PASS`/`FAIL` line per check and exits with `1` if any check fails:
+
+   ```bash
+   export APP=http://localhost:<CLIENT_PORT> API=http://localhost:<PORT> PW=<SEED_USER_PASSWORD>
+   node appshell-67.mjs && node logout-scenarios.mjs && node integration-27.mjs
+   ```
 
 4. Stop the stack and remove only its own volume:
 
@@ -353,15 +406,18 @@ process.exit(failed ? 1 : 0);
 
 ### Manual check: user context forwarding
 
-The placeholder pages do not read the user, so this was checked by a temporary edit (then reverted): in `ComingSoon.tsx` call `useOutletContext<User>()` and render it into a `data-probe` attribute on the `<h1>`. Opening `/overview` and `/profile` showed `{"id":100245,"username":"dana.k","displayName":"Dana Katz","role":"customer"}`, the same as `GET /api/auth/me`. Clicking between pages made no `/api/auth/me` request. A full load makes 2, both from `RequireAuth`, because React StrictMode runs effects twice in development.
+The placeholder pages do not read the user, so this was checked by a temporary edit (then reverted): in `ComingSoon.tsx` call `useOutletContext<User>()` and render it into a `data-probe` attribute on the `<h1>`. Opening `/overview` and `/profile` showed `{"id":100245,"username":"dana.k","displayName":"Dana Katz","role":"customer"}`, the same as `GET /api/auth/me`. Clicking between pages made no `/api/auth/me` request. A full load makes 2, both from `RequireAuth`, because React StrictMode runs effects twice in development. Same result in Round 1 and Round 3.
 
-### Script
+### Script: `appshell-67.mjs`
 
 ```js
-// Browser acceptance checks for CMP-8 AppShell against the real isolated Docker stack.
+// The original 67 CMP-8 AppShell checks, adapted to real session login (no DEV_USER_ID).
+// Assertions are unchanged; only how the user is signed in / out and the logout failure source differ.
 import { chromium } from 'playwright';
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env.APP ?? 'http://localhost:5883';
+const PW = process.env.PW;
+const USER = 'dana.k';
 const NOTICE =
   'Bastion Bank is a fictional training app for a security course. Never enter real credentials.';
 const LINKS = [
@@ -373,15 +429,17 @@ const LINKS = [
 ];
 
 let failures = 0;
+let total = 0;
 function check(name, ok, detail = '') {
+  total++;
   if (!ok) failures++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
 
-// Record every request host, to prove fonts come from the app and not the internet.
 const externalRequests = [];
 const fontRequests = [];
 page.on('request', (r) => {
@@ -389,19 +447,25 @@ page.on('request', (r) => {
   if (url.hostname !== 'localhost') externalRequests.push(r.url());
   if (r.resourceType() === 'font') fontRequests.push(r.url());
 });
-// Offline: abort anything that is not localhost.
 await page.route(
   (url) => url.hostname !== 'localhost',
   (route) => route.abort(),
 );
 
-// --- Public routes stay outside the AppShell ---
+// --- Public routes stay outside the AppShell (signed out, real server) ---
 for (const path of ['/', '/login']) {
   await page.goto(BASE + path);
   await page.waitForLoadState('networkidle');
   const hasShell = await page.locator('nav[aria-label="Main"]').count();
   check(`public ${path} renders without AppShell`, hasShell === 0);
 }
+
+// ADAPTED: real login instead of DEV_USER_ID.
+await page.goto(BASE + '/login');
+await page.fill('#username', USER);
+await page.fill('#password', PW);
+await page.click('button[type=submit]');
+await page.waitForURL(BASE + '/overview');
 
 // --- Each customer route, opened directly (same as a refresh) ---
 for (const [path, label] of LINKS) {
@@ -487,7 +551,6 @@ const styles = await page.evaluate(() => {
     viewportHeight: window.innerHeight,
   };
 });
-console.log(JSON.stringify(styles));
 check('primary is #0E7C66', styles.primary.toLowerCase() === '#0e7c66');
 check('sidebar bg #0B2E2A', styles.sidebarBg === 'rgb(11, 46, 42)');
 check('sidebar 240px wide', styles.sidebarWidth === 240);
@@ -564,7 +627,6 @@ check(
   JSON.stringify(scroll),
 );
 
-// --- A very wide page (like a big table) must not widen the layout ---
 const wide = await page.evaluate(() => {
   const content = document.querySelector('.app-shell__content');
   const table = document.createElement('div');
@@ -593,7 +655,6 @@ check(
 await page.goto(BASE + '/overview');
 await page.locator('nav[aria-label="Main"]').waitFor();
 const focusable = [...LINKS.map((l) => l[1]), 'Log out'];
-let ringOk = true;
 const rings = [];
 for (let i = 0; i < 30 && rings.length < focusable.length; i++) {
   await page.keyboard.press('Tab');
@@ -609,9 +670,11 @@ for (let i = 0; i < 30 && rings.length < focusable.length; i++) {
 }
 for (const name of focusable) {
   const r = rings.find((x) => x.text === name);
-  const ok = r?.outline === 'solid 2px rgb(255, 255, 255)';
-  if (!ok) ringOk = false;
-  check(`Tab focus ring on "${name}"`, ok, r?.outline ?? 'never focused');
+  check(
+    `Tab focus ring on "${name}"`,
+    r?.outline === 'solid 2px rgb(255, 255, 255)',
+    r?.outline ?? 'never focused',
+  );
 }
 await page.getByRole('link', { name: 'Support', exact: true }).click();
 const mouseOutline = await page.evaluate(
@@ -619,11 +682,10 @@ const mouseOutline = await page.evaluate(
 );
 check('no focus ring after a mouse click', mouseOutline === 'none', mouseOutline);
 
-// --- Signed-out users never see the shell (test-only 401 from /auth/me) ---
-const guardPage = await browser.newPage();
-await guardPage.route('**/api/auth/me', (r) =>
-  r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Not logged in"}' }),
-);
+// --- Signed-out users never see the shell ---
+// ADAPTED: a fresh context with no sid cookie gets a real 401 from /api/auth/me (no stub).
+const guardContext = await browser.newContext();
+const guardPage = await guardContext.newPage();
 for (const [path] of LINKS) {
   await guardPage.goto(BASE + path);
   await guardPage.waitForURL(BASE + '/login');
@@ -632,17 +694,22 @@ for (const [path] of LINKS) {
     (await guardPage.locator('nav[aria-label="Main"]').count()) === 0,
   );
 }
-await guardPage.close();
+await guardContext.close();
 
-// --- Logout failure against the REAL server (endpoint not merged → 404) ---
+// --- Logout failure ---
+// ADAPTED: the endpoint now exists and answers 204, so the original real 404 is mocked
+// (same status, delayed so the disabled state can be seen). The request never reaches the server.
 await page.goto(BASE + '/support');
 await page.locator('nav[aria-label="Main"]').waitFor();
-// Hold the real request briefly so the disabled state can be observed; it still reaches the real server.
 let logoutRequest = null;
 await page.route('**/api/auth/logout', async (route) => {
   logoutRequest = { method: route.request().method() };
   await new Promise((r) => setTimeout(r, 500));
-  await route.continue();
+  await route.fulfill({
+    status: 404,
+    contentType: 'application/json',
+    body: '{"error":"Not found"}',
+  });
 });
 const logoutResponse = page.waitForResponse('**/api/auth/logout');
 await page.getByRole('button', { name: 'Log out' }).click();
@@ -652,7 +719,7 @@ await page.getByRole('alert').waitFor();
 check('logout sends POST /api/auth/logout', logoutRequest?.method === 'POST');
 check('button disabled while waiting', disabledDuringRequest);
 check(
-  `real server answered ${response.status()} → error shown`,
+  `[mocked] server answered ${response.status()} → error shown`,
   (await page.getByRole('alert').textContent()) === 'Could not log out. Try again.',
 );
 check('stays on same page after failed logout', page.url() === BASE + '/support');
@@ -663,6 +730,177 @@ check(
 await page.unroute('**/api/auth/logout');
 
 await browser.close();
-console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
+console.log(`\n${total - failures}/${total} passed`);
 process.exit(failures === 0 ? 0 : 1);
+```
+
+### Script: `logout-scenarios.mjs`
+
+```js
+// CMP-8 logout response handling: only 204 (and 401 = already logged out) may leave the page.
+// Real server for 204 and 401; mocked responses for unexpected 2xx, 500 and network failure.
+import { chromium } from 'playwright';
+
+const APP = process.env.APP ?? 'http://localhost:5883';
+const API = process.env.API ?? 'http://localhost:3810';
+const PW = process.env.PW;
+const ERROR_TEXT = 'Could not log out. Try again.';
+
+let total = 0;
+let failures = 0;
+function check(name, ok, detail = '') {
+  total++;
+  if (!ok) failures++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+}
+
+const browser = await chromium.launch();
+
+async function signedInPage(user = 'dana.k') {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(APP + '/login');
+  await page.fill('#username', user);
+  await page.fill('#password', PW);
+  await page.click('button[type=submit]');
+  await page.waitForURL(APP + '/overview');
+  await page.locator('.app-shell').waitFor();
+  // Leave Overview so "stays on the same page" is not trivially the landing page.
+  await page.getByRole('link', { name: 'Transactions', exact: true }).click();
+  await page.waitForURL(APP + '/transactions');
+  return { ctx, page };
+}
+const meStatus = (page) =>
+  page.evaluate(
+    (a) => fetch(a + '/api/auth/me', { credentials: 'include' }).then((r) => r.status),
+    API,
+  );
+const logoutButton = (page) => page.getByRole('button', { name: 'Log out' });
+
+// A failed or unconfirmed logout: message shown, URL unchanged, shell still there,
+// button usable again, and the real session still valid.
+async function expectStays(label, fulfil) {
+  const { ctx, page } = await signedInPage();
+  let seen = null;
+  await page.route('**/api/auth/logout', async (route) => {
+    seen = route.request().method();
+    await new Promise((r) => setTimeout(r, 300));
+    await fulfil(route);
+  });
+  await logoutButton(page).click();
+  const disabled = await logoutButton(page).isDisabled();
+  // Wait for either outcome, so a wrong navigation is reported as FAIL instead of a timeout.
+  await Promise.race([
+    page.getByRole('alert').waitFor({ timeout: 5000 }),
+    page.waitForURL(APP + '/login', { timeout: 5000 }),
+  ]).catch(() => {});
+  await page.waitForTimeout(300); // give any wrong navigation time to happen
+  const alerts = page.getByRole('alert');
+  const alertText = (await alerts.count()) === 1 ? await alerts.textContent() : null;
+  check(`${label}: POST sent, button disabled while waiting`, seen === 'POST' && disabled);
+  check(`${label}: error message shown`, alertText === ERROR_TEXT, alertText ?? 'no message');
+  check(
+    `${label}: no navigation, shell still shown`,
+    page.url() === APP + '/transactions' && (await page.locator('.app-shell').count()) === 1,
+    page.url(),
+  );
+  check(
+    `${label}: button enabled again`,
+    (await logoutButton(page).count()) === 1 && (await logoutButton(page).isEnabled()),
+  );
+  check(`${label}: real session still valid`, (await meStatus(page)) === 200);
+  await page.unroute('**/api/auth/logout');
+  return { ctx, page };
+}
+
+// 1. 204 (real): the only success.
+{
+  const { ctx, page } = await signedInPage();
+  const sid = (await ctx.cookies(API)).find((c) => c.name === 'sid');
+  await page.route('**/api/auth/logout', async (route) => {
+    await new Promise((r) => setTimeout(r, 300));
+    await route.continue(); // real server
+  });
+  const respP = page.waitForResponse('**/api/auth/logout');
+  await logoutButton(page).click();
+  const disabled = await logoutButton(page).isDisabled();
+  const resp = await respP;
+  await page.waitForURL(APP + '/login');
+  check('204 real: POST answered 204', resp.status() === 204 && resp.request().method() === 'POST');
+  check('204 real: button disabled while waiting', disabled);
+  check('204 real: lands on /login, no shell', (await page.locator('.app-shell').count()) === 0);
+  check('204 real: no error message', (await page.getByRole('alert').count()) === 0);
+  check('204 real: sid cookie cleared', !(await ctx.cookies(API)).some((c) => c.name === 'sid'));
+  await ctx.addCookies([sid]);
+  check('204 real: old sid now gets 401', (await meStatus(page)) === 401);
+  await ctx.clearCookies();
+  await page.goBack();
+  await page.waitForURL(APP + '/login');
+  check(
+    '204 real: Back does not show a signed-in page',
+    (await page.locator('.app-shell').count()) === 0,
+  );
+  await ctx.close();
+}
+
+// 2. 401 (real): session already ended elsewhere -> treated as logged out.
+{
+  const { ctx, page } = await signedInPage('maya.c');
+  const dead = (await ctx.cookies(API)).find((c) => c.name === 'sid');
+  await page.evaluate(
+    (a) => fetch(a + '/api/auth/logout', { method: 'POST', credentials: 'include' }),
+    API,
+  );
+  await ctx.addCookies([dead]);
+  const respP = page.waitForResponse('**/api/auth/logout');
+  await logoutButton(page).click();
+  const resp = await respP;
+  await page.waitForURL(APP + '/login');
+  check('401 real: server answered 401', resp.status() === 401);
+  check('401 real: goes to /login, no shell', (await page.locator('.app-shell').count()) === 0);
+  await ctx.close();
+}
+
+// 3. Unexpected 2xx (mocked): must NOT count as logged out.
+for (const [label, fulfil] of [
+  [
+    '200 JSON (mocked)',
+    (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"data":null}' }),
+  ],
+  ['200 empty body (mocked)', (r) => r.fulfill({ status: 200, body: '' })],
+  [
+    '202 (mocked)',
+    (r) => r.fulfill({ status: 202, contentType: 'application/json', body: '{"data":{}}' }),
+  ],
+]) {
+  const { ctx } = await expectStays(label, fulfil);
+  await ctx.close();
+}
+
+// 4. 500 (mocked).
+{
+  const { ctx } = await expectStays('500 (mocked)', (r) =>
+    r.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: '{"error":"Something went wrong"}',
+    }),
+  );
+  await ctx.close();
+}
+
+// 5. Network failure (aborted request), then retry against the real server succeeds.
+{
+  const { ctx, page } = await expectStays('network failure', (r) => r.abort('failed'));
+  const respP = page.waitForResponse('**/api/auth/logout');
+  await logoutButton(page).click();
+  const resp = await respP;
+  await page.waitForURL(APP + '/login');
+  check('retry after failure: real 204 then /login', resp.status() === 204);
+  await ctx.close();
+}
+
+await browser.close();
+console.log(`\n${total - failures}/${total} passed`);
+process.exit(failures ? 1 : 0);
 ```

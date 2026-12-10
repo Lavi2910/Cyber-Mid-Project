@@ -23,7 +23,9 @@ export const router = createBrowserRouter([
           { path: ROUTES.overview, element: <ComingSoon pageName="Overview" /> },
           { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
           { path: ROUTES.transactions, element: <ComingSoon pageName="Transactions" /> },
-          { path: ROUTES.support, element: <SupportPage /> },          { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
+          // Noam's SupportPage (PR #10) replaces this placeholder when it merges.
+          { path: ROUTES.support, element: <ComingSoon pageName="Support" /> },
+          { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
         ],
       },
     ],
