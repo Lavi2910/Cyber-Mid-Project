@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { api, ApiError } from '../../lib/api.ts';
 import { describeError, type Ticket } from './support-types.ts';
 
 type NewTicketDialogProps = {
   onDismiss: () => void;
   onCreated: (ticket: Ticket) => void;
+  onUnauthorized: () => void;
 };
 
-export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) {
+export function NewTicketDialog({ onDismiss, onCreated, onUnauthorized }: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -42,6 +43,10 @@ export function NewTicketDialog({ onDismiss, onCreated }: NewTicketDialogProps) 
       dialogRef.current?.close();
       onCreated(ticket);
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized();
+        return;
+      }
       setError(describeError(error));
     } finally {
       setSaving(false);

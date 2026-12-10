@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { api, ApiError } from '../../lib/api.ts';
 import { TicketStatusBadge, TicketTime } from './TicketMeta.tsx';
 import { describeError, type TicketDetails, type TicketMessage } from './support-types.ts';
 
@@ -8,9 +8,15 @@ type TicketThreadProps = {
   ticketId: number;
   onReplying: (replying: boolean) => void;
   onTicketChanged: () => void;
+  onUnauthorized: () => void;
 };
 
-export function TicketThread({ ticketId, onReplying, onTicketChanged }: TicketThreadProps) {
+export function TicketThread({
+  ticketId,
+  onReplying,
+  onTicketChanged,
+  onUnauthorized,
+}: TicketThreadProps) {
   const [ticket, setTicket] = useState<TicketDetails | null>(null);
   const [loadError, setLoadError] = useState('');
   const [reply, setReply] = useState('');
@@ -28,12 +34,17 @@ export function TicketThread({ ticketId, onReplying, onTicketChanged }: TicketTh
         if (active) setTicket(data);
       })
       .catch((error: unknown) => {
-        if (active) setLoadError(describeError(error));
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        setLoadError(describeError(error));
       });
     return () => {
       active = false;
     };
-  }, [ticketId]);
+  }, [onUnauthorized, ticketId]);
 
   useEffect(() => {
     const messages = messagesRef.current;
@@ -58,6 +69,10 @@ export function TicketThread({ ticketId, onReplying, onTicketChanged }: TicketTh
       setReply('');
       onTicketChanged();
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized();
+        return;
+      }
       setReplyError(describeError(error));
       // The ticket may have been closed since this conversation was loaded.
       try {
@@ -66,7 +81,11 @@ export function TicketThread({ ticketId, onReplying, onTicketChanged }: TicketTh
           throw new Error('The server returned an invalid conversation.', { cause: error });
         }
         setTicket(current);
-      } catch {
+      } catch (refreshError: unknown) {
+        if (refreshError instanceof ApiError && refreshError.status === 401) {
+          onUnauthorized();
+          return;
+        }
         // Keep the existing conversation, draft and original submission error.
       }
       onTicketChanged();

@@ -10,7 +10,7 @@ Customers can view their support tickets, open a new ticket, and reply to an ope
 
 Use the [CMP-19 Tickets API](tickets-api.md) and the shared client API helper. Load the list and selected ticket with the existing GET routes. Send new tickets and replies with the existing POST routes. Refresh the list after a successful write so the latest activity appears first.
 
-Register the page under `RequireAuth`. Connect its navigation through the shared AppShell (CMP-8) once available.
+Register the page as a child of the shared AppShell under `RequireAuth`. If any Support API call returns `401`, replace the current history entry with the Login page.
 
 ## UI
 
@@ -18,7 +18,7 @@ Register the page under `RequireAuth`. Connect its navigation through the shared
 - Show each ticket's subject and number, with its activity date or Closed status. Select the newest ticket initially. Show loading, error, and empty states.
 - Show the selected ticket's subject, number, status and opening date when the first message provides one. Style staff messages separately from customer messages. Display message bodies as text and preserve line breaks.
 - For open tickets, show a reply box and Send. Lock submission while sending and keep the draft if the request fails. For closed tickets, display the conversation without a reply form.
-- After a failed reply, refresh the conversation and ticket list to pick up server-side status changes. Keep the draft and original submission error if the refresh also fails. If the refreshed ticket is closed, hide the reply form and keep the submission error visible. This does not change the CMP-19 API policy, which currently permits authorized replies to closed tickets.
+- After a failed reply, refresh the conversation and ticket list to pick up server-side status changes. Keep the draft and original submission error if the refresh also fails. If the refreshed ticket is closed, hide the reply form and keep the submission error visible. The CMP-19 API rejects owner and admin replies to closed tickets with `409`.
 - New ticket opens a dialog with Subject, Message, Cancel, and Create ticket. On success, close the dialog and open the new ticket. Keep the fields on errors so the customer can try again.
 - Formatting and Attach file controls are static. File uploads and admin support are separate tasks.
 
@@ -30,6 +30,7 @@ Register the page under `RequireAuth`. Connect its navigation through the shared
 - [x] Loading, error and empty states work, and a failed submission preserves its text.
 - [x] The list and conversation are usable on desktop and narrow screens.
 - [x] A failed reply refreshes the ticket status; a refreshed closed ticket has no reply form. A failed refresh preserves the draft and submission error.
+- [ ] An expired session redirects every Support API flow to Login with history replacement.
 
 ## Validation results — 2026-12-07
 
@@ -46,9 +47,9 @@ These results cover the UI using Playwright CLI in Edge against the local Vite s
 | Loading, empty and failed ticket lists                        | Passed with a delayed response, empty array and simulated `500`, respectively.                                                     |
 | Desktop and narrow layout                                     | Checked at 1280×900 and 390×844; narrow panels stack without horizontal page overflow.                                             |
 
-The closed-ticket rejection above is a simulated future server behavior. CMP-19 currently accepts authorized replies to closed tickets, so this PR does not claim that the server enforces closure.
+The closed-ticket rejection above was simulated in the original UI verification. CMP-19 now enforces the same `409` behavior for owners and admins on the real server.
 
 ## Review integration notes
 
 - Team approval confirmed by Noam on 2026-12-07.
-- CMP-8 is not on `main` yet. After it merges, move the existing Support route into the AppShell children under `RequireAuth`, retaining the authenticated user context forwarded by AppShell. Coordinate that router change with slice B; do not duplicate the sidebar in Support.
+- CMP-8 is merged. Support is registered inside the AppShell children under `RequireAuth` and retains the authenticated user context forwarded by AppShell.

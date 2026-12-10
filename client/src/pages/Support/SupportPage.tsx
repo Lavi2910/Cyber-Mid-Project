@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { useNavigate } from 'react-router';
+import { API, ROUTES } from '../../constants.ts';
+import { api, ApiError } from '../../lib/api.ts';
 import { NewTicketDialog } from './NewTicketDialog.tsx';
 import { TicketTime } from './TicketMeta.tsx';
 import { TicketThread } from './TicketThread.tsx';
@@ -8,12 +9,17 @@ import { describeError, type TicketSummary } from './support-types.ts';
 import './support.css';
 
 export function SupportPage() {
+  const navigate = useNavigate();
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [listError, setListError] = useState('');
   const [creating, setCreating] = useState(false);
   const [replying, setReplying] = useState(false);
   const listRequest = useRef(0);
+
+  const handleUnauthorized = useCallback(() => {
+    navigate(ROUTES.login, { replace: true });
+  }, [navigate]);
 
   const loadTickets = useCallback(async () => {
     const request = ++listRequest.current;
@@ -25,9 +31,13 @@ export function SupportPage() {
       setSelectedId((current) => current ?? data[0]?.id ?? null);
       setListError('');
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       if (request === listRequest.current) setListError(describeError(error));
     }
-  }, []);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     void loadTickets();
@@ -95,6 +105,7 @@ export function SupportPage() {
             ticketId={selectedId}
             onReplying={setReplying}
             onTicketChanged={() => void loadTickets()}
+            onUnauthorized={handleUnauthorized}
           />
         )}
       </div>
@@ -102,6 +113,7 @@ export function SupportPage() {
       {creating && (
         <NewTicketDialog
           onDismiss={() => setCreating(false)}
+          onUnauthorized={handleUnauthorized}
           onCreated={(ticket) => {
             setCreating(false);
             setSelectedId(ticket.id);

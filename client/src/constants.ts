@@ -2,9 +2,12 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
-  support: '/support',
   adminLogin: '/admin/login',
   overview: '/overview',
+  transfer: '/transfer',
+  transactions: '/transactions',
+  support: '/support',
+  profile: '/profile',
   admin: '/admin',
 };
 
@@ -12,6 +15,7 @@ export const ROUTES = {
 export const API = {
   me: '/auth/me',
   login: '/auth/login',
+  logout: '/auth/logout',
   tickets: '/tickets',
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
