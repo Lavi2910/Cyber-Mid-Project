@@ -1,0 +1,128 @@
+/* AppShell layout. Colors and fonts come only from theme.css variables. */
+
+/* The shell fills the window; only the content area scrolls. */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.app-shell__notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: var(--notice-height);
+  margin: 0;
+  font-size: 13px;
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+}
+
+.app-shell__body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.app-shell__sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  padding: 24px 16px;
+  background: var(--color-sidebar);
+}
+
+.app-shell__logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+  padding: 0 14px;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-sidebar-text-active);
+}
+
+.app-shell__logo-shield {
+  fill: var(--color-primary);
+}
+
+.app-shell__logo-check {
+  fill: none;
+  stroke: var(--color-sidebar-text-active);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app-shell__links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Shared by the nav links and the "Log out" button, so they look the same. */
+.app-shell__link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 43px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--color-sidebar-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* NavLink adds the "active" class on the current page and its deeper paths. */
+.app-shell__link.active {
+  background: var(--color-sidebar-active);
+  color: var(--color-sidebar-text-active);
+}
+
+/* Visible ring for keyboard users only (mouse clicks do not show it). */
+.app-shell__link:focus-visible {
+  outline: 2px solid var(--color-sidebar-text-active);
+  outline-offset: 2px;
+}
+
+.app-shell__link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* margin-top: auto pins "Log out" to the bottom of the sidebar. */
+.app-shell__footer {
+  margin-top: auto;
+}
+
+.app-shell__error {
+  margin: 0 0 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  color: var(--color-sidebar-text-active);
+}
+
+/* min-width: 0 lets wide content (e.g. tables) scroll inside the page
+   instead of stretching the whole layout sideways. */
+.app-shell__content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--color-page-bg);
+}
+
+/* ComingSoon is only shown inside the shell, so its padding lives here. */
+.coming-soon {
+  padding: 32px;
+}
