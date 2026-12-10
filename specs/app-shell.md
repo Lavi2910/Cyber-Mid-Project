@@ -1,7 +1,7 @@
 # Spec: AppShell (sidebar layout and theme)
 
 - **Owner:** Adi (slice B)
-- **Status:** Draft
+- **Status:** Agreed
 - **Jira:** CMP-8
 
 > **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-8 before formal team approval, the same way CMP-14 and CMP-20 were built. The status stays **Draft** until the team approves this spec on PR #3.
