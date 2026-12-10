@@ -31,11 +31,12 @@ export function SupportPage() {
       setSelectedId((current) => current ?? data[0]?.id ?? null);
       setListError('');
     } catch (error: unknown) {
+      if (request !== listRequest.current) return;
       if (error instanceof ApiError && error.status === 401) {
         handleUnauthorized();
         return;
       }
-      if (request === listRequest.current) setListError(describeError(error));
+      setListError(describeError(error));
     }
   }, [handleUnauthorized]);
 
