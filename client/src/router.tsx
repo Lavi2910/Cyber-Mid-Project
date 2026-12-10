@@ -4,6 +4,7 @@ import { ComingSoon } from './components/ComingSoon/ComingSoon.tsx';
 import { RequireAuth } from './components/RequireAuth/RequireAuth.tsx';
 import { ROUTES } from './constants.ts';
 import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
+import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
 
@@ -20,7 +21,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         // Each slice replaces its ComingSoon with its real page.
         children: [
-          { path: ROUTES.overview, element: <ComingSoon pageName="Overview" /> },
+          { path: ROUTES.overview, element: <DashboardPage /> },
           { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
           { path: ROUTES.transactions, element: <ComingSoon pageName="Transactions" /> },
           // Noam's SupportPage (PR #10) replaces this placeholder when it merges.
