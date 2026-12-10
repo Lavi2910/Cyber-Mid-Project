@@ -1,3 +1,4 @@
+import { currentTime, sentOnDayCents } from '../../lib/daily-limit.ts';
 import { db } from '../../lib/db.ts';
 
 type Account = {
@@ -6,6 +7,8 @@ type Account = {
   numberLast4: string;
   balanceCents: number;
   dailyLimitCents: number;
+  // Money out today (UTC day), counted the same way as the transfer daily limit.
+  dailyUsedCents: number;
 };
 
 // pg returns BIGINT columns as strings, because they can be larger than a JS number.
@@ -34,11 +37,17 @@ export async function listAccounts(userId: number): Promise<Account[]> {
      ORDER BY id`,
     [userId],
   );
+  const sentToday = await sentOnDayCents(
+    db,
+    result.rows.map((row) => row.id),
+    await currentTime(db),
+  );
   return result.rows.map((row) => ({
     id: row.id,
     type: row.type,
     numberLast4: row.number_last4,
     balanceCents: toSafeInteger(row.balance_cents),
     dailyLimitCents: toSafeInteger(row.daily_limit_cents),
+    dailyUsedCents: toSafeInteger(String(sentToday.get(row.id))),
   }));
 }

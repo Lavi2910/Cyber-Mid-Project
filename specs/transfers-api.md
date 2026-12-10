@@ -18,7 +18,7 @@ A signed-in customer can list their saved payees and send money from one of thei
 - A real connection to other banks. An external transfer is only the debit row.
 - Fees, currency conversion and overdraft. Nothing is charged, all amounts are USD cents.
 - Schema or seed changes. CMP-11 uses `accounts`, `payees` and `transactions` from CMP-9 as they are on `main`.
-- Returning "used today" for the design's Daily limit card (see Open questions).
+- Returning "used today" for the design's Daily limit card. CMP-12 added it as `dailyUsedCents` on `GET /api/accounts` (see Open questions).
 
 ## API
 
@@ -116,6 +116,7 @@ No changes and no new migration. Reads `payees` (`id`, `user_id`, `name`, `accou
 - `server/src/modules/transfers/`: `transfers-routes.ts`, `transfers-controller.ts` (body checks), `transfers-service.ts` (locking, checks, writes), `transfers.test.ts`.
 - `server/src/constants.ts`: `BANK_CODE`, `MAX_ACCOUNT_ID`, `TRANSFER_DESCRIPTION_MAX_LENGTH`, `DEFAULT_TRANSFER_DESCRIPTION`, `TRANSFER_CATEGORY`.
 - `server/src/lib/db.ts`: an `inTransaction` helper (one connection, `BEGIN`/`COMMIT`/`ROLLBACK`) other modules can reuse.
+- `server/src/lib/daily-limit.ts` (moved there by CMP-12, behavior unchanged): `currentTime()` (`clock_timestamp()`) and `sentOnDayCents()`, the daily limit's "money out on this UTC day" query. `GET /api/accounts` uses the same function for `dailyUsedCents`, so the page and the limit check never disagree.
 - `server/src/app.ts`: `/api/payees` and `/api/transfers`.
 - Tests use a separate schema in a real PostgreSQL database, like `tickets.test.ts`.
 
@@ -179,7 +180,7 @@ Automated in `payees.test.ts` and `transfers.test.ts` (real PostgreSQL, separate
 
 ## Open questions
 
-1. **Daily limit card (CMP-12):** the design shows "$1,450 used today". No endpoint returns money out today. CMP-12 needs one (for example a field on `GET /api/accounts`), or the card shows only the limit. To decide with CMP-12.
+1. ~~**Daily limit card (CMP-12):** the design shows "$1,450 used today". No endpoint returns money out today.~~ Resolved in CMP-12: `GET /api/accounts` returns `dailyUsedCents`, computed by the same function as the limit check (`specs/transfer-ui.md`). The field still needs team review.
 2. **Account number entry (CMP-12):** the design's field shows `100317` without the bank code. This API requires the full `BBB-NNNNNN`; CMP-12 can add `099-` when the user types 6 digits.
 3. **Locked users:** a locked customer (Omer) can still be the destination, and can send money if signed in. Blocking locked users is slice A's login rule; if the team wants transfers to check it too, it is a small follow-up.
 4. **Decisions above** (UTC day, every debit counts, no overdraft, default description, 140-character limit, reference format) need team review.

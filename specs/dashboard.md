@@ -34,7 +34,8 @@ As in `specs/api.md`.
 
 - Auth: `user` (`requireAuth`).
 - Returns only the accounts whose `user_id` is the authenticated user's id, which comes from `authenticatedUser(req).id`. The request has no user or account id input, and any query string is ignored.
-- `200 { data: [{ id, type, numberLast4, balanceCents, dailyLimitCents }] }`, ordered by `id`. Money is a JSON number in cents.
+- `200 { data: [{ id, type, numberLast4, balanceCents, dailyLimitCents, dailyUsedCents }] }`, ordered by `id`. Money is a JSON number in cents.
+- `dailyUsedCents` was added by CMP-12 for the Transfer page's Daily limit card (additive; the Dashboard does not show it). It is defined in `specs/transfer-ui.md` and computed by the same function as the transfer daily limit (`server/src/lib/daily-limit.ts`).
 - A user with no accounts (for example admin) gets `200 { data: [] }`.
 - `401 { error: "Not logged in" }` without a session.
 - `pg` returns `BIGINT` as a string. The service turns it into a number only if it is a safe integer; otherwise it throws and the central handler returns `500 { error: "Something went wrong" }`. A rounded value is never sent.
@@ -122,7 +123,7 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 
 ## Acceptance criteria
 
-- [ ] `GET /api/accounts` as Dana (100245) returns 3 accounts in id order: `current` 0245 `481220`, `savings` 0388 `1240000`, `credit_card` 4821 `-63045`, with exactly the keys `id`, `type`, `numberLast4`, `balanceCents`, `dailyLimitCents`.
+- [ ] `GET /api/accounts` as Dana (100245) returns 3 accounts in id order: `current` 0245 `481220`, `savings` 0388 `1240000`, `credit_card` 4821 `-63045`, with exactly the keys `id`, `type`, `numberLast4`, `balanceCents`, `dailyLimitCents` and (since CMP-12) `dailyUsedCents`.
 - [ ] Money fields are JSON numbers, not strings.
 - [ ] As Yoav (100317) it returns only account 0317. As admin (100001) it returns `[]`.
 - [ ] `GET /api/accounts?userId=100317` as Dana still returns only Dana's accounts.

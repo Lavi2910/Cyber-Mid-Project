@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { BANK_CODE, TRANSFER_CATEGORY } from '../../constants.ts';
 import { audit } from '../../lib/audit.ts';
+import { currentTime, sentOnDayCents } from '../../lib/daily-limit.ts';
 import { inTransaction } from '../../lib/db.ts';
 
 export type TransferInput = {
@@ -48,17 +49,6 @@ function toSafeInteger(value: string): number {
   return number;
 }
 
-// The current time, read once after the locks are held. The daily limit's day and the rows'
-// created_at both come from it, so a transfer that waited past UTC midnight uses the new day
-// for both. (now() would be the time the transaction began, before the wait.) It stays a
-// string so that no precision is lost on the way back into SQL.
-async function currentTime(client: PoolClient): Promise<string> {
-  const {
-    rows: [row],
-  } = await client.query<{ now: string }>('SELECT clock_timestamp()::text AS now');
-  return row.now;
-}
-
 // Changes one balance in SQL (BIGINT math, no floats) and writes the matching history row.
 // Returns the account's new balance as a number. A balance that no longer fits a safe integer
 // throws, which rolls back the whole transfer.
@@ -83,23 +73,6 @@ async function moveMoney(
     [accountId, ref, description, TRANSFER_CATEGORY, amountCents, account.balance_cents, createdAt],
   );
   return toSafeInteger(account.balance_cents);
-}
-
-// Money that left the account on the UTC calendar day of `at`, counted for the daily limit.
-// A UTC day is always exactly 24 hours, so the end is the start plus 24 hours.
-async function sentOnDayCents(client: PoolClient, accountId: number, at: string): Promise<bigint> {
-  const {
-    rows: [row],
-  } = await client.query<{ sent_cents: string }>(
-    `SELECT COALESCE(-SUM(amount_cents), 0) AS sent_cents
-     FROM transactions
-     WHERE account_id = $1
-       AND amount_cents < 0
-       AND created_at >= date_trunc('day', $2::timestamptz, 'UTC')
-       AND created_at < date_trunc('day', $2::timestamptz, 'UTC') + interval '24 hours'`,
-    [accountId, at],
-  );
-  return BigInt(row.sent_cents);
 }
 
 export async function createTransfer(
@@ -142,8 +115,10 @@ export async function createTransfer(
 
     const amount = BigInt(input.amountCents);
     if (BigInt(source.balance_cents) - amount < 0n) return 'insufficientFunds';
+    // Read once, after the locks: the daily limit's UTC day and the rows' created_at both come
+    // from it, so a transfer that waited past UTC midnight uses the new day for both.
     const now = await currentTime(client);
-    const sentToday = await sentOnDayCents(client, source.id, now);
+    const sentToday = (await sentOnDayCents(client, [source.id], now)).get(source.id)!;
     if (sentToday + amount > BigInt(source.daily_limit_cents)) return 'dailyLimitExceeded';
 
     const ref = newReference();

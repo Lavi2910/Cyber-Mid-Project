@@ -6,6 +6,7 @@ import { ROUTES } from './constants.ts';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
+import { TransferPage } from './pages/Transfer/TransferPage.tsx';
 
 // Every page of the app is listed here.
 export const router = createBrowserRouter([
@@ -20,7 +21,7 @@ export const router = createBrowserRouter([
         // Each slice replaces its ComingSoon with its real page.
         children: [
           { path: ROUTES.overview, element: <DashboardPage /> },
-          { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
+          { path: ROUTES.transfer, element: <TransferPage /> },
           { path: ROUTES.transactions, element: <ComingSoon pageName="Transactions" /> },
           { path: ROUTES.support, element: <ComingSoon pageName="Support" /> },
           { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },

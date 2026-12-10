@@ -1,0 +1,471 @@
+/* Transfer money. Colors, fonts and radii come only from theme.css variables;
+   sizes follow the design (page 4) at 1440px. */
+
+/* The page owns its <main> and padding: the AppShell content area has none. */
+.transfer {
+  padding: var(--space-xl);
+  color: var(--color-text);
+}
+
+.transfer__header {
+  margin-bottom: var(--space-lg);
+}
+
+.transfer__title {
+  margin: 0 0 6px;
+  font-size: 32px;
+}
+
+.transfer__subtitle {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-text-muted);
+}
+
+/* The form on the left, Saved payees and Daily limit on the right. */
+.transfer__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: 20px;
+}
+
+.transfer__side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.transfer__card {
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.transfer__card-title {
+  margin: 0 0 var(--space-sm);
+  font-size: 20px;
+}
+
+/* "1 Details  2 Review  3 Done" pills. */
+.transfer__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+  list-style: none;
+}
+
+.transfer__step {
+  padding: 4px var(--space-sm);
+  border-radius: 999px;
+  background: var(--color-divider);
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.transfer__step--current {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.transfer__step-title {
+  margin: 0 0 var(--space-md);
+  font-size: 22px;
+}
+
+/* Form fields. */
+.transfer__form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.transfer__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.transfer__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.transfer__label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.transfer__input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 17px;
+}
+
+select.transfer__input {
+  padding-right: var(--space-xs);
+  text-overflow: ellipsis;
+}
+
+.transfer__input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.transfer__input--amount {
+  min-height: 52px;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* Read-only values (Payee name, Date): look like the fields, but are not typed into. */
+.transfer__input--readonly {
+  display: flex;
+  align-items: center;
+  background: var(--color-page-bg);
+  overflow-wrap: anywhere;
+}
+
+.transfer__hint,
+.transfer__field-error {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.transfer__hint {
+  color: var(--color-text-muted);
+}
+
+.transfer__field-error {
+  color: var(--color-error);
+  font-weight: 600;
+}
+
+.transfer__checkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) 10px;
+  font-size: 15px;
+  color: var(--color-text-muted);
+}
+
+.transfer__checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.transfer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: 4px;
+}
+
+.transfer__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 50px;
+  padding: 0 var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.transfer__button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.transfer__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Messages. */
+.transfer__alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius);
+  color: var(--color-error);
+}
+
+/* "We could not confirm…": warning colors, like the training notice. */
+.transfer__alert--warning {
+  border-color: var(--color-notice-text);
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+}
+
+.transfer__alert-text {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.transfer__alert a {
+  color: inherit;
+}
+
+.transfer__status {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.transfer__error {
+  margin: 0;
+  color: var(--color-error);
+}
+
+/* Review and Done summaries. */
+.transfer__summary {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 20px;
+}
+
+.transfer__summary > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.transfer__summary dt {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.transfer__summary dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.transfer__summary-strong {
+  font-weight: 700;
+}
+
+.transfer__summary-amount {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.transfer__summary-note {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.transfer__done-text {
+  margin: 0 0 var(--space-md);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+/* Saved payees. */
+.transfer__payees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer__payees li + li {
+  border-top: 1px solid var(--color-divider);
+}
+
+.transfer__payee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-xs);
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transfer__payee[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  font-weight: 600;
+}
+
+.transfer__payee:disabled {
+  cursor: default;
+}
+
+.transfer__payee-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.transfer__payee-number {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+/* Daily limit. */
+.transfer__limit {
+  padding: 28px;
+  border-radius: var(--radius-card);
+  background: var(--color-primary-soft);
+}
+
+.transfer__limit-title {
+  margin: 0 0 var(--space-sm);
+  font-size: 18px;
+}
+
+.transfer__limit-text,
+.transfer__limit-left {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.transfer__limit-left {
+  font-weight: 600;
+}
+
+.transfer__limit-bar {
+  height: 8px;
+  margin: var(--space-sm) 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.transfer__limit-fill {
+  height: 100%;
+  background: var(--color-primary);
+}
+
+/* Hidden on screen, still read by screen readers. */
+.transfer__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keyboard focus ring for every control on the page. */
+.transfer a:focus-visible,
+.transfer button:focus-visible,
+.transfer input:focus-visible,
+.transfer select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Headings and messages that receive focus after a step change: no ring, the change
+   itself is what users see. */
+.transfer [tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Narrower screens, the same widths as the Dashboard. The 1440px design is unchanged. */
+
+/* Saved payees and Daily limit move below the form. */
+@media (max-width: 1200px) {
+  .transfer__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* One field per row, and less padding. */
+@media (max-width: 800px) {
+  .transfer {
+    padding: var(--space-lg) var(--space-md);
+  }
+
+  .transfer__card,
+  .transfer__limit {
+    padding: 20px;
+  }
+
+  .transfer__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .transfer__summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+/* Very narrow content area: the AppShell sidebar stays 240px wide (CMP-8), so a 375px
+   window leaves about 135px for the page. Everything still fits, nothing scrolls sideways. */
+@media (max-width: 600px) {
+  .transfer {
+    padding: var(--space-sm);
+  }
+
+  .transfer__title {
+    font-size: 24px;
+  }
+
+  .transfer__card,
+  .transfer__limit {
+    padding: var(--space-sm);
+  }
+
+  .transfer__input,
+  .transfer__button,
+  .transfer__payee {
+    padding: 0 var(--space-xs);
+    font-size: 15px;
+  }
+
+  .transfer__payee {
+    flex-wrap: wrap;
+    padding: var(--space-xs);
+  }
+
+  .transfer__input--amount,
+  .transfer__summary-amount {
+    font-size: 18px;
+  }
+}
