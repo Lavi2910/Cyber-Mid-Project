@@ -30,22 +30,23 @@ Register the page as a child of the shared AppShell under `RequireAuth`. If any 
 - [x] Loading, error and empty states work, and a failed submission preserves its text.
 - [x] The list and conversation are usable on desktop and narrow screens.
 - [x] A failed reply refreshes the ticket status; a refreshed closed ticket has no reply form. A failed refresh preserves the draft and submission error.
-- [ ] An expired session redirects every Support API flow to Login with history replacement.
+- [x] An expired session redirects every Support API flow to Login with history replacement.
 
 ## Validation results — 2026-12-07
 
 These results cover the UI using Playwright CLI in Edge against the local Vite server with intercepted API responses, including the authenticated-user response. They do not verify database persistence or a real server rejecting closed-ticket replies.
 
-| Scenario                                                      | Result                                                                                                                             |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Open Support and switch between open and closed conversations | Passed; selected conversation changes and closed tickets have no reply form.                                                       |
-| Create a ticket                                               | Passed; dialog closes, the new ticket is selected, and the list is fetched again.                                                  |
-| Reply to an open ticket                                       | Passed; message appears, draft clears, and the list is fetched again.                                                              |
-| Fail ticket creation                                          | Passed; subject and message remain in the dialog.                                                                                  |
-| Reject a reply and return a closed ticket on refresh          | Passed with simulated `409`; conversation and list refresh, reply form disappears, and the original error remains visible.         |
-| Fail both reply and conversation refresh                      | Passed with simulated `500` responses; draft, conversation and original submission error remain, and Send becomes available again. |
-| Loading, empty and failed ticket lists                        | Passed with a delayed response, empty array and simulated `500`, respectively.                                                     |
-| Desktop and narrow layout                                     | Checked at 1280×900 and 390×844; narrow panels stack without horizontal page overflow.                                             |
+| Scenario                                                      | Result                                                                                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open Support and switch between open and closed conversations | Passed; selected conversation changes and closed tickets have no reply form.                                                                                     |
+| Create a ticket                                               | Passed; dialog closes, the new ticket is selected, and the list is fetched again.                                                                                |
+| Reply to an open ticket                                       | Passed; message appears, draft clears, and the list is fetched again.                                                                                            |
+| Fail ticket creation                                          | Passed; subject and message remain in the dialog.                                                                                                                |
+| Reject a reply and return a closed ticket on refresh          | Passed with simulated `409`; conversation and list refresh, reply form disappears, and the original error remains visible.                                       |
+| Fail both reply and conversation refresh                      | Passed with simulated `500` responses; draft, conversation and original submission error remain, and Send becomes available again.                               |
+| Loading, empty and failed ticket lists                        | Passed with a delayed response, empty array and simulated `500`, respectively.                                                                                   |
+| Desktop and narrow layout                                     | Checked at 1280×900 and 390×844; narrow panels stack without horizontal page overflow.                                                                           |
+| Expired session in every Support API flow                     | Passed with simulated `401` for list, conversation, creation, reply, and the refresh after a rejected reply; each replaced the current history entry with Login. |
 
 The closed-ticket rejection above was simulated in the original UI verification. CMP-19 now enforces the same `409` behavior for owners and admins on the real server.
 
