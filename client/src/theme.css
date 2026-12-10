@@ -24,6 +24,19 @@
   --sidebar-width: 240px;
   --notice-height: 32px;
   --radius: 8px;
+  /* Dashboard (CMP-10). The primary-soft/dark and on-primary values match slice D's
+     Support page, so both pages use the same names and values. */
+  --color-divider: #f1f5f9;
+  --color-positive: #047857;
+  --color-primary-soft: #d7f0ea;
+  --color-primary-dark: #086a56;
+  --color-on-primary: #ffffff;
+  --radius-card: 16px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
 }
 
 *,

@@ -25,6 +25,7 @@ db/
     002_accounts.sql   (B) accounts, payees, transactions
     003_history.sql    (C) statements
     004_support.sql    (D) tickets, ticket_messages, audit_log
+    005_transactions_created_at_not_null.sql (B) require transaction timestamps
   seeds/
     001_auth.sql
     002_accounts.sql
@@ -104,7 +105,7 @@ The runner applies migrations in number order, then seeds in number order. Forei
 | category            | TEXT                           | e.g. Groceries, Salary, Transfer                              |
 | amount_cents        | BIGINT NOT NULL                | positive = money in, negative = money out                     |
 | balance_after_cents | BIGINT NOT NULL                | account balance after this row                                |
-| created_at          | TIMESTAMPTZ                    |                                                               |
+| created_at          | TIMESTAMPTZ NOT NULL           | defaults to now()                                             |
 
 ### Slice C (Leon)
 
@@ -152,8 +153,8 @@ The runner applies migrations in number order, then seeds in number order. Forei
 
 ## Acceptance criteria
 
-- [ ] All four migrations run in order on an empty database with no errors.
-- [ ] All four seeds run after them with no errors, and running them twice from an empty DB gives the same data.
+- [ ] All migrations run in order on an empty database with no errors.
+- [ ] All seeds run after them with no errors, and running them twice from an empty DB gives the same data.
 - [ ] Every column above exists with the listed type.
 - [ ] The design's seed data shows up: 5 users, accounts 0245, 0388 and 4821, their transactions, and tickets 4417, 4390, 4312 and 4421.
 
@@ -167,3 +168,4 @@ The runner applies migrations in number order, then seeds in number order. Forei
 - Admin stats need no extra columns. They are counts and sums over existing tables.
 - Account types are `current`, `savings` and `credit_card`, as on the design's dashboard cards (Current account, Savings, Credit card).
 - Tickets keep `updated_at` (last message time, for sorting). Statuses are `open` and `closed`, as on the design's Support screen.
+- Every transaction must have a timestamp. `transactions.created_at` is NOT NULL and defaults to `now()`.

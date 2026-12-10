@@ -85,6 +85,8 @@ const navState = (page) =>
     current: [...document.querySelectorAll('nav [aria-current=page]')].map((a) => a.textContent),
     notice: document.querySelector('.app-shell__notice')?.textContent.trim(),
     h1: document.querySelector('main h1')?.textContent,
+    isDashboard:
+      !!document.querySelector('main.dashboard') && !document.querySelector('main.coming-soon'),
   }));
 
 // 1. Signed out
@@ -165,8 +167,11 @@ const navState = (page) =>
         ]),
   );
   check(
-    'Overview is current and shows ComingSoon',
-    JSON.stringify(s.current) === '["Overview"]' && /Overview/.test(s.h1 ?? ''),
+    // Since CMP-10 the real Dashboard replaces the Overview placeholder.
+    'Overview is current and shows the Dashboard',
+    JSON.stringify(s.current) === '["Overview"]' &&
+      s.isDashboard &&
+      /^Good (morning|afternoon|evening), Dana$/.test(s.h1 ?? ''),
     s.h1,
   );
   await page.evaluate(() => {
@@ -375,6 +380,17 @@ Checked read-only with `git merge-tree --write-tree feat/cmp-8-app-shell origin/
 - `client/src/theme.css`: merges cleanly (the two branches add different variables).
 - Layout fit: `SupportPage` renders its own `<main>` with its own padding, as the AppShell expects; the "New ticket" `<dialog>` uses `showModal()`, so the content area's scrolling does not clip it.
 
+## Update for CMP-10 (Dashboard on `/overview`)
+
+CMP-10 replaces the Overview placeholder with the real Dashboard, so the two assertions that expected "Overview: coming soon" were updated in the scripts below; nothing else changed:
+
+- `appshell-67.mjs`: on `/overview`, the page must be the Dashboard (`main.dashboard`, no `main.coming-soon`) with the heading "Good morning|afternoon|evening, Dana". The other four routes still expect their exact "coming soon" heading.
+- `integration-27.mjs`: "Overview is current and shows the Dashboard", with the same Dashboard and heading conditions, instead of "shows ComingSoon".
+
+Results on `feat/cmp-10-dashboard-integration`: see `specs/dashboard-verification.md`.
+
+Since Round 3, admin/customer route separation was coordinated with Almog and is intentionally unchanged, and the Support integration was coordinated with Noam (see `specs/dashboard.md`, Coordination).
+
 ## How to reproduce
 
 1. Start an isolated stack. The separate project name gives it its own database volume, so your normal `docker compose up` data is not touched. Use a `.env` copied from `.env.example`, with any test `SEED_USER_PASSWORD` and `DEV_USER_ID` absent:
@@ -420,6 +436,8 @@ const PW = process.env.PW;
 const USER = 'dana.k';
 const NOTICE =
   'Bastion Bank is a fictional training app for a security course. Never enter real credentials.';
+// The Dashboard's heading for the signed-in user (it depends on the local hour).
+const GREETING = /^Good (morning|afternoon|evening), Dana$/;
 const LINKS = [
   ['/overview', 'Overview'],
   ['/transfer', 'Transfer money'],
@@ -487,7 +505,19 @@ for (const [path, label] of LINKS) {
   const heading = await page.locator('main h1').textContent();
   const mains = await page.locator('main').count();
   check(`${path}: exactly one <main> landmark`, mains === 1, `${mains}`);
-  check(`${path}: ComingSoon placeholder`, heading === `${label}: coming soon`, heading);
+  if (path === '/overview') {
+    // Since CMP-10 the real Dashboard replaces the Overview placeholder.
+    const isDashboard =
+      (await page.locator('main.dashboard').count()) === 1 &&
+      (await page.locator('main.coming-soon').count()) === 0;
+    check(
+      `${path}: Dashboard page, not the placeholder`,
+      isDashboard && GREETING.test(heading ?? ''),
+      heading,
+    );
+  } else {
+    check(`${path}: ComingSoon placeholder`, heading === `${label}: coming soon`, heading);
+  }
 }
 
 // --- Client-side navigation: no full reload ---
