@@ -1,3 +1,7 @@
+/* Bundled fonts: the files ship with the app, so they load with no internet connection. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
 /* Shared design values. Pages use these variables, never their own colors or fonts.
    Values are from the design (measured in specs/app-shell.md). Add new ones here. */
 :root {
@@ -10,10 +14,15 @@
   --color-error-bg: #fee2e2;
   --color-error-text: #991b1b;
   --color-sidebar: #0b2e2a;
+  --color-sidebar-active: #14453e;
+  --color-sidebar-text: #cee1de;
+  --color-sidebar-text-active: #ffffff;
   --color-notice-bg: #fdf3c6;
   --color-notice-text: #5d390d;
-  --font-body: system-ui, sans-serif;
-  --font-heading: system-ui, sans-serif;
+  --font-body: 'Inter Variable', sans-serif;
+  --font-heading: 'Space Grotesk Variable', sans-serif;
+  --sidebar-width: 240px;
+  --notice-height: 32px;
   --radius: 8px;
 }
 
@@ -27,4 +36,10 @@ body {
   margin: 0;
   font-family: var(--font-body);
   background: var(--color-page-bg);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
 }
