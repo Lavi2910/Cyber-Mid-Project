@@ -22,9 +22,7 @@ export type AuthUser = {
 export function requireAuth(req, res, next): void;
 ```
 
-- **Day 0 stub:** if `DEV_USER_ID` is set, load that user from `users` and set `req.user`. If it is not set, return `401`.
-- **Real version:** read the `sid` cookie, find a session that has not expired, load its user. Otherwise `401 { error: "Not logged in" }`.
-- Real login wins when there is a valid cookie; `DEV_USER_ID` is only a fallback, and must be empty in production.
+- Reads the `sid` cookie, finds a session that has not expired, loads its user. Otherwise `401 { error: "Not logged in" }`.
 
 ## `requireAdmin` (owner A)
 
@@ -74,7 +72,6 @@ Listed in `.env.example`, real values in `.env` (never committed).
 | DATABASE_URL       | postgres://bastion:bastion@db:5432/bastion | server                                           |
 | PORT               | 3000                                       | server                                           |
 | CLIENT_ORIGIN      | http://localhost:5173                      | server (CORS, cookies)                           |
-| DEV_USER_ID        | 100245                                     | `requireAuth` stub; empty = real login only      |
 | SESSION_TTL_HOURS  | 12                                         | auth                                             |
 | REMEMBER_ME_DAYS   | 30                                         | auth                                             |
 | SEED_USER_PASSWORD | (any dev password)                         | seed: every seed user gets this password, hashed |
@@ -84,13 +81,13 @@ Listed in `.env.example`, real values in `.env` (never committed).
 
 From the design. All 5 users share one password, `SEED_USER_PASSWORD` from `.env` (decided), stored hashed.
 
-| id     | username | role     | Used for                                                                        |
-| ------ | -------- | -------- | ------------------------------------------------------------------------------- |
-| 100001 | admin    | admin    | Site Administrator, admin screens (`DEV_USER_ID=100001`)                        |
-| 100245 | dana.k   | customer | Dana Katz, main customer, owns accounts 0245, 0388, 4821 (`DEV_USER_ID=100245`) |
-| 100317 | yoav.l   | customer | Yoav Levi                                                                       |
-| 100512 | maya.c   | customer | Maya Cohen                                                                      |
-| 100688 | omer.s   | customer | Omer Shapiro, status `locked`, has ticket #4421                                 |
+| id     | username | role     | Used for                                                 |
+| ------ | -------- | -------- | -------------------------------------------------------- |
+| 100001 | admin    | admin    | Site Administrator, admin screens                        |
+| 100245 | dana.k   | customer | Dana Katz, main customer, owns accounts 0245, 0388, 4821 |
+| 100317 | yoav.l   | customer | Yoav Levi                                                |
+| 100512 | maya.c   | customer | Maya Cohen                                               |
+| 100688 | omer.s   | customer | Omer Shapiro, status `locked`, has ticket #4421          |
 
 ## Day 0 deliverables
 
@@ -101,8 +98,7 @@ From the design. All 5 users share one password, `SEED_USER_PASSWORD` from `.env
 
 ## Acceptance criteria
 
-- [ ] With `DEV_USER_ID=100245`, every `user` route acts as Dana without logging in.
-- [ ] With `DEV_USER_ID=100001`, admin routes work; with 100245 they return `403`.
+- [ ] Logged in as dana.k, every `user` route works; admin routes return `403`. Logged in as admin, admin routes work.
 - [ ] Calling `audit()` never breaks a request, even if the DB insert fails.
 - [ ] Every error response has the `{ error }` shape.
 

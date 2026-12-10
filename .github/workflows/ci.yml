@@ -100,6 +100,9 @@ jobs:
       DATABASE_URL: postgres://bastion:bastion@localhost:5432/bastion_test
       NODE_ENV: test
       SEED_USER_PASSWORD: ci-test-password
+      SESSION_TTL_HOURS: 12
+      REMEMBER_ME_DAYS: 30
+      COOKIE_SECURE: false
     steps:
       - name: Check out the code
         uses: actions/checkout@v4

@@ -24,10 +24,28 @@ assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 const schema = `cmp19_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
 const actorIds: Record<Actor, number> = { owner: 1, other: 2, admin: 3 };
+const password = randomUUID();
+// Each actor logs in once; requests then send that actor's sid cookie like a browser would.
+const cookies: Partial<Record<Actor, string>> = {};
+let currentCookie = '';
 let appServer: Server | undefined;
 let appDb: pg.Pool | undefined;
-let useActor: (actor: Actor | null) => void;
 let origin: string;
+
+function useActor(actor: Actor | null) {
+  currentCookie = actor === null ? '' : (cookies[actor] ?? '');
+}
+
+async function login(username: string, portal: 'customer' | 'admin') {
+  const response = await fetch(`${origin}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, portal }),
+  });
+  assert.equal(response.status, 200);
+  // "sid=<id>; Path=/; HttpOnly; ..." -> "sid=<id>", the part the browser sends back.
+  return (response.headers.get('set-cookie') ?? '').split(';')[0];
+}
 
 before(async () => {
   await control.query(`CREATE SCHEMA "${schema}"`);
@@ -40,11 +58,7 @@ before(async () => {
 
   const { db } = await import('../../lib/db.ts');
   appDb = db;
-  const { config } = await import('../../config.ts');
   const { app } = await import('../../app.ts');
-  useActor = (actor) => {
-    config.devUserId = actor === null ? null : actorIds[actor];
-  };
   for (const name of ['001_auth.sql', '004_support.sql']) {
     const migration = await readFile(
       new URL(`../../../../db/migrations/${name}`, import.meta.url),
@@ -54,16 +68,20 @@ before(async () => {
   }
   await db.query(
     `INSERT INTO users (id, username, password_hash, display_name, role)
-     VALUES ($1, 'owner', 'test-only', 'Ticket Owner', 'customer'),
-            ($2, 'other', 'test-only', 'Other Customer', 'customer'),
-            ($3, 'staff', 'test-only', 'Support Agent', 'admin')`,
-    [actorIds.owner, actorIds.other, actorIds.admin],
+     VALUES ($1, 'owner', crypt($4, gen_salt('bf')), 'Ticket Owner', 'customer'),
+            ($2, 'other', crypt($4, gen_salt('bf')), 'Other Customer', 'customer'),
+            ($3, 'staff', crypt($4, gen_salt('bf')), 'Support Agent', 'admin')`,
+    [actorIds.owner, actorIds.other, actorIds.admin, password],
   );
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');
   const address = appServer.address();
   assert.ok(address && typeof address !== 'string');
-  origin = `http://127.0.0.1:${address.port}/api/tickets`;
+  origin = `http://127.0.0.1:${address.port}/api`;
+
+  cookies.owner = await login('owner', 'customer');
+  cookies.other = await login('other', 'customer');
+  cookies.admin = await login('staff', 'admin');
 });
 
 after(async () => {
@@ -83,16 +101,11 @@ after(async () => {
 });
 
 async function request<T>(path = '', body?: unknown) {
-  const response = await fetch(
-    origin + path,
-    body === undefined
-      ? undefined
-      : {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        },
-  );
+  const response = await fetch(`${origin}/tickets${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: currentCookie },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return {
     status: response.status,
     json: (await response.json()) as { data: T; error?: string },
@@ -184,7 +197,6 @@ test('owners and admins can open and reply, with server-derived staff flags and 
   assert.equal(staff.json.data.isStaff, true);
 
   useActor('owner');
-  await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [first.id]);
   const replies = await Promise.all([
     request<Message>(`/${first.id}/messages`, { body: 'Owner reply', isStaff: true }),
     request<Message>(`/${first.id}/messages`, { body: 'Follow-up' }),
@@ -194,7 +206,7 @@ test('owners and admins can open and reply, with server-derived staff flags and 
     assert.equal(reply.json.data.isStaff, false);
   }
   const final = (await request<Thread>(`/${first.id}`)).json.data;
-  assert.equal(final.status, 'closed');
+  assert.equal(final.status, 'open');
   assert.deepEqual(final.messages.slice(0, 2), [original, staff.json.data]);
   assert.deepEqual(
     final.messages
@@ -220,6 +232,84 @@ test('owners and admins can open and reply, with server-derived staff flags and 
       { actorId: actorIds.owner, event: 'ticket.replied' },
     ],
   );
+});
+
+test('closed tickets reject owner and admin replies without writes or audit events', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const ticket = await openTicket('Closed ticket fixture', 'Original message');
+  assert.equal((await request<Thread>(`/${ticket.id}`)).json.data.status, 'open');
+  await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [ticket.id]);
+  const beforeThread = await request<Thread>(`/${ticket.id}`);
+  const beforeRows = await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id]);
+  const auditCount = audit.mock.callCount();
+
+  for (const actor of ['owner', 'admin'] as const) {
+    useActor(actor);
+    const response = await request(`/${ticket.id}/messages`, { body: 'Rejected reply' });
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.json, { error: 'Ticket is closed' });
+    assert.deepEqual(await request<Thread>(`/${ticket.id}`), beforeThread);
+  }
+  useActor('other');
+  const denied = await request(`/${ticket.id}/messages`, { body: 'Not mine' });
+  const missing = await request('/2147483647/messages', { body: 'Missing' });
+  assert.equal(denied.status, 404);
+  assert.deepEqual(denied, missing);
+  assert.deepEqual(
+    (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
+    beforeRows.rows,
+  );
+  assert.equal(audit.mock.callCount(), auditCount);
+});
+
+test('a reply waiting for a closure sees the closed status after the closure commits', async (t) => {
+  const audit = t.mock.method(console, 'info', () => undefined);
+  useActor('owner');
+  const ticket = await openTicket('Concurrent closure fixture', 'Original message');
+  const auditCount = audit.mock.callCount();
+  const closer = await appDb!.connect();
+  let committed = false;
+  try {
+    await closer.query('BEGIN');
+    await closer.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [ticket.id]);
+    const {
+      rows: [{ pid }],
+    } = await closer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+    const beforeRows = await closer.query('SELECT * FROM tickets WHERE id = $1', [ticket.id]);
+    const reply = request(`/${ticket.id}/messages`, { body: 'Too late' });
+
+    // Wait for a real database lock wait, rather than assuming request timing.
+    let waiting = false;
+    const deadline = Date.now() + 5000;
+    while (!waiting && Date.now() < deadline) {
+      const {
+        rows: [state],
+      } = await control.query<{ waiting: boolean }>(
+        'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))) AS waiting',
+        [pid],
+      );
+      waiting = state.waiting;
+      if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.ok(waiting, 'Reply must wait for the closure transaction');
+    await closer.query('COMMIT');
+    committed = true;
+    const response = await reply;
+    assert.equal(response.status, 409);
+    assert.deepEqual(response.json, { error: 'Ticket is closed' });
+    const thread = await request<Thread>(`/${ticket.id}`);
+    assert.equal(thread.json.data.status, 'closed');
+    assert.equal(thread.json.data.messages.length, 1);
+    assert.deepEqual(
+      (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
+      beforeRows.rows,
+    );
+    assert.equal(audit.mock.callCount(), auditCount);
+  } finally {
+    if (!committed) await closer.query('ROLLBACK');
+    closer.release();
+  }
 });
 
 test('failed database writes roll back, while a failed audit leaves the ticket committed', async (t) => {
