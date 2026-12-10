@@ -15,6 +15,9 @@ export class ApiError extends Error {
 type ApiOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  // Optional: the one success status this call accepts. Any other 2xx then throws
+  // ApiError, for actions that must be confirmed exactly (logout needs 204).
+  expectedStatus?: number;
 };
 
 // Usage: const { user } = await api<{ user: User }>(API.me);
@@ -29,6 +32,11 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     });
   } catch {
     throw new ApiError('Cannot reach the server', 0);
+  }
+
+  const { expectedStatus } = options;
+  if (expectedStatus !== undefined && response.ok && response.status !== expectedStatus) {
+    throw new ApiError('Unexpected response from the server', response.status);
   }
 
   if (response.status === 204) {

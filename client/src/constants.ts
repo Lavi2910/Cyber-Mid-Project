@@ -4,6 +4,10 @@ export const ROUTES = {
   login: '/login',
   adminLogin: '/admin/login',
   overview: '/overview',
+  transfer: '/transfer',
+  transactions: '/transactions',
+  support: '/support',
+  profile: '/profile',
   admin: '/admin',
 };
 
@@ -11,4 +15,5 @@ export const ROUTES = {
 export const API = {
   me: '/auth/me',
   login: '/auth/login',
+  logout: '/auth/logout',
 };
