@@ -50,6 +50,10 @@ export async function reply(req: Request<{ id: string }>, res: Response): Promis
   }
 
   const data = await ticketsService.replyToTicket(id, authenticatedUser(req), body);
+  if (data === 'closed') {
+    res.status(409).json({ error: 'Ticket is closed' });
+    return;
+  }
   if (!data) {
     res.status(404).json({ error: 'Ticket not found' });
     return;

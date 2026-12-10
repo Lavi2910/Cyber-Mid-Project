@@ -125,16 +125,19 @@ export async function replyToTicket(
   id: number,
   actor: AuthUser,
   body: string,
-): Promise<TicketMessage | null> {
-  const message = await inTransaction(async (client) => {
-    // Serialize replies to the same ticket before assigning their activity timestamps.
-    const { rowCount } = await client.query(
-      'SELECT id FROM tickets WHERE id = $1 AND (user_id = $2 OR $3::boolean) FOR UPDATE',
+): Promise<TicketMessage | 'closed' | null> {
+  const message = await inTransaction<TicketMessage | 'closed' | null>(async (client) => {
+    // The lock makes a waiting reply see a concurrent closure before writing.
+    const {
+      rows: [ticket],
+    } = await client.query<{ status: Ticket['status'] }>(
+      'SELECT status FROM tickets WHERE id = $1 AND (user_id = $2 OR $3::boolean) FOR UPDATE',
       [id, actor.id, actor.role === 'admin'],
     );
-    if (!rowCount) return null;
+    if (!ticket) return null;
+    if (ticket.status === 'closed') return 'closed';
     return insertMessage(client, id, actor, body);
   });
-  if (message) await audit(actor.id, 'ticket.replied');
+  if (message && message !== 'closed') await audit(actor.id, 'ticket.replied');
   return message;
 }

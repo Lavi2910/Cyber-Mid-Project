@@ -1,3 +1,4 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { cors } from './lib/cors.ts';
@@ -9,6 +10,7 @@ export const app = express();
 
 app.use(cors);
 app.use(express.json());
+app.use(cookieParser());
 
 // Each module mounts its router here, under /api.
 app.use('/api/health', healthRouter);
