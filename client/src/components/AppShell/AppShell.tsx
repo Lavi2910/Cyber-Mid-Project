@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router';
 import { API, ROUTES } from '../../constants.ts';
-import { api } from '../../lib/api.ts';
+import { api, ApiError } from '../../lib/api.ts';
 import type { User } from '../../types.ts';
 import './app-shell.css';
 
@@ -29,7 +29,13 @@ export function AppShell() {
       await api<void>(API.logout, { method: 'POST' });
       // replace: Back should not return to a page of the signed-out session.
       navigate(ROUTES.login, { replace: true });
-    } catch {
+    } catch (err: unknown) {
+      // 401: the server has no session for us any more (expired or ended elsewhere),
+      // so we are already logged out.
+      if (err instanceof ApiError && err.status === 401) {
+        navigate(ROUTES.login, { replace: true });
+        return;
+      }
       // Stay on the page: never let the user think they are logged out when they are not.
       setLogoutError('Could not log out. Try again.');
       setIsLoggingOut(false);

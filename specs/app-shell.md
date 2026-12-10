@@ -33,7 +33,7 @@ None.
 
 - **Reuse, don't duplicate.** If the client skeleton already has a router file, a constants file or a theme/global CSS file, the AppShell extends those files instead of creating new ones. The file names in this spec are the defaults used only when the skeleton has no such file.
 - **Protected routes.** The AppShell layout route is placed inside slice A's protected-route mechanism (whatever guard the skeleton provides around signed-in pages). Signed-out users are handled by that guard, not by the AppShell.
-- **Logout dependency.** The "Log out" button depends on slice A's `POST /api/auth/logout`. Until that endpoint is merged, logout fails and the shell shows the error message; it never shows or acts as if logout succeeded. With `DEV_USER_ID` set, the server keeps returning the dev user even after a successful logout; this is expected until real login lands. Both are checked again in the integration step.
+- **Logout.** The "Log out" button uses slice A's `POST /api/auth/logout` (merged with real login; `requireAuth` reads the `sid` session cookie and the `DEV_USER_ID` fallback is gone). The endpoint itself runs behind `requireAuth`, so a session that already expired or was ended elsewhere gets `401`; the shell treats that as "already logged out" (see Behavior).
 
 ## Libraries
 
@@ -119,7 +119,7 @@ If the skeleton already has a constants, theme or router file, that file is exte
 - Links use `NavLink`, so moving between pages does not reload the browser, and the active link gets `aria-current="page"`.
 - A link stays active on deeper paths of its page (e.g. `/transactions/123` highlights Transactions).
 - The sidebar is a `<nav aria-label="Main">`. "Log out" is a `<button>`, because it performs an action and is not a page.
-- Log out: the button is disabled while waiting. On success the user goes to the Login page. On any error (including the endpoint not existing yet) a short message "Could not log out. Try again." is shown in the sidebar and the user stays on the same page, so they never think they are logged out when they are not. No "logged out" message is ever shown without a successful response.
+- Log out: the button is disabled while waiting. On success the user goes to the Login page. On `401` the server has no session for this browser any more, so the user also goes to the Login page. On any other error a short message "Could not log out. Try again." is shown in the sidebar and the user stays on the same page, so they never think they are logged out when they are not. No "logged out" message is ever shown without a successful response.
 - A page that is not built yet shows `ComingSoon` with the page name, e.g. "Transactions: coming soon".
 
 ## Acceptance criteria
@@ -133,7 +133,8 @@ Browser verification results and how to repeat them: `specs/app-shell-verificati
 - [ ] The current page's link is highlighted and has `aria-current="page"`; no other link has it.
 - [ ] Opening a path directly or refreshing (e.g. `/transactions`) highlights the right link.
 - [ ] Clicking "Log out" sends `POST /api/auth/logout`; on `204` the browser goes to the Login page.
-- [ ] If logout fails or the endpoint does not exist yet, an error message is shown and the page does not change.
+- [ ] On `401` (session already gone) the browser also goes to the Login page.
+- [ ] On any other logout failure an error message is shown and the page does not change.
 - [ ] The AppShell routes sit inside slice A's protected-route mechanism.
 - [ ] No duplicate router, constants or theme file is created when the skeleton already has one.
 - [ ] The sidebar background is `#0B2E2A`, the primary color is `#0E7C66`, and the sidebar is 240px wide.
@@ -147,7 +148,7 @@ Browser verification results and how to repeat them: `specs/app-shell-verificati
 
 1. ~~**Skeleton hooks (slice A):** confirm, once the client skeleton is merged, the names of its router file, constants file, theme/global CSS file, protected-route guard, `api.ts` helper and the Login page path.~~ Resolved from the merged skeleton:
    - Router: `client/src/router.tsx` (`createBrowserRouter` from `react-router`). The AppShell layout route goes in the `children` of the `<RequireAuth />` route.
-   - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The five pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`.
+   - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The five pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`. After slice A's login merge, `ROUTES` also holds `adminLogin` and `admin`, and `API` holds `login`; both sets are kept.
    - Theme: `client/src/theme.css`, imported in `client/src/main.tsx`. It already defines `--color-primary`, `--color-page-bg`, `--radius` and placeholder `system-ui` fonts; the AppShell adds the missing variables and switches the fonts to the bundled ones.
    - Protected-route guard: `client/src/components/RequireAuth/RequireAuth.tsx`, which renders `<Outlet context={state.user} />` with the `User` type from `client/src/types.ts`.
    - API helper: `client/src/lib/api.ts` (`api<T>(path, options)`; `204` returns `undefined`, cookies are sent).

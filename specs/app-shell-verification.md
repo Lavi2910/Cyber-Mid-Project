@@ -25,19 +25,314 @@ This records how the AppShell was checked in a real browser, so reviewers can re
 
 ### Not verified
 
-- **Successful logout** (`204` → Login page, replacing the history entry). `POST /api/auth/logout` (slice A) is not merged yet, and a success response was deliberately not faked. Re-run the script once it lands, after adding a success check.
+- ~~**Successful logout**~~: verified with real login in the integration round below.
 - **Deeper paths** such as `/transactions/123` keeping the link highlighted. `NavLink` does this by default, but no deeper route exists yet to open.
 
 ### About `min-width: 0` on the content area
 
 Because the content area already has `overflow-y: auto`, its automatic minimum width is already 0, so wide content does not stretch the layout even without the rule. `min-width: 0` keeps it that way if the overflow setting ever changes: with `overflow: visible` the column stayed 1200px wide with the rule and grew to 4000px without it.
 
+## Integration round with real login (merge of `main`, 2026-12-10)
+
+After `main` brought in slice A's real login (`sid` session cookie, `DEV_USER_ID` removed), the shell was checked again against the real API on an isolated stack (`docker compose -p cmp8-int`, own database volume, a test-only `SEED_USER_PASSWORD`). Playwright headless Chromium; only the row marked **mocked** fakes a response.
+
+| Area                         | Checks | Result | Notes                                                                                                       |
+| ---------------------------- | ------ | ------ | ----------------------------------------------------------------------------------------------------------- |
+| Signed-out guard (real)      | 3      | Pass   | `/overview`, `/transfer` go to `/login`; `/api/auth/me` is `401`                                            |
+| Login refusals (real)        | 4      | Pass   | Wrong password, admin on customer portal, locked `omer.s`, customer on admin portal: same message, no move  |
+| Customer login and shell     | 3      | Pass   | `dana.k` lands on `/overview`; `sid` is httpOnly, SameSite=Lax, session cookie; notice, 5 links, ComingSoon |
+| Client-side navigation       | 5      | Pass   | Each link: only its link is current, no page reload                                                         |
+| Refresh and current user     | 2      | Pass   | Refresh on `/transactions` keeps the session and highlight; `/api/auth/me` returns `dana.k` (customer)      |
+| Logout success (real)        | 5      | Pass   | `POST` → `204` → `/login`; cookie cleared; old `sid` gets `401`; Back and `/overview` end on `/login`       |
+| Remember me (real)           | 1      | Pass   | Ticked: persistent `sid` cookie of 30 days                                                                  |
+| Logout, session already gone | 1      | Pass   | Session ended from another tab, dead `sid` sent: server `401`, shell goes to `/login` (spec Behavior)       |
+| Logout server error (mocked) | 2      | Pass   | **Mocked** `500`: message shown, URL unchanged, button re-enabled; the real session is still valid          |
+| Admin login (real)           | 1      | Pass   | `admin` on `/admin/login` lands on `/admin`                                                                 |
+
+**Total: 27 checks passed, 0 failed.** The first round's script above used `DEV_USER_ID`, which no longer exists, so it was not re-run; its layout, color, font, scroll and focus checks do not depend on auth and the merge did not change the AppShell's CSS or markup.
+
+Observed, not part of CMP-8 (see `specs/app-shell.md`, Out of scope):
+
+- `/admin` has no page yet (slice D), so after admin login React Router shows its default "404 Not Found" error screen.
+- An admin session that opens `/overview` gets the customer AppShell, because `RequireAuth` only checks that someone is logged in. The server still decides what each API call returns.
+
+Script (run like the first one, with `PW` set to the stack's `SEED_USER_PASSWORD`, client on port 5873 and API on 3800):
+
+```js
+// Real-API browser checks for CMP-8 AppShell after merging slice A's login.
+import { chromium } from 'playwright';
+const APP = 'http://localhost:5873',
+  API = 'http://localhost:3800';
+const PW = process.env.PW;
+const results = [];
+const check = (name, ok, info = '') => {
+  results.push([name, ok]);
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ' — ' + info : ''}`);
+};
+const browser = await chromium.launch();
+
+async function login(page, user, path = '/login') {
+  await page.goto(APP + path);
+  await page.fill('#username', user);
+  await page.fill('#password', PW);
+  await page.click('button[type=submit]');
+}
+const navState = (page) =>
+  page.evaluate(() => ({
+    links: [...document.querySelectorAll('nav[aria-label=Main] a')].map((a) => a.textContent),
+    current: [...document.querySelectorAll('nav [aria-current=page]')].map((a) => a.textContent),
+    notice: document.querySelector('.app-shell__notice')?.textContent.trim(),
+    h1: document.querySelector('main h1')?.textContent,
+  }));
+
+// 1. Signed out
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(APP + '/overview');
+  await page.waitForURL('**/login');
+  check('signed-out /overview redirects to /login', page.url() === APP + '/login');
+  await page.goto(APP + '/transfer');
+  await page.waitForURL('**/login');
+  check('signed-out /transfer redirects to /login', page.url() === APP + '/login');
+  const me = await page.evaluate(
+    (a) => fetch(a + '/api/auth/me', { credentials: 'include' }).then((r) => r.status),
+    API,
+  );
+  check('signed-out /api/auth/me is 401', me === 401);
+  await ctx.close();
+}
+// 2. Login failures
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(APP + '/login');
+  await page.fill('#username', 'dana.k');
+  await page.fill('#password', 'wrong');
+  await page.click('button[type=submit]');
+  const err = await page.locator('[role=alert]').textContent();
+  check(
+    'wrong password shows error and stays',
+    err === 'Wrong username or password' && page.url() === APP + '/login',
+    err,
+  );
+  await login(page, 'admin');
+  const err2 = await page.locator('[role=alert]').textContent();
+  check(
+    'admin on customer portal is refused',
+    err2 === 'Wrong username or password' && page.url().endsWith('/login'),
+  );
+  await login(page, 'omer.s');
+  check(
+    'locked user is refused',
+    (await page.locator('[role=alert]').textContent()) === 'Wrong username or password' &&
+      page.url().endsWith('/login'),
+  );
+  await login(page, 'dana.k', '/admin/login');
+  check(
+    'customer on admin portal is refused',
+    (await page.locator('[role=alert]').textContent()) === 'Wrong username or password' &&
+      page.url().endsWith('/admin/login'),
+  );
+  await ctx.close();
+}
+// 3. Customer login, shell, navigation, logout
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await login(page, 'dana.k');
+  await page.waitForURL('**/overview');
+  await page.waitForSelector('.app-shell');
+  const cookie = (await ctx.cookies(API)).find((c) => c.name === 'sid');
+  check(
+    'login lands on /overview with httpOnly sid cookie (session cookie without remember)',
+    !!cookie && cookie.httpOnly && cookie.sameSite === 'Lax' && cookie.expires === -1,
+  );
+  let s = await navState(page);
+  check(
+    'AppShell shows notice and 5 links in order',
+    s.notice ===
+      'Bastion Bank is a fictional training app for a security course. Never enter real credentials.' &&
+      JSON.stringify(s.links) ===
+        JSON.stringify([
+          'Overview',
+          'Transfer money',
+          'Transactions',
+          'Support',
+          'Profile & security',
+        ]),
+  );
+  check(
+    'Overview is current and shows ComingSoon',
+    JSON.stringify(s.current) === '["Overview"]' && /Overview/.test(s.h1 ?? ''),
+    s.h1,
+  );
+  await page.evaluate(() => {
+    window.__noReload = true;
+  });
+  for (const name of [
+    'Transfer money',
+    'Transactions',
+    'Support',
+    'Profile & security',
+    'Overview',
+  ]) {
+    await page.click(`nav[aria-label=Main] a:text-is("${name}")`);
+    await page.waitForFunction(
+      (n) => document.querySelector('nav [aria-current=page]')?.textContent === n,
+      name,
+    );
+    s = await navState(page);
+    const kept = await page.evaluate(() => window.__noReload === true);
+    check(
+      `nav to ${name}: current link only, no reload`,
+      JSON.stringify(s.current) === JSON.stringify([name]) && kept,
+      JSON.stringify({ cur: s.current, kept, url: page.url() }),
+    );
+  }
+  await page.goto(APP + '/transactions');
+  await page.waitForSelector('.app-shell');
+  s = await navState(page);
+  check(
+    'refresh on /transactions keeps session and highlights Transactions',
+    JSON.stringify(s.current) === '["Transactions"]',
+  );
+  const meName = await page.evaluate(
+    (a) => fetch(a + '/api/auth/me', { credentials: 'include' }).then((r) => r.json()),
+    API,
+  );
+  check(
+    '/api/auth/me returns dana.k',
+    meName.data?.user?.username === 'dana.k' && meName.data.user.role === 'customer',
+  );
+
+  // Logout success
+  const [resp] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/auth/logout')),
+    page.click('nav button:text-is("Log out")'),
+  ]);
+  await page.waitForURL('**/login');
+  check(
+    'Log out: POST 204 then Login page',
+    resp.status() === 204 && resp.request().method() === 'POST',
+  );
+  check('sid cookie cleared', !(await ctx.cookies(API)).some((c) => c.name === 'sid'));
+  await ctx.addCookies([{ ...cookie }]);
+  const old = await page.evaluate(
+    (a) => fetch(a + '/api/auth/me', { credentials: 'include' }).then((r) => r.status),
+    API,
+  );
+  check('old sid gets 401 after logout', old === 401);
+  await ctx.clearCookies();
+  await page.goBack();
+  await page.waitForURL('**/login');
+  check(
+    'Back after logout does not show a signed-in page',
+    page.url().endsWith('/login') && !(await page.locator('.app-shell').count()),
+    page.url(),
+  );
+  await page.goto(APP + '/overview');
+  await page.waitForURL('**/login');
+  check('after logout /overview redirects to /login', page.url() === APP + '/login');
+  await ctx.close();
+}
+// 4. Remember me sets a persistent cookie
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.goto(APP + '/login');
+  await page.fill('#username', 'yoav.l');
+  await page.fill('#password', PW);
+  await page.check('input[type=checkbox]');
+  await page.click('button[type=submit]');
+  await page.waitForURL('**/overview');
+  const c = (await ctx.cookies(API)).find((x) => x.name === 'sid');
+  const days = (c.expires - Date.now() / 1000) / 86400;
+  check('remember me: persistent cookie ~30 days', days > 29.9 && days <= 30, days.toFixed(2));
+  await ctx.close();
+}
+// 5. Logout when the session is already gone (401) -> Login page
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await login(page, 'maya.c');
+  await page.waitForURL('**/overview');
+  await page.waitForSelector('.app-shell');
+  const dead = (await ctx.cookies(API)).find((c) => c.name === 'sid');
+  // End the session from a second "tab" of the same browser.
+  await page.evaluate(
+    (a) => fetch(a + '/api/auth/logout', { method: 'POST', credentials: 'include' }),
+    API,
+  );
+  // Put the now-dead cookie back, as a browser that missed the clear would have it.
+  await ctx.addCookies([dead]);
+  const sid = await ctx.cookies(API);
+  const [resp] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/auth/logout')),
+    page.click('nav button:text-is("Log out")'),
+  ]);
+  await page.waitForURL('**/login');
+  check(
+    'Log out with an already-ended session (401) goes to Login',
+    resp.status() === 401 && page.url() === APP + '/login',
+    `status ${resp.status()} sid present ${sid.length}`,
+  );
+  await ctx.close();
+}
+// 6. Logout server error (MOCKED 500) -> stays with message
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await login(page, 'dana.k');
+  await page.waitForURL('**/overview');
+  await page.waitForSelector('.app-shell');
+  await page.route('**/api/auth/logout', (r) =>
+    r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }),
+  );
+  await page.click('nav button:text-is("Log out")');
+  const msg = await page.locator('.app-shell__error').textContent();
+  const enabled = await page.locator('nav button:text-is("Log out")').isEnabled();
+  check(
+    '[mocked 500] logout error shown, URL unchanged, button re-enabled',
+    msg === 'Could not log out. Try again.' && page.url() === APP + '/overview' && enabled,
+  );
+  await page.unroute('**/api/auth/logout');
+  const still = await page.evaluate(
+    (a) => fetch(a + '/api/auth/me', { credentials: 'include' }).then((r) => r.status),
+    API,
+  );
+  check('[mocked 500] real session is still valid', still === 200);
+  await ctx.close();
+}
+// 7. Admin login
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await login(page, 'admin', '/admin/login');
+  await page.waitForURL('**/admin');
+  check('admin login lands on /admin', page.url() === APP + '/admin');
+  const body = (await page.locator('body').innerText()).slice(0, 80).replace(/\n/g, ' ');
+  console.log('INFO /admin renders:', body);
+  await page.goto(APP + '/overview');
+  await page.waitForLoadState('networkidle');
+  console.log(
+    'INFO admin session on /overview: app-shell present =',
+    (await page.locator('.app-shell').count()) > 0,
+  );
+  await ctx.close();
+}
+await browser.close();
+const failed = results.filter(([, ok]) => !ok).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);
+```
+
 ## How to reproduce
 
 1. Start an isolated stack. The separate project name gives it its own database volume, so your normal `docker compose up` data is not touched:
 
    ```bash
-   cp -n .env.example .env   # DEV_USER_ID=100245 (Dana) is expected
+   cp -n .env.example .env   # first round only: it used DEV_USER_ID, removed since; see the integration round
    docker compose -p cmp8-test up -d --build --wait
    ```
 
