@@ -90,7 +90,11 @@ before(async () => {
   ({ validateTransactionQuery } = await import('./transactions-controller.ts'));
   const { app } = await import('../../app.ts');
 
-  for (const name of ['001_auth.sql', '002_accounts.sql']) {
+  for (const name of [
+    '001_auth.sql',
+    '002_accounts.sql',
+    '005_transactions_created_at_not_null.sql',
+  ]) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
@@ -627,30 +631,40 @@ test('GET rejects a previously valid sid after logout', async () => {
 test('GET sends the same generic 500 for null timestamps, unsafe values, and query failures', async (t) => {
   const log = t.mock.method(console, 'error', () => undefined);
   const expected = { status: 500, body: { error: 'Something went wrong' } };
-  const client = await pool().connect();
+
+  // Project a malformed read for one seed row without changing the constrained table or its data.
+  // Both statements run atomically in the isolated schema and are visible to the HTTP pool.
+  await pool().query(`
+    ALTER TABLE "${schema}".transactions RENAME TO constrained_transactions;
+    CREATE VIEW "${schema}".transactions AS
+      SELECT id, account_id, ref, description, category, amount_cents, balance_after_cents,
+             CASE WHEN ref = 'TX-884102' THEN NULL ELSE created_at END AS created_at
+      FROM "${schema}".constrained_transactions;
+  `);
   try {
-    await insert(client, 'null-http', 'http missing stamp', null);
-    await insert(
-      client,
-      'unsafe-http',
-      'http unsafe amount',
-      '2026-12-08T00:00:00Z',
-      '9007199254740992',
-    );
-    assert.deepEqual(await request('q=http+missing+stamp'), expected);
-    assert.deepEqual(await request('q=http+unsafe+amount'), expected);
-    assert.deepEqual(await httpPage('q=http+missing+stamp&page=2'), {
-      items: [],
-      page: 2,
-      pageSize: 9,
-      total: 1,
-    });
+    await assert.rejects(read('q=salary'), /missing its timestamp/);
+    assert.deepEqual(await request('q=salary'), expected);
+    const emptyPage = { items: [], page: 2, pageSize: 9, total: 1 };
+    assert.deepEqual(await read('q=salary&page=2'), emptyPage);
+    assert.deepEqual(await httpPage('q=salary&page=2'), emptyPage);
   } finally {
-    try {
-      await client.query("DELETE FROM transactions WHERE ref IN ('null-http', 'unsafe-http')");
-    } finally {
-      client.release();
-    }
+    await pool().query(`
+      DROP VIEW "${schema}".transactions;
+      ALTER TABLE "${schema}".constrained_transactions RENAME TO transactions;
+    `);
+  }
+
+  await insert(
+    pool(),
+    'unsafe-http',
+    'http unsafe amount',
+    '2026-12-08T00:00:00Z',
+    '9007199254740992',
+  );
+  try {
+    assert.deepEqual(await request('q=http+unsafe+amount'), expected);
+  } finally {
+    await pool().query('DELETE FROM transactions WHERE ref = $1', ['unsafe-http']);
   }
 
   await pool().query('ALTER TABLE transactions RENAME TO unavailable_transactions');
@@ -705,6 +719,47 @@ async function insert(
   assert.equal(rows.length, 1);
   return rows[0].id;
 }
+
+test('migration 005 makes the transaction timestamp non-nullable and preserves its default', async () => {
+  const { rows } = await pool().query(
+    `SELECT is_nullable, data_type, column_default
+     FROM information_schema.columns
+     WHERE table_schema = $1 AND table_name = 'transactions' AND column_name = 'created_at'`,
+    [schema],
+  );
+  assert.deepEqual(rows, [
+    { is_nullable: 'NO', data_type: 'timestamp with time zone', column_default: 'now()' },
+  ]);
+});
+
+test('PostgreSQL rejects an explicit NULL transaction timestamp with SQLSTATE 23502', async () => {
+  // withFixture rolls back the aborted transaction before releasing the connection.
+  await withFixture(async (client) => {
+    await assert.rejects(insert(client, 'null-stamp', 'explicit null timestamp', null), {
+      code: '23502',
+      schema,
+      table: 'transactions',
+      column: 'created_at',
+    });
+  });
+});
+
+test('letting created_at default stores the database transaction timestamp', async () => {
+  await withFixture(async (client) => {
+    const { rows } = await client.query<{ created_at: Date; used_default: boolean }>(
+      `INSERT INTO transactions (account_id, ref, description, amount_cents, balance_after_cents)
+       SELECT id, 'default-stamp', 'default timestamp fixture', 0, 0
+       FROM accounts WHERE user_id = $1 AND type = 'current'
+       RETURNING created_at, created_at = now() AS used_default`,
+      [DANA],
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].used_default, true);
+    const { items } = await read('q=default+timestamp+fixture', DANA, client);
+    assert.equal(items.length, 1);
+    assert.equal(items[0].createdAt, rows[0].created_at.toISOString());
+  });
+});
 
 test('official seed counts, ownership and stable page boundaries', async () => {
   const ids: number[] = [];
@@ -843,7 +898,7 @@ test('orders ties by id across pages and sorts timestamp microseconds in Postgre
   });
 });
 
-test('reads safe money and rejects unsafe money and unexpected null timestamps', async () => {
+test('reads safe money and rejects unsafe money', async () => {
   await withFixture(async (client) => {
     const when = '2026-12-08T00:00:00Z';
     await insert(client, 'safe', 'safe-money', when, '-9007199254740991', '9007199254740991');
@@ -852,14 +907,6 @@ test('reads safe money and rejects unsafe money and unexpected null timestamps',
     assert.equal(safe.items[0].balanceAfterCents, Number.MAX_SAFE_INTEGER);
     await insert(client, 'unsafe', 'overflow-money', when, '0', '9007199254740992');
     await assert.rejects(read('q=overflow-money', DANA, client), /unsafe integer/);
-    await insert(client, 'missing', 'missing-stamp', null);
-    await assert.rejects(read('q=missing-stamp', DANA, client), /missing its timestamp/);
-    assert.deepEqual(await read('q=missing-stamp&page=2', DANA, client), {
-      items: [],
-      page: 2,
-      pageSize: 9,
-      total: 1,
-    });
   });
 });
 

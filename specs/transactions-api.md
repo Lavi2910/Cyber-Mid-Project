@@ -3,7 +3,7 @@
 - **Owner:** Leon (slice C)
 - **Status:** Draft
 - **Jira:** [CMP-13](https://almoglavi29.atlassian.net/browse/CMP-13)
-- **Review note:** The technical implementation plan has been accepted as the baseline, and the CMP-13 owner authorized local implementation. Team agreement on the proposed contract and Slice B's timestamp constraint remain dependencies for merge.
+- **Review note:** The technical implementation plan has been accepted as the baseline, and the CMP-13 owner authorized local implementation. Slice B's timestamp constraint has merged; formal team agreement on the proposed contract still needs confirmation.
 
 ## Goal
 
@@ -84,6 +84,10 @@ Read-only access to Slice B's `transactions` and `accounts` tables. No migration
 
 CMP-9 has merged into main with `db/migrations/002_accounts.sql` and `db/seeds/002_accounts.sql`. Its seed gives Dana 42 current-account transactions and one savings-account transaction, with 45 transactions across all users. The API returns the user's own transactions across accounts, as the existing contract has no account selector. The UI mock's current-account heading and total of 42 are not API constants.
 
+Slice B [confirmed in PR #5](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4874279210) that returning transactions across all owned accounts is compatible with the CMP-10 Dashboard. Whether CMP-14 needs an account selector remains a separate UI decision.
+
+[CMP-10 (PR #23)](https://github.com/Lavi2910/Cyber-Mid-Project/pull/23) merged the official [migration 005](../db/migrations/005_transactions_created_at_not_null.sql). It enforces `transactions.created_at TIMESTAMPTZ NOT NULL` and preserves `DEFAULT now()` from migration 002. The CMP-13 integration suite applies migrations 001, 002 and 005 to its isolated schema, checks column metadata, verifies that an explicit `NULL` is rejected with SQLSTATE `23502`, and confirms that omitting the column uses `now()`.
+
 ## Implementation
 
 The shared project skeleton (CMP-3) has merged into main. Reuse its DB helper, router registration, async error handling and existing test setup. The official implementation must follow the routes/controller/service architecture in [AGENTS.md on main](https://github.com/Lavi2910/Cyber-Mid-Project/blob/main/AGENTS.md): routes wire the endpoint and auth middleware; the controller validates the request, calls the service and sends the response; the service owns the business rules and parameterized SQL without accessing `req` or `res`.
@@ -103,21 +107,22 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 - [ ] Multiple filters combine with AND and `total` reflects all filters. A no-match filter returns an empty list and total zero.
 - [ ] A valid page beyond the last filtered page returns `200` with `items: []`, the requested `page`, `pageSize: 9` and the unchanged filtered `total` (e.g. Dana's `q=market&page=2` has `total: 2`).
 - [ ] Verify one parameterized SQL statement supplies both `items` and `total` for nonempty and empty pages, with no fallback count query. Exercise a concurrent commit that changes the matching rows, including a case where it moves the requested page from empty to nonempty. Each response must match either the pre-commit page and count or the post-commit page and count, never a mix.
-- [ ] Rows sort by `created_at DESC NULLS LAST, id DESC`: newer timestamps first, higher IDs first for ties (including null timestamps), and null timestamps last. Adjacent pages do not overlap for an unchanged dataset.
+- [ ] Rows sort by `created_at DESC NULLS LAST, id DESC`: newer timestamps first and higher IDs first for ties. Adjacent pages do not overlap for an unchanged dataset.
 - [ ] Invalid dates, reversed ranges, invalid type, zero, negative, fractional, nonnumeric or unsafe `page` values return `400` with `{ error }`. A safe `page` whose `(page - 1) * 9` exceeds the safe integer range also returns `400`.
 - [ ] Duplicate or non-scalar recognized parameters, recognized bracket notation (including encoded or mixed forms), decoded NUL in `q`, and year `0000` return `400` with `{ error }`. Decimal-digit pages with leading zeros work; genuinely unknown keys are ignored.
 - [ ] Verify ownership in both `items` and `total` in both directions: with the reviewed seed, Dana sees only her 43 rows, and Yoav and Maya each see only their own row. Supplying another user's `userId` or `accountId` in the query changes neither `items` nor `total`.
 - [ ] An authenticated user without accounts, including an admin, gets `200` with `items: []` and `total: 0`.
 - [ ] A real login session authorizes the request. A missing, unknown, expired or revoked `sid`, a session for a now-locked user, and a `sid` reused after logout all return `401 { "error": "Not logged in" }`.
 - [ ] `amountCents`, `balanceAfterCents` and `total` are JSON safe integers, including when the driver returns strings. Values outside the safe integer range fail without rounding or returning a partial response.
-- [ ] Null `category` stays null, and `createdAt` is an ISO UTC string. While the schema permits null timestamps, a returned row with null `created_at` produces the generic `500` error without a partial response. Once Slice B's migration is available, verify that the database rejects null timestamps.
+- [ ] PostgreSQL column metadata confirms `created_at` is `NOT NULL` after migration 005. An explicit `NULL` fails with SQLSTATE `23502`; omitting the column stores the transaction timestamp from `DEFAULT now()`.
+- [ ] Null `category` stays null, and `createdAt` is an ISO UTC string. If the query unexpectedly returns a transaction with null `created_at`, the service rejects it and HTTP returns the generic `500` without a partial response. Exercise this defense with a malformed query result in the isolated test schema, without weakening the table constraint.
 - [ ] Database failures and unsafe numeric conversions reach the shared central handler and return `500 { "error": "Something went wrong" }` without SQL, driver details or stack traces.
 - [ ] No other slice's schema, seed, middleware or API contract is changed. No intentional vulnerability or new dependency is introduced.
 - [ ] Root `npm run lint` and `npm run format:check`, server lint/typecheck and relevant tests pass using the merged project skeleton.
 
 ## Open questions
 
-- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Team agreement still needs confirmation. The merged CMP-9 schema permits null timestamps; Slice B's [`created_at NOT NULL` migration (PR #18)](https://github.com/Lavi2910/Cyber-Mid-Project/pull/18) is still outstanding. Until it merges, CMP-13 retains its defensive null-timestamp tests against the current schema. No schema change is part of CMP-13.
+- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Formal team agreement on the full contract still needs confirmation.
 - Confirm whether CMP-14 should show all accounts or require an explicitly agreed account filter. Do not introduce that filter in CMP-13; the current API returns all owned transactions.
 
 ## References
