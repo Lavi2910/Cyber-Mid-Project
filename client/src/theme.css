@@ -3,6 +3,15 @@
 :root {
   --color-primary: #0e7c66;
   --color-page-bg: #f4f7f8;
+  --color-surface: #ffffff;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-border: #cbd5e1;
+  --color-error-bg: #fee2e2;
+  --color-error-text: #991b1b;
+  --color-sidebar: #0b2e2a;
+  --color-notice-bg: #fdf3c6;
+  --color-notice-text: #5d390d;
   --font-body: system-ui, sans-serif;
   --font-heading: system-ui, sans-serif;
   --radius: 8px;
