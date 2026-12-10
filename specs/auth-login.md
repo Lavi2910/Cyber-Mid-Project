@@ -5,12 +5,13 @@
 
 ## Goal
 
-A customer or admin signs in with username and password, stays signed in with a session cookie, and can sign out. Every other slice gets the signed-in user through `requireAuth`.
+A customer signs in on the Login page and an admin signs in on a separate Admin login page, with username and password. They stays signed in with a session cookie, and can sign out. Every other slice gets the signed-in user through `requireAuth`.
 
 ## Out of scope
 
 - "Open an account" and "Forgot password" (static links for now).
 - Two-step verification.
+- Locking an account after failed attempts (decided: handled later, in the vulnerabilities phase).
 - Planted vulnerabilities in login (added later on a `vuln/` branch).
 
 ## API
@@ -22,14 +23,16 @@ Anyone can call it.
 Request:
 
 ```json
-{ "username": "dana.k", "password": "...", "remember": true }
+{ "username": "dana.k", "password": "...", "remember": true, "portal": "customer" }
 ```
+
+`portal` is `customer` (Login page) or `admin` (Admin login page). The server only accepts a customer on the customer portal and an admin on the admin portal. Anyone else gets the normal `401`, so the page does not reveal that the account exists.
 
 Responses:
 
-- `200` `{ "user": { "id": 100245, "username": "dana.k", "role": "customer" } }` and sets the `sid` cookie.
+- `200` `{ "data": { "user": { "id": 100245, "username": "dana.k", "displayName": "Dana Katz", "role": "customer" } } }` and sets the `sid` cookie.
 - `400` `{ "error": "Username and password are required" }`
-- `401` `{ "error": "Wrong username or password" }` (same message whether the user exists or not).
+- `401` `{ "error": "Wrong username or password" }` (same message whether the user does not exist, the password is wrong, or the role does not match the portal).
 
 ### `POST /api/auth/logout`
 
@@ -37,7 +40,7 @@ Signed-in users. Deletes the session row and clears the `sid` cookie. Returns `2
 
 ### `GET /api/auth/me`
 
-Signed-in users. Returns `200` `{ "user": { "id", "username", "role" } }`, or `401` `{ "error": "Not logged in" }`.
+Signed-in users. Returns `200` `{ "data": { "user": { "id", "username", "displayName", "role" } } }`, or `401` `{ "error": "Not logged in" }`.
 
 ### `requireAuth` and `requireAdmin` (shared contract)
 
@@ -47,12 +50,12 @@ Signed-in users. Returns `200` `{ "user": { "id", "username", "role" } }`, or `4
 
 ## Database
 
-Migration `server/migrations/001_users_sessions.sql`:
+Migration `db/migrations/001_auth.sql` (full columns in `specs/db-schema.md`):
 
-- `users`: `id`, `username` (unique), `password_hash`, `display_name`, `role` (`customer` or `admin`), `created_at`.
+- `users`: `id`, `username` (unique), `password_hash`, `display_name`, contact fields, `role` (`customer` or `admin`), `status`, `created_at`.
 - `sessions`: `id` (random token, the `sid` value), `user_id` → `users.id`, `expires_at`, `created_at`.
 
-Seed: admin, dana.k, yoav.l, maya.c, omer.s, with hashed passwords taken from `.env.example`.
+Seed: admin, dana.k, yoav.l, maya.c, omer.s, each with `SEED_USER_PASSWORD` from `.env`, stored hashed.
 
 ## Cookie
 
@@ -63,11 +66,15 @@ Seed: admin, dana.k, yoav.l, maya.c, omer.s, with hashed passwords taken from `.
 
 ## UI
 
-Login page, following the design: username, password, "Keep me logged in", and a "Sign in" button.
+Two pages built from one shared `LoginForm` component (username, password, "Keep me logged in", "Sign in"):
+
+- **Login** at `/login`, following the design. Sends `portal: "customer"`. On success goes to the Dashboard.
+- **Admin login** at `/admin/login`, same form with an "Admin" title. Sends `portal: "admin"`. On success goes to the Admin page.
+
+Both pages:
 
 - While waiting: button disabled.
 - On `401`: show "Wrong username or password" under the form.
-- On success: go to the Dashboard (admins go to the Admin page).
 
 ## Acceptance criteria
 
@@ -77,10 +84,11 @@ Login page, following the design: username, password, "Keep me logged in", and a
 - [ ] After logout, the old `sid` no longer works.
 - [ ] An expired session returns 401.
 - [ ] A customer gets 403 on an admin route; the admin gets through.
+- [ ] An admin logging in on `/login`, or a customer on `/admin/login`, gets 401 with the normal message.
+- [ ] Both login pages work and send the user to the right place.
 - [ ] Passwords are stored hashed, never in plain text.
 - [ ] With `DEV_USER_ID` set, `requireAuth` returns that user without a cookie.
 
 ## Open questions
 
-- Should admins use the same login page, or a separate one?
-- Lock the account after several failed attempts, or leave that open as a planted weakness later?
+None. Decided: admins use a separate login page; account lockout is left for the vulnerabilities phase.
