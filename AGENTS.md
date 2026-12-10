@@ -112,28 +112,30 @@ For agents: if there is no agreed spec for the task, say so and help write one i
 
 Every dependency in any `package.json` is listed here with why we use it. Add a row when you add one, remove it when you remove one.
 
-| Library                | Where                | Why                                                        |
-| ---------------------- | -------------------- | ---------------------------------------------------------- |
-| eslint                 | root (dev)           | Finds code mistakes (`npm run lint`)                       |
-| @eslint/js             | root (dev)           | ESLint's recommended JavaScript rules                      |
-| globals                | root (dev)           | Tells ESLint which globals exist in Node and the browser   |
-| eslint-config-prettier | root (dev)           | Turns off ESLint rules that clash with Prettier            |
-| typescript             | root (dev)           | TypeScript compiler, used for type checks (`tsc --noEmit`) |
-| typescript-eslint      | root (dev)           | Lets ESLint read TypeScript and adds its recommended rules |
-| prettier               | root (dev)           | Formats code the same way for everyone (`npm run format`)  |
-| express                | server               | HTTP server and routing                                    |
-| pg                     | server               | PostgreSQL client, for raw SQL queries                     |
-| @types/express         | server (dev)         | TypeScript types for Express                               |
-| @types/pg              | server (dev)         | TypeScript types for pg                                    |
-| @types/node            | server (dev)         | TypeScript types for Node                                  |
-| typescript             | client, server (dev) | Type checks in each app (`npm run typecheck`)              |
-| react                  | client               | UI library                                                 |
-| react-dom              | client               | Renders React in the browser                               |
-| react-router           | client               | Pages, links and the login guard                           |
-| vite                   | client (dev)         | Dev server with hot reload, and the production build       |
-| @vitejs/plugin-react   | client (dev)         | Lets Vite compile React (JSX)                              |
-| @types/react           | client (dev)         | TypeScript types for React                                 |
-| @types/react-dom       | client (dev)         | TypeScript types for react-dom                             |
+| Library                            | Where                | Why                                                        |
+| ---------------------------------- | -------------------- | ---------------------------------------------------------- |
+| eslint                             | root (dev)           | Finds code mistakes (`npm run lint`)                       |
+| @eslint/js                         | root (dev)           | ESLint's recommended JavaScript rules                      |
+| globals                            | root (dev)           | Tells ESLint which globals exist in Node and the browser   |
+| eslint-config-prettier             | root (dev)           | Turns off ESLint rules that clash with Prettier            |
+| typescript                         | root (dev)           | TypeScript compiler, used for type checks (`tsc --noEmit`) |
+| typescript-eslint                  | root (dev)           | Lets ESLint read TypeScript and adds its recommended rules |
+| prettier                           | root (dev)           | Formats code the same way for everyone (`npm run format`)  |
+| express                            | server               | HTTP server and routing                                    |
+| pg                                 | server               | PostgreSQL client, for raw SQL queries                     |
+| @types/express                     | server (dev)         | TypeScript types for Express                               |
+| @types/pg                          | server (dev)         | TypeScript types for pg                                    |
+| @types/node                        | server (dev)         | TypeScript types for Node                                  |
+| typescript                         | client, server (dev) | Type checks in each app (`npm run typecheck`)              |
+| react                              | client               | UI library                                                 |
+| react-dom                          | client               | Renders React in the browser                               |
+| react-router                       | client               | Pages, links and the login guard                           |
+| @fontsource-variable/inter         | client               | Inter font bundled with the app, works offline             |
+| @fontsource-variable/space-grotesk | client               | Space Grotesk font bundled with the app, works offline     |
+| vite                               | client (dev)         | Dev server with hot reload, and the production build       |
+| @vitejs/plugin-react               | client (dev)         | Lets Vite compile React (JSX)                              |
+| @types/react                       | client (dev)         | TypeScript types for React                                 |
+| @types/react-dom                   | client (dev)         | TypeScript types for react-dom                             |
 
 ## Git and PRs
 
