@@ -50,6 +50,20 @@ These results cover the UI using Playwright CLI in Edge against the local Vite s
 
 The closed-ticket rejection above was simulated in the original UI verification. CMP-19 now enforces the same `409` behavior for owners and admins on the real server.
 
+## Real full-stack E2E — 2026-12-11
+
+Playwright CLI in Edge exercised the actual React client, Express server and a temporary local PostgreSQL database populated by the project migrations and seeds. No API responses were intercepted.
+
+| Scenario                              | Result                                                                                                                                                                  |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Log in and open Support               | Passed; Dana authenticated through the real Login API and loaded the seeded ticket list and conversation.                                                               |
+| Create a ticket                       | Passed; `POST /api/tickets` returned `201`, ticket `#4422` opened automatically and its first message was read back from PostgreSQL.                                    |
+| Reply and reload                      | Passed; `POST /api/tickets/4422/messages` returned `201`, the conversation refreshed, and both messages remained after a full browser reload.                           |
+| Close while the page still shows Open | Passed; after the database status changed to `closed`, the pending Reply received `409`, the conversation and list refreshed to Closed, and the Reply form disappeared. |
+| Expire the session                    | Passed; after the session expiry was moved into the past, the next ticket request returned `401` and the browser replaced the current history entry with `/login`.      |
+
+The temporary database, browser session and local test harness were removed after the run.
+
 ## Review integration notes
 
 - Team approval confirmed by Noam on 2026-12-07.
