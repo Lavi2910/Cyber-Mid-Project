@@ -36,13 +36,15 @@ Read existing `users` and `accounts` with parameterized SQL. Sum all account bal
 
 ## UI
 
-Reuse `AdminLayout`, `AdminCustomersPage`, the page-local request hook and styles in `client/src/pages/Admin/`. Place `/admin` under `RequireAuth`; the layout checks the authenticated user's admin role and forwards the context through its Outlet. Non-admin users see Access denied and a link home. API authorization remains independent of the UI.
+Reuse `AdminLayout`, `AdminCustomersPage`, the page-local request hook and styles in `client/src/pages/Admin/`. Place `/admin` under `RequireAuth`; the layout checks the authenticated user's admin role and forwards the context through its Outlet. Non-admin users see Access denied and a link home. The layout logs out through the existing `POST /api/auth/logout` contract and returns the user to `/admin/login`; a failed logout keeps the user in place and shows an error. API authorization remains independent of the UI.
 
 The sidebar has a Customers link only. The table displays name/username, ID, role, readable status, total balance in USD and disabled Edit/Reset password controls. Currency, cents conversion and search delay live in client constants. Reuse theme values where available and add only missing CSS variables; no redesign or extra navigation.
 
 Format whole units and remaining cents separately so even safe-integer balances near the JSON limit do not lose a cent through floating-point division.
 
 Use the shared API helper. Search automatically, ignore stale responses, and show loading, server error with Retry, empty directory and no-search-match states. Retry repeats the current search. Opening `/admin` without a session, or receiving a later `401`, redirects to `/admin/login`; a `403` response leaves the admin area and redirects home. Validate successful customer payloads before rendering so malformed data uses the normal error state instead of crashing the page. Disabled actions send no requests. The table may scroll horizontally within its region on narrow screens; the page itself must not overflow.
+
+Successful directory responses contain private customer and balance data and therefore send `Cache-Control: private, no-store`.
 
 ## Acceptance criteria
 
@@ -52,12 +54,14 @@ Use the shared API helper. Search automatically, ignore stale responses, and sho
 - [x] `/admin` is protected, preserves user context and shows the customer table with USD balances for admins.
 - [x] Loading, error/retry, empty and no-match states work; older search responses do not replace newer results; disabled actions make no requests.
 - [x] Expired sessions and revoked admin access leave the admin area, and malformed successful payloads show the normal error state.
+- [x] Admin logout uses the shared auth endpoint, handles an already-expired session and reports unexpected failures without pretending to log out.
+- [x] Customer directory responses prevent shared or browser caching of private data.
 - [x] Desktop/narrow layout, root lint/format, client typecheck/build and real-DB API tests pass. Existing ticket behavior remains unchanged.
 - [x] No statistics endpoint, KPI cards, new dependencies, migrations or seed changes are included.
 
 ## Validation — 2026-12-11
 
-- All 69 server integration tests pass sequentially in CI: 14 accounts, 4 admin, 4 auth, 6 tickets and 41 transactions. Admin checks cover authorization, malformed queries, literal search, locked customers, negative/zero/aggregate balances and rejection of unsafe aggregate values.
+- All 70 server integration tests pass sequentially in CI: 14 accounts, 5 admin, 4 auth, 6 tickets and 41 transactions. Admin checks cover authorization, malformed queries, literal search, locked customers, negative/zero/aggregate balances, rejection of unsafe aggregate values and a real login/search/permission/logout/expiry flow against PostgreSQL.
 - All 5 client tests pass, covering payload validation, safe-integer balances, authorization redirect destinations and the `/admin` route's use of `/admin/login`.
 - Playwright CLI/Edge checks with intercepted API responses passed for admin access, customer denial, anonymous redirect, USD/negative balances, the exact cent at the largest safe integer, search, out-of-order responses, loading, empty/no-match states and error/retry. They verified no writes and no statistics requests. Desktop and 390px-wide screenshots were inspected; narrow tables scroll within their region.
 - Root lint/format, server/client typecheck and client production build passed. Browser checks validate UI behavior; API integration tests separately validate real SQL and HTTP behavior.

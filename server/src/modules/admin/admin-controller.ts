@@ -9,5 +9,6 @@ export async function list(req: Request, res: Response): Promise<void> {
     return;
   }
   const data = await listCustomers(q?.trim() ?? '');
+  res.set('Cache-Control', 'private, no-store');
   res.json({ data });
 }

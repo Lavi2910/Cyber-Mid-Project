@@ -76,6 +76,31 @@
   overflow-wrap: anywhere;
 }
 
+.admin-logout {
+  inline-size: 100%;
+  margin-block-start: var(--admin-gap-md);
+  padding: var(--admin-gap-sm);
+  border: 1px solid var(--admin-sidebar-text);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--admin-on-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-logout:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.admin-logout-error {
+  margin: var(--admin-gap-sm) 0 0;
+  color: var(--admin-warning-soft);
+  font-size: 0.75rem;
+}
+
 .admin-main {
   min-inline-size: 0;
   padding: clamp(var(--admin-gap-md), 4vw, 3.25rem);
@@ -336,10 +361,6 @@
     block-size: auto;
     gap: var(--admin-gap-sm);
     padding: var(--admin-gap-md);
-  }
-
-  .admin-session {
-    display: none;
   }
 
   .admin-directory-header {

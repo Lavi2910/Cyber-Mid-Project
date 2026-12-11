@@ -16,11 +16,14 @@ type Customer = {
 };
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
+const testPassword = process.env.SEED_USER_PASSWORD;
+assert.ok(testPassword, 'Set SEED_USER_PASSWORD for the authentication flow');
 const schema = `cmp21_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
 let db: pg.Pool;
 let appServer: Server;
 let origin: string;
+let apiOrigin: string;
 let currentCookie = '';
 
 function useActor(id: number | null): void {
@@ -49,6 +52,12 @@ before(async () => {
            (2, 'dana.k', 'test-only', 'Dana Katz', 'dana@example.test', 'customer', 'active'),
            (3, 'yoav.l', 'test-only', 'Yoav Levi', 'yoav@example.test', 'customer', 'locked'),
            (4, 'literal%_user', 'test-only', 'No accounts', 'unique@example.test', 'customer', 'active')`);
+  await db.query(
+    `UPDATE users
+     SET password_hash = crypt($1, gen_salt('bf'))
+     WHERE id IN (1, 2)`,
+    [testPassword],
+  );
   await db.query(`INSERT INTO accounts (user_id, type, account_number, number_last4, balance_cents, daily_limit_cents)
     VALUES (2, 'current', '099-000002', '0002', 12345, 50000),
            (2, 'credit_card', '099-000003', '0003', -2345, 50000),
@@ -63,7 +72,8 @@ before(async () => {
   await once(appServer, 'listening');
   const address = appServer.address();
   assert.ok(address && typeof address !== 'string');
-  origin = `http://127.0.0.1:${address.port}/api/admin/users`;
+  apiOrigin = `http://127.0.0.1:${address.port}/api`;
+  origin = `${apiOrigin}/admin/users`;
 });
 
 after(async () => {
@@ -109,6 +119,9 @@ test('directory lists customers only with aggregate, negative and zero balances'
   useActor(1);
   const response = await request();
   assert.equal(response.status, 200);
+  const cacheResponse = await fetch(origin, { headers: { Cookie: currentCookie } });
+  assert.equal(cacheResponse.headers.get('cache-control'), 'private, no-store');
+  await cacheResponse.arrayBuffer();
   assert.deepEqual(response.json.data, [
     {
       id: 2,
@@ -136,6 +149,51 @@ test('directory lists customers only with aggregate, negative and zero balances'
     },
   ]);
   assert.deepEqual(await request('?q=%20%20'), response);
+});
+
+async function login(username: string, portal: 'customer' | 'admin') {
+  const response = await fetch(`${apiOrigin}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password: testPassword, remember: false, portal }),
+  });
+  const cookie = response.headers.get('set-cookie')?.split(';', 1)[0] ?? '';
+  return { response, cookie };
+}
+
+test('real auth flow enforces permissions, searches, logs out and expires sessions', async () => {
+  const customerLogin = await login('dana.k', 'customer');
+  assert.equal(customerLogin.response.status, 200);
+  assert.notEqual(customerLogin.cookie, '');
+  assert.equal((await fetch(origin, { headers: { Cookie: customerLogin.cookie } })).status, 403);
+
+  const adminLogin = await login('staff', 'admin');
+  assert.equal(adminLogin.response.status, 200);
+  assert.notEqual(adminLogin.cookie, '');
+  const searchResponse = await fetch(`${origin}?q=dana`, {
+    headers: { Cookie: adminLogin.cookie },
+  });
+  assert.equal(searchResponse.status, 200);
+  const searchJson = (await searchResponse.json()) as { data: Customer[] };
+  assert.deepEqual(
+    searchJson.data.map(({ id }) => id),
+    [2],
+  );
+
+  const logoutResponse = await fetch(`${apiOrigin}/auth/logout`, {
+    method: 'POST',
+    headers: { Cookie: adminLogin.cookie },
+  });
+  assert.equal(logoutResponse.status, 204);
+  assert.equal((await fetch(origin, { headers: { Cookie: adminLogin.cookie } })).status, 401);
+
+  const expiringLogin = await login('staff', 'admin');
+  assert.equal(expiringLogin.response.status, 200);
+  const expiringSessionId = expiringLogin.cookie.slice(expiringLogin.cookie.indexOf('=') + 1);
+  await db.query(`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE id = $1`, [
+    expiringSessionId,
+  ]);
+  assert.equal((await fetch(origin, { headers: { Cookie: expiringLogin.cookie } })).status, 401);
 });
 
 test('search matches name, username and email literally without SQL interpolation', async () => {
