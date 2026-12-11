@@ -18,29 +18,29 @@ Every endpoint the app needs, with its request, response and who may call it, so
 
 ## Summary
 
-| Method | Path                                       | Auth   | Owner |
-| ------ | ------------------------------------------ | ------ | ----- |
-| POST   | /api/auth/login                            | public | A     |
-| POST   | /api/auth/logout                           | user   | A     |
-| GET    | /api/auth/me                               | user   | A     |
-| GET    | /api/help?q=                               | public | A     |
-| GET    | /api/accounts                              | user   | B     |
-| GET    | /api/payees                                | user   | B     |
-| POST   | /api/transfers                             | user   | B     |
-| GET    | /api/transactions?q=&from=&to=&type=&page= | user   | C     |
-| GET    | /api/statements                            | user   | C     |
-| GET    | /api/statements/:id/download               | user   | C     |
-| GET    | /api/profile                               | user   | C     |
-| PATCH  | /api/profile                               | user   | C     |
-| POST   | /api/profile/password                      | user   | C     |
-| GET    | /api/tickets                               | user   | D     |
-| POST   | /api/tickets                               | user   | D     |
-| GET    | /api/tickets/:id                           | user   | D     |
-| POST   | /api/tickets/:id/messages                  | user   | D     |
-| GET    | /api/admin/users?q=                        | admin  | D     |
-| GET    | /api/admin/stats                           | admin  | D     |
-| GET    | /api/admin/tickets                         | admin  | D     |
-| GET    | /api/admin/audit                           | admin  | D     |
+| Method | Path                                                  | Auth   | Owner |
+| ------ | ----------------------------------------------------- | ------ | ----- |
+| POST   | /api/auth/login                                       | public | A     |
+| POST   | /api/auth/logout                                      | user   | A     |
+| GET    | /api/auth/me                                          | user   | A     |
+| GET    | /api/help?q=                                          | public | A     |
+| GET    | /api/accounts                                         | user   | B     |
+| GET    | /api/payees                                           | user   | B     |
+| POST   | /api/transfers                                        | user   | B     |
+| GET    | /api/transactions?q=&from=&to=&type=&page=&accountId= | user   | C     |
+| GET    | /api/statements                                       | user   | C     |
+| GET    | /api/statements/:id/download                          | user   | C     |
+| GET    | /api/profile                                          | user   | C     |
+| PATCH  | /api/profile                                          | user   | C     |
+| POST   | /api/profile/password                                 | user   | C     |
+| GET    | /api/tickets                                          | user   | D     |
+| POST   | /api/tickets                                          | user   | D     |
+| GET    | /api/tickets/:id                                      | user   | D     |
+| POST   | /api/tickets/:id/messages                             | user   | D     |
+| GET    | /api/admin/users?q=                                   | admin  | D     |
+| GET    | /api/admin/stats                                      | admin  | D     |
+| GET    | /api/admin/tickets                                    | admin  | D     |
+| GET    | /api/admin/audit                                      | admin  | D     |
 
 ## Slice A: Auth and public (Almog)
 
@@ -56,7 +56,7 @@ Full detail in `specs/auth-login.md`.
 ## Slice B: Accounts and transfers (Adi)
 
 - `GET /api/accounts` → `200 { data: [{ id, type, numberLast4, balanceCents, dailyLimitCents }] }`.
-- Dashboard "Recent activity" uses C's `GET /api/transactions?page=1` and shows the first 5. Until C's endpoint is ready, it shows the design's sample rows. No extra endpoint.
+- Dashboard "Recent activity" uses C's `GET /api/transactions?page=1` and shows the first 5 across all owned accounts. It does not send `accountId`. No extra endpoint.
 - `GET /api/payees` → `200 { data: [{ id, name, accountNumber }] }`.
 - `POST /api/transfers` body `{ fromAccountId, toAccountNumber, amountCents, description }`
   - `toAccountNumber` is free text typed by the user. It does not have to be a saved payee or one of the user's own accounts.
@@ -69,8 +69,11 @@ Full detail in `specs/auth-login.md`.
 
 ## Slice C: History and profile (Leon)
 
-- `GET /api/transactions?q=&from=&to=&type=&page=`
+- `GET /api/transactions?q=&from=&to=&type=&page=&accountId=`
   - `q` searches `description`, `from`/`to` are dates (`2026-11-01`), `type` is `in` or `out`, `page` starts at 1, 9 per page (matches the design's "1–9").
+  - Team-approved CMP-13 follow-up for CMP-14: optional `accountId` scopes the Current account view to one owned account. Omitting it preserves history across all owned accounts, including for Dashboard.
+  - `accountId` accepts a single positive decimal integer (1–2,147,483,647). Empty, invalid, repeated, non-scalar and bracketed values return `400`. Foreign and nonexistent accounts both return `404 { error: "Account not found" }`. Ownership comes only from the session; missing or invalid sessions return `401`.
+  - Combine filters with AND before paginating. Ownership, items and total use one PostgreSQL statement snapshot. An owned account with no matches returns `200` with empty items and total zero.
   - → `200 { data: { items: [{ id, accountId, ref, description, category, amountCents, balanceAfterCents, createdAt }], page, pageSize, total } }`.
 - `GET /api/statements` → `200 { data: [{ id, accountId, month }] }`.
 - `GET /api/statements/:id/download` → the PDF file (`Content-Type: application/pdf`), not JSON. `404` if not the user's.
