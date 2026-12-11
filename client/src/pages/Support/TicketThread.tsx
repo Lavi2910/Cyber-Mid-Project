@@ -23,6 +23,14 @@ export function TicketThread({
   const [replyError, setReplyError] = useState('');
   const [sending, setSending] = useState(false);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef(true);
+
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -65,10 +73,26 @@ export function TicketThread({
         body: { body },
       });
       if (!message?.id) throw new Error('The server returned an invalid reply.');
+      if (!activeRef.current) return;
       setTicket({ ...ticket, messages: [...ticket.messages, message] });
       setReply('');
       onTicketChanged();
+
+      try {
+        const current = await api<TicketDetails>(API.ticket(ticket.id));
+        if (current?.id !== ticket.id || !Array.isArray(current.messages)) {
+          throw new Error('The server returned an invalid conversation.');
+        }
+        if (activeRef.current) setTicket(current);
+      } catch (refreshError: unknown) {
+        if (!activeRef.current) return;
+        if (refreshError instanceof ApiError && refreshError.status === 401) {
+          onUnauthorized();
+        }
+        // The confirmed reply remains visible if the refresh itself fails.
+      }
     } catch (error: unknown) {
+      if (!activeRef.current) return;
       if (error instanceof ApiError && error.status === 401) {
         onUnauthorized();
         return;
@@ -80,8 +104,10 @@ export function TicketThread({
         if (current?.id !== ticket.id || !Array.isArray(current.messages)) {
           throw new Error('The server returned an invalid conversation.', { cause: error });
         }
+        if (!activeRef.current) return;
         setTicket(current);
       } catch (refreshError: unknown) {
+        if (!activeRef.current) return;
         if (refreshError instanceof ApiError && refreshError.status === 401) {
           onUnauthorized();
           return;
@@ -90,8 +116,10 @@ export function TicketThread({
       }
       onTicketChanged();
     } finally {
-      setSending(false);
-      onReplying(false);
+      if (activeRef.current) {
+        setSending(false);
+        onReplying(false);
+      }
     }
   }
 

@@ -11,15 +11,20 @@ type NewTicketDialogProps = {
 
 export function NewTicketDialog({ onDismiss, onCreated, onUnauthorized }: NewTicketDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const activeRef = useRef(true);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    activeRef.current = true;
     const dialog = dialogRef.current;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      activeRef.current = false;
+      dialog?.close();
+    };
   }, []);
 
   function dismiss() {
@@ -40,16 +45,18 @@ export function NewTicketDialog({ onDismiss, onCreated, onUnauthorized }: NewTic
         body: { subject: subject.trim(), body: body.trim() },
       });
       if (!ticket?.id) throw new Error('The server returned an invalid ticket.');
+      if (!activeRef.current) return;
       dialogRef.current?.close();
       onCreated(ticket);
     } catch (error: unknown) {
+      if (!activeRef.current) return;
       if (error instanceof ApiError && error.status === 401) {
         onUnauthorized();
         return;
       }
       setError(describeError(error));
     } finally {
-      setSaving(false);
+      if (activeRef.current) setSaving(false);
     }
   }
 
