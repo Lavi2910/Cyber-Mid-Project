@@ -31,6 +31,11 @@ export const router = createBrowserRouter([
           { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
         ],
       },
+    ],
+  },
+  {
+    element: <RequireAuth loginPath={ROUTES.adminLogin} />,
+    children: [
       {
         path: ROUTES.admin,
         element: <AdminLayout />,

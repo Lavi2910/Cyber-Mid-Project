@@ -1,3 +1,5 @@
+import { ROUTES } from '../../constants.ts';
+
 export type Customer = {
   id: number;
   displayName: string;
@@ -7,7 +9,7 @@ export type Customer = {
   balanceCents: number;
 };
 
-type AdminResourceErrorAction = 'login' | 'home' | 'show-error';
+type AdminResourceErrorAction = { type: 'redirect'; path: string } | { type: 'show-error' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -34,8 +36,8 @@ export function parseCustomers(value: unknown): Customer[] {
 }
 
 export function classifyAdminResourceError(error: unknown): AdminResourceErrorAction {
-  if (!isRecord(error)) return 'show-error';
-  if (error.status === 401) return 'login';
-  if (error.status === 403) return 'home';
-  return 'show-error';
+  if (!isRecord(error)) return { type: 'show-error' };
+  if (error.status === 401) return { type: 'redirect', path: ROUTES.adminLogin };
+  if (error.status === 403) return { type: 'redirect', path: ROUTES.home };
+  return { type: 'show-error' };
 }

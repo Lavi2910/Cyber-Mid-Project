@@ -7,7 +7,6 @@ import {
   DISPLAY_CURRENCY,
   DISPLAY_LOCALE,
   MONEY_FRACTION_DIGITS,
-  ROUTES,
 } from '../../constants.ts';
 import { parseCustomers, type Customer } from './admin-customers-data.ts';
 import { useAdminResource } from './use-admin-resource.ts';
@@ -104,18 +103,16 @@ export function AdminCustomersPage() {
   const [query, setQuery] = useState('');
   const search = query.trim();
   const queryString = search ? `?${new URLSearchParams({ q: search })}` : '';
-  const handleUnauthorized = useCallback(
-    () => navigate(ROUTES.login, { replace: true }),
+  const handleRedirect = useCallback(
+    (path: string) => navigate(path, { replace: true }),
     [navigate],
   );
-  const handleForbidden = useCallback(() => navigate(ROUTES.home, { replace: true }), [navigate]);
   const { resource: customers, retry: retryCustomers } = useAdminResource<Customer[]>(
     API.adminUsers + queryString,
     {
       delay: search ? ADMIN_SEARCH_DELAY_MS : 0,
       parse: parseCustomers,
-      onUnauthorized: handleUnauthorized,
-      onForbidden: handleForbidden,
+      onRedirect: handleRedirect,
     },
   );
 

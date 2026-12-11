@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ROUTES } from '../src/constants.ts';
 import {
   classifyAdminResourceError,
   parseCustomers,
@@ -43,8 +44,14 @@ test('rejects malformed customer fields before rendering', () => {
 });
 
 test('classifies authorization failures separately from retryable errors', () => {
-  assert.equal(classifyAdminResourceError({ status: 401 }), 'login');
-  assert.equal(classifyAdminResourceError({ status: 403 }), 'home');
-  assert.equal(classifyAdminResourceError({ status: 500 }), 'show-error');
-  assert.equal(classifyAdminResourceError(new Error('network')), 'show-error');
+  assert.deepEqual(classifyAdminResourceError({ status: 401 }), {
+    type: 'redirect',
+    path: ROUTES.adminLogin,
+  });
+  assert.deepEqual(classifyAdminResourceError({ status: 403 }), {
+    type: 'redirect',
+    path: ROUTES.home,
+  });
+  assert.deepEqual(classifyAdminResourceError({ status: 500 }), { type: 'show-error' });
+  assert.deepEqual(classifyAdminResourceError(new Error('network')), { type: 'show-error' });
 });

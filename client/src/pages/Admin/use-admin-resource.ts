@@ -8,12 +8,11 @@ type Resource<T> =
 type AdminResourceOptions<T> = {
   delay?: number;
   parse: (value: unknown) => T;
-  onUnauthorized: () => void;
-  onForbidden: () => void;
+  onRedirect: (path: string) => void;
 };
 
 export function useAdminResource<T>(path: string, options: AdminResourceOptions<T>) {
-  const { delay = 0, parse, onUnauthorized, onForbidden } = options;
+  const { delay = 0, parse, onRedirect } = options;
   const [resource, setResource] = useState<Resource<T>>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -28,12 +27,8 @@ export function useAdminResource<T>(path: string, options: AdminResourceOptions<
         .catch((error: unknown) => {
           if (active) {
             const action = classifyAdminResourceError(error);
-            if (action === 'login') {
-              onUnauthorized();
-              return;
-            }
-            if (action === 'home') {
-              onForbidden();
+            if (action.type === 'redirect') {
+              onRedirect(action.path);
               return;
             }
             setResource({
@@ -48,7 +43,7 @@ export function useAdminResource<T>(path: string, options: AdminResourceOptions<
       active = false;
       window.clearTimeout(timer);
     };
-  }, [path, delay, parse, onUnauthorized, onForbidden, attempt]);
+  }, [path, delay, parse, onRedirect, attempt]);
 
   return { resource, retry: () => setAttempt((current) => current + 1) };
 }
