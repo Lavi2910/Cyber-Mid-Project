@@ -1,9 +1,9 @@
 # Spec: Transactions API
 
 - **Owner:** Leon (slice C)
-- **Status:** Draft
+- **Status:** Agreed
 - **Jira:** [CMP-13](https://almoglavi29.atlassian.net/browse/CMP-13)
-- **Review note:** The technical implementation plan has been accepted as the baseline, and the CMP-13 owner authorized local implementation. Slice B's timestamp constraint has merged; formal team agreement on the proposed contract still needs confirmation.
+- **Review note:** [Noam confirmed agreement on the CMP-13 API contract in PR #5](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4887530615). Slice B's migration 005 merged in PR #23 and is integrated into the CMP-13 test suite, which verifies the `created_at` `NOT NULL` constraint and `DEFAULT now()` behavior.
 
 ## Goal
 
@@ -122,7 +122,6 @@ No new UI in CMP-13. CMP-14 will consume this endpoint for Search description, F
 
 ## Open questions
 
-- Leon's proposed contract follows [Noam's recommendation to require `createdAt`](https://github.com/Lavi2910/Cyber-Mid-Project/pull/5#discussion_r4816423421). Formal team agreement on the full contract still needs confirmation.
 - Confirm whether CMP-14 should show all accounts or require an explicitly agreed account filter. Do not introduce that filter in CMP-13; the current API returns all owned transactions.
 
 ## References
