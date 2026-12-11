@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  classifyAdminResourceError,
+  parseCustomers,
+} from '../src/pages/Admin/admin-customers-data.ts';
+
+const validCustomer = {
+  id: 100245,
+  displayName: 'Dana Katz',
+  username: 'dana.k',
+  role: 'customer',
+  status: 'active',
+  balanceCents: 12345,
+} as const;
+
+test('accepts valid customers and safe-integer balance extremes', () => {
+  const value = [
+    { ...validCustomer, balanceCents: Number.MAX_SAFE_INTEGER },
+    { ...validCustomer, id: 100246, status: 'locked', balanceCents: Number.MIN_SAFE_INTEGER },
+  ];
+  assert.deepEqual(parseCustomers(value), value);
+});
+
+test('rejects a successful response that is not a customer array', () => {
+  for (const value of [undefined, null, {}, { data: [] }, 'customers']) {
+    assert.throws(() => parseCustomers(value), /invalid customer list/);
+  }
+});
+
+test('rejects malformed customer fields before rendering', () => {
+  for (const customer of [
+    { ...validCustomer, id: 0 },
+    { ...validCustomer, id: 1.5 },
+    { ...validCustomer, displayName: null },
+    { ...validCustomer, username: 42 },
+    { ...validCustomer, role: 'admin' },
+    { ...validCustomer, status: 'disabled' },
+    { ...validCustomer, balanceCents: Number.MAX_SAFE_INTEGER + 1 },
+  ]) {
+    assert.throws(() => parseCustomers([customer]), /invalid customer list/);
+  }
+});
+
+test('classifies authorization failures separately from retryable errors', () => {
+  assert.equal(classifyAdminResourceError({ status: 401 }), 'login');
+  assert.equal(classifyAdminResourceError({ status: 403 }), 'home');
+  assert.equal(classifyAdminResourceError({ status: 500 }), 'show-error');
+  assert.equal(classifyAdminResourceError(new Error('network')), 'show-error');
+});

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   ADMIN_SEARCH_DELAY_MS,
   API,
@@ -6,17 +7,10 @@ import {
   DISPLAY_CURRENCY,
   DISPLAY_LOCALE,
   MONEY_FRACTION_DIGITS,
+  ROUTES,
 } from '../../constants.ts';
+import { parseCustomers, type Customer } from './admin-customers-data.ts';
 import { useAdminResource } from './use-admin-resource.ts';
-
-type Customer = {
-  id: number;
-  displayName: string;
-  username: string;
-  role: 'customer';
-  status: 'active' | 'locked';
-  balanceCents: number;
-};
 
 const balanceFormatter = new Intl.NumberFormat(DISPLAY_LOCALE, {
   style: 'currency',
@@ -106,12 +100,23 @@ function CustomersTable({ customers }: { customers: Customer[] }) {
 }
 
 export function AdminCustomersPage() {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const search = query.trim();
   const queryString = search ? `?${new URLSearchParams({ q: search })}` : '';
+  const handleUnauthorized = useCallback(
+    () => navigate(ROUTES.login, { replace: true }),
+    [navigate],
+  );
+  const handleForbidden = useCallback(() => navigate(ROUTES.home, { replace: true }), [navigate]);
   const { resource: customers, retry: retryCustomers } = useAdminResource<Customer[]>(
     API.adminUsers + queryString,
-    search ? ADMIN_SEARCH_DELAY_MS : 0,
+    {
+      delay: search ? ADMIN_SEARCH_DELAY_MS : 0,
+      parse: parseCustomers,
+      onUnauthorized: handleUnauthorized,
+      onForbidden: handleForbidden,
+    },
   );
 
   return (

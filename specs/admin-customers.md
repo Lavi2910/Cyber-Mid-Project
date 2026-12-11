@@ -42,7 +42,7 @@ The sidebar has a Customers link only. The table displays name/username, ID, rol
 
 Format whole units and remaining cents separately so even safe-integer balances near the JSON limit do not lose a cent through floating-point division.
 
-Use the shared API helper. Search automatically, ignore stale responses, and show loading, server error with Retry, empty directory and no-search-match states. Retry repeats the current search. Disabled actions send no requests. The table may scroll horizontally within its region on narrow screens; the page itself must not overflow.
+Use the shared API helper. Search automatically, ignore stale responses, and show loading, server error with Retry, empty directory and no-search-match states. Retry repeats the current search. A `401` response redirects to `/login`; a `403` response leaves the admin area and redirects home. Validate successful customer payloads before rendering so malformed data uses the normal error state instead of crashing the page. Disabled actions send no requests. The table may scroll horizontally within its region on narrow screens; the page itself must not overflow.
 
 ## Acceptance criteria
 
@@ -51,6 +51,7 @@ Use the shared API helper. Search automatically, ignore stale responses, and sho
 - [x] Balances include every account, negative values and zero for no accounts; unsafe sums return the central `500` without leaking details.
 - [x] `/admin` is protected, preserves user context and shows the customer table with USD balances for admins.
 - [x] Loading, error/retry, empty and no-match states work; older search responses do not replace newer results; disabled actions make no requests.
+- [x] Expired sessions and revoked admin access leave the admin area, and malformed successful payloads show the normal error state.
 - [x] Desktop/narrow layout, root lint/format, client typecheck/build and real-DB API tests pass. Existing ticket behavior remains unchanged.
 - [x] No statistics endpoint, KPI cards, new dependencies, migrations or seed changes are included.
 
