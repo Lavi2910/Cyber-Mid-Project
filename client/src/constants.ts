@@ -18,6 +18,9 @@ export const API = {
   logout: '/auth/logout',
   accounts: '/accounts',
   transactions: '/transactions',
+  tickets: '/tickets',
+  ticket: (id: number) => `/tickets/${id}`,
+  ticketMessages: (id: number) => `/tickets/${id}/messages`,
 };
 
 // Names of the account types shown on the Dashboard cards (specs/db-schema.md).

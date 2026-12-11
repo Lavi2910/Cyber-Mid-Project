@@ -7,6 +7,7 @@ import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
+import { SupportPage } from './pages/Support/SupportPage.tsx';
 
 // Every page of the app is listed here.
 export const router = createBrowserRouter([
@@ -24,8 +25,7 @@ export const router = createBrowserRouter([
           { path: ROUTES.overview, element: <DashboardPage /> },
           { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
           { path: ROUTES.transactions, element: <ComingSoon pageName="Transactions" /> },
-          // Noam's SupportPage (PR #10) replaces this placeholder when it merges.
-          { path: ROUTES.support, element: <ComingSoon pageName="Support" /> },
+          { path: ROUTES.support, element: <SupportPage /> },
           { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
         ],
       },
