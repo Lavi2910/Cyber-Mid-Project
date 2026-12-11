@@ -1,0 +1,65 @@
+# Spec: Admin customer directory (CMP-21, first increment)
+
+- **Owner:** Noam (slice D)
+- **Status:** Agreed
+- **Jira:** CMP-21
+- **Approval:** Noam approved the customer-only increment on 2026-12-07.
+
+## Goal
+
+An administrator can open `/admin`, search customer users and inspect their total account balances in USD. Reuse the existing local CMP-21 implementation on current main rather than rebuilding it.
+
+## Out of scope
+
+- All KPI cards and `GET /api/admin/stats`, pending the authoritative transfer classification rule from slice B. No placeholder statistics or changes to that shared contract.
+- Editing users, resetting passwords, Admin login, support inbox (CMP-22), audit log (CMP-23), customer AppShell (CMP-8), pagination, new libraries and schema/seed changes.
+
+## API
+
+`GET /api/admin/users?q=` runs `requireAuth` followed by `requireAdmin`. Return `401 { error: "Not logged in" }` without authentication and `403 { error: "Admins only" }` for a customer.
+
+Return `200 { data: [{ id, displayName, username, role, status, balanceCents }] }` with customer-role users only, including locked customers. Search is a case-insensitive literal substring in username, display name or email; `%` and `_` remain literal. Missing or whitespace-only `q` returns all customers. An unmatched search returns `{ data: [] }`. Sort by lowercased display name, then ID, ascending.
+
+A repeated or structured `q`, or a value containing a null byte, returns `400 { error: "Search must be a single text value" }`. Unexpected failures use the existing central `500 { error: "Something went wrong" }` handler, without SQL or stack traces in the response.
+
+## Database
+
+Read existing `users` and `accounts` with parameterized SQL. Sum all account balances for each customer, including negative balances; a customer with no accounts has zero. Convert the PostgreSQL aggregate to a JSON number only if it is a safe integer; otherwise fail through the central handler. Do not change migrations, seeds or other slices' schemas.
+
+## Server integration
+
+- `server/src/modules/admin/admin-routes.ts`: map GET `/users` to its controller behind the existing auth middleware.
+- `admin-controller.ts`: validate the query, call the service and send JSON.
+- `admin-service.ts`: reuse the existing customer search/aggregate query and safe-integer conversion.
+- Mount `/api/admin` in the current Express app without replacing its existing error handling or ticket routes.
+- Run real-DB test files sequentially in the existing server test command: their auth migration installs the database-wide `pgcrypto` extension, which must not be created concurrently in separate test schemas.
+
+## UI
+
+Reuse `AdminLayout`, `AdminCustomersPage`, the page-local request hook and styles in `client/src/pages/Admin/`. Place `/admin` under `RequireAuth`; the layout checks the authenticated user's admin role and forwards the context through its Outlet. Non-admin users see Access denied and a link home. API authorization remains independent of the UI.
+
+The sidebar has a Customers link only. The table displays name/username, ID, role, readable status, total balance in USD and disabled Edit/Reset password controls. Currency, cents conversion and search delay live in client constants. Reuse theme values where available and add only missing CSS variables; no redesign or extra navigation.
+
+Format whole units and remaining cents separately so even safe-integer balances near the JSON limit do not lose a cent through floating-point division.
+
+Use the shared API helper. Search automatically, ignore stale responses, and show loading, server error with Retry, empty directory and no-search-match states. Retry repeats the current search. Disabled actions send no requests. The table may scroll horizontally within its region on narrow screens; the page itself must not overflow.
+
+## Acceptance criteria
+
+- [x] The endpoint returns the specified `401`, `403`, `200` and `400` responses; only customer users are listed.
+- [x] Search matches username, display name and email case-insensitively, treats `%`/`_` literally, and returns deterministic ordering or an empty list as appropriate.
+- [x] Balances include every account, negative values and zero for no accounts; unsafe sums return the central `500` without leaking details.
+- [x] `/admin` is protected, preserves user context and shows the customer table with USD balances for admins.
+- [x] Loading, error/retry, empty and no-match states work; older search responses do not replace newer results; disabled actions make no requests.
+- [x] Desktop/narrow layout, root lint/format, client typecheck/build and real-DB API tests pass. Existing ticket behavior remains unchanged.
+- [x] No statistics endpoint, KPI cards, new dependencies, migrations or seed changes are included.
+
+## Validation — 2026-12-11
+
+- All 28 server integration tests passed sequentially on a temporary PostgreSQL 16 instance with Node 24, matching CI: 14 accounts, 4 admin, 4 auth and 6 tickets. Admin checks cover authorization, malformed queries, literal search, locked customers, negative/zero/aggregate balances and rejection of unsafe aggregate values.
+- Playwright CLI/Edge checks with intercepted API responses passed for admin access, customer denial, anonymous redirect, USD/negative balances, the exact cent at the largest safe integer, search, out-of-order responses, loading, empty/no-match states and error/retry. They verified no writes and no statistics requests. Desktop and 390px-wide screenshots were inspected; narrow tables scroll within their region.
+- Root lint/format, server/client typecheck and client production build passed. Browser checks validate UI behavior; API integration tests separately validate real SQL and HTTP behavior.
+
+## Deferred work
+
+Complete the remaining CMP-21 KPI increment once slice B defines how to identify transfers and the reporting-day boundary is agreed. This increment does not change or implement `/api/admin/stats`.

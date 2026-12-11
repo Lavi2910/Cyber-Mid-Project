@@ -21,6 +21,7 @@ export const API = {
   tickets: '/tickets',
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
+  adminUsers: '/admin/users',
 };
 
 // Names of the account types shown on the Dashboard cards (specs/db-schema.md).
@@ -36,3 +37,9 @@ export const RECENT_ACTIVITY_LIMIT = 5;
 // The greeting switches from "morning" to "afternoon" to "evening" at these local hours.
 export const AFTERNOON_START_HOUR = 12;
 export const EVENING_START_HOUR = 18;
+
+export const ADMIN_SEARCH_DELAY_MS = 250;
+export const DISPLAY_CURRENCY = 'USD';
+export const DISPLAY_LOCALE = 'en-US';
+export const CENTS_PER_UNIT = 100;
+export const MONEY_FRACTION_DIGITS = 2;

@@ -5,6 +5,8 @@ import { RequireAuth } from './components/RequireAuth/RequireAuth.tsx';
 import { ROUTES } from './constants.ts';
 import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
+import { AdminLayout } from './pages/Admin/AdminLayout.tsx';
+import { AdminCustomersPage } from './pages/Admin/AdminCustomersPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
 import { SupportPage } from './pages/Support/SupportPage.tsx';
@@ -28,6 +30,11 @@ export const router = createBrowserRouter([
           { path: ROUTES.support, element: <SupportPage /> },
           { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
         ],
+      },
+      {
+        path: ROUTES.admin,
+        element: <AdminLayout />,
+        children: [{ index: true, element: <AdminCustomersPage /> }],
       },
     ],
   },
