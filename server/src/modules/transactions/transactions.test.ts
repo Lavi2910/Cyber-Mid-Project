@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import type { Pool, PoolClient } from 'pg';
-import { SESSION_COOKIE_NAME, SESSION_ID_BYTES } from '../../constants.ts';
+import { MAX_ACCOUNT_ID, SESSION_COOKIE_NAME, SESSION_ID_BYTES } from '../../constants.ts';
 import type { TransactionPage, TransactionRow } from './transactions-service.ts';
 
 const DANA = 100245;
@@ -29,6 +29,7 @@ const users = {
 };
 const passwords = new Map<number, string>();
 const cookies = new Map<number, string>();
+let accountIds: { current: number; savings: number; card: number; yoav: number; maya: number };
 const cookiePrefix = `${SESSION_COOKIE_NAME}=`;
 let currentCookie: string | null = null;
 const schema = `cmp13_${randomUUID().replaceAll('-', '')}`;
@@ -118,6 +119,21 @@ before(async () => {
   await db.query(
     await readFile(new URL('../../../../db/seeds/002_accounts.sql', import.meta.url), 'utf8'),
   );
+  const { rows: accounts } = await db.query<{ id: number; user_id: number; type: string }>(
+    'SELECT id, user_id, type FROM accounts',
+  );
+  const accountId = (owner: number, type: string) => {
+    const account = accounts.find((row) => row.user_id === owner && row.type === type);
+    assert.ok(account, `Missing ${type} account for user ${owner}`);
+    return account.id;
+  };
+  accountIds = {
+    current: accountId(DANA, 'current'),
+    savings: accountId(DANA, 'savings'),
+    card: accountId(DANA, 'credit_card'),
+    yoav: accountId(YOAV, 'current'),
+    maya: accountId(MAYA, 'current'),
+  };
 
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');
@@ -199,10 +215,13 @@ async function request(query = '', cookie = currentCookie) {
   return { status: response.status, body: (await response.json()) as unknown };
 }
 
-async function httpPage(query = '') {
-  const response = await request(query);
+function responsePage(response: Awaited<ReturnType<typeof request>>) {
   assert.equal(response.status, 200);
   return (response.body as { data: TransactionPage }).data;
+}
+
+async function httpPage(query = '') {
+  return responsePage(await request(query));
 }
 
 const DEFAULT_FILTERS = { page: 1, pageSize: 9, offset: 0 };
@@ -230,7 +249,7 @@ test('search trims surrounding whitespace without changing case or literal chara
 test('normalizes all filters together and ignores unknown parameters', () => {
   const query = new URLSearchParams(
     'q=%20market%20&from=2026-11-30&to=2026-12-02&type=out&page=5&' +
-      'userId=100317&userId=100512&accountId=99&pageSize=100',
+      `userId=100317&userId=100512&accountId=00${MAX_ACCOUNT_ID}&pageSize=100`,
   );
   assert.deepEqual(validateTransactionQuery(query), {
     ok: true,
@@ -239,12 +258,13 @@ test('normalizes all filters together and ignores unknown parameters', () => {
       fromInclusive: new Date('2026-11-30T00:00:00.000Z'),
       toExclusive: new Date('2026-12-03T00:00:00.000Z'),
       type: 'out',
+      accountId: MAX_ACCOUNT_ID,
       page: 5,
       pageSize: 9,
       offset: 36,
     },
   });
-  assert.deepEqual(validateTransactionQuery({ userId: ['1', '2'], accountId: {} }), {
+  assert.deepEqual(validateTransactionQuery({ userId: ['1', '2'], pageSize: {} }), {
     ok: true,
     filters: DEFAULT_FILTERS,
   });
@@ -376,7 +396,7 @@ test('accepts the last safe offset and rejects overflow even for safe page numbe
 });
 
 test('rejects duplicate parameters before interpreting values, even if both are empty', () => {
-  for (const key of ['q', 'from', 'to', 'type', 'page']) {
+  for (const key of ['q', 'from', 'to', 'type', 'page', 'accountId']) {
     assert.deepEqual(
       validateTransactionQuery(new URLSearchParams(`${key}=&${key}=`)),
       INVALID_RESULT,
@@ -397,6 +417,7 @@ test('rejects recognized values that are not scalar strings', () => {
     to: '2026-12-02',
     type: 'in',
     page: '1',
+    accountId: String(MAX_ACCOUNT_ID),
   };
   for (const [key, value] of Object.entries(validParams)) {
     for (const invalid of [[value], [], { nested: value }, 1, true, null, undefined]) {
@@ -421,8 +442,17 @@ test('rejects bracket notation on recognized URL query parameters', () => {
 });
 
 test('ignores bracket notation on unknown URL query parameters', () => {
-  const query = new URLSearchParams('userId[]=1&accountId%5Bx%5D=2&paging[page]=3');
+  const query = new URLSearchParams('userId[]=1&pageSize%5Bx%5D=2&paging[page]=3');
   assert.deepEqual(validateTransactionQuery(query), { ok: true, filters: DEFAULT_FILTERS });
+});
+
+test('rejects bracketed account keys in record input, including mixed forms', () => {
+  const accountId = String(MAX_ACCOUNT_ID);
+  assert.deepEqual(validateTransactionQuery({ 'accountId[]': accountId }), INVALID_RESULT);
+  assert.deepEqual(
+    validateTransactionQuery({ accountId, 'accountId[nested]': accountId }),
+    INVALID_RESULT,
+  );
 });
 
 test('rejects NUL in search text for both input forms', () => {
@@ -509,7 +539,7 @@ test('GET returns the exact envelope and enforces ownership even for an admin', 
         items: [
           {
             id: 1,
-            accountId: 1,
+            accountId: accountIds.current,
             ref: 'TX-884102',
             description: 'Salary — Moriah Labs Ltd',
             category: 'Income',
@@ -527,7 +557,7 @@ test('GET returns the exact envelope and enforces ownership even for an admin', 
   try {
     for (const actor of [DANA, YOAV, MAYA, ADMIN]) {
       setActor(actor);
-      const page = await httpPage('userId=100245&accountId=1&role=admin&pageSize=100');
+      const page = await httpPage(`userId=${DANA}&role=admin&pageSize=100`);
       const owned = await read('', actor);
       assert.deepEqual(page, owned);
       assert.equal(page.total, actor === DANA ? 43 : actor === ADMIN ? 0 : 1);
@@ -538,12 +568,90 @@ test('GET returns the exact envelope and enforces ownership even for an admin', 
   }
 });
 
+const ACCOUNT_NOT_FOUND = { status: 404, body: { error: 'Account not found' } };
+
+test('GET preserves all-account history or pages just the requested owned account', async () => {
+  assert.equal((await httpPage()).total, 43);
+  const empty = { items: [], page: 1, pageSize: 9, total: 0 };
+  const current = await httpPage(`accountId=${accountIds.current}`);
+  assert.equal(current.total, 42);
+  assert.equal(current.items.length, 9);
+  assert.ok(current.items.every(({ accountId }) => accountId === accountIds.current));
+  const last = await httpPage(`accountId=${accountIds.current}&page=5`);
+  assert.equal(last.total, 42);
+  assert.equal(last.items.length, 6);
+  assert.ok(last.items.every(({ accountId }) => accountId === accountIds.current));
+  assert.deepEqual(await httpPage(`accountId=${accountIds.current}&page=6`), {
+    ...empty,
+    page: 6,
+    total: 42,
+  });
+  const savings = await httpPage(`accountId=${accountIds.savings}`);
+  assert.equal(savings.total, 1);
+  assert.equal(savings.items.length, 1);
+  assert.equal(savings.items[0].accountId, accountIds.savings);
+  assert.deepEqual(await httpPage(`accountId=${accountIds.card}`), empty);
+});
+
+test('GET combines the account, date, search and direction filters and preserves both transfer legs', async () => {
+  const query = 'q=transfer&from=2026-11-28&to=2026-11-28';
+  for (const [accountId, type, description, amountCents] of [
+    [accountIds.current, 'in', 'Transfer from savings', 50000],
+    [accountIds.savings, 'out', 'Transfer to current account', -50000],
+  ] as const) {
+    const page = await httpPage(`accountId=${accountId}&${query}&type=${type}`);
+    assert.equal(page.total, 1);
+    assert.equal(page.items.length, 1);
+    const [item] = page.items;
+    assert.equal(item.accountId, accountId);
+    assert.equal(item.description, description);
+    assert.equal(item.amountCents, amountCents);
+    assert.equal(item.ref, 'TX-883870');
+    assert.equal(item.createdAt, '2026-11-28T09:00:00.000Z');
+  }
+  const noMatch = { items: [], page: 1, pageSize: 9, total: 0 };
+  const scoped = `accountId=${accountIds.current}`;
+  for (const filters of [
+    `${query}&type=out`,
+    'q=transfer&from=2026-11-29&to=2026-11-29&type=in',
+    'q=salary&from=2026-11-28&to=2026-11-28&type=in',
+  ]) {
+    assert.deepEqual(await httpPage(`${scoped}&${filters}`), noMatch);
+  }
+});
+
+test('GET does not distinguish a foreign account from a nonexistent one or trust claimed identity', async () => {
+  const {
+    rows: [{ missing }],
+  } = await pool().query<{ missing: number }>('SELECT max(id) + 1 AS missing FROM accounts');
+  for (const [actor, claimedUser, foreignId] of [
+    [DANA, YOAV, accountIds.yoav],
+    [YOAV, DANA, accountIds.current],
+    [ADMIN, DANA, accountIds.current],
+  ]) {
+    const cookie = cookies.get(actor);
+    assert.ok(cookie);
+    const claims = `userId=${claimedUser}&role=admin`;
+    assert.deepEqual(await request(`accountId=${foreignId}&${claims}`, cookie), ACCOUNT_NOT_FOUND);
+    assert.deepEqual(await request(`accountId=${missing}&${claims}`, cookie), ACCOUNT_NOT_FOUND);
+  }
+  assert.deepEqual(
+    await httpPage(`accountId=${accountIds.current}&userId=${YOAV}&role=admin`),
+    await httpPage(`accountId=${accountIds.current}`),
+  );
+  const yoavCookie = cookies.get(YOAV);
+  assert.ok(yoavCookie);
+  const yoav = await request(`accountId=${accountIds.yoav}`, yoavCookie);
+  assert.deepEqual(yoav, { status: 200, body: { data: await read('', YOAV) } });
+});
+
 const NOT_LOGGED_IN = { status: 401, body: { error: 'Not logged in' } };
 
 test('GET rejects a missing sid cookie and invalid HTTP query parameters', async () => {
   setActor(null);
   try {
     assert.deepEqual(await request(), NOT_LOGGED_IN);
+    assert.deepEqual(await request(`accountId=${accountIds.current}`), NOT_LOGGED_IN);
   } finally {
     setActor(DANA);
   }
@@ -563,6 +671,24 @@ test('GET rejects a missing sid cookie and invalid HTTP query parameters', async
     'to=0000-01-01',
     'from=2026-02-29',
     'from=2026-12-03&to=2026-12-02',
+    ...[
+      '',
+      '0',
+      '-1',
+      '1.5',
+      'abc',
+      '1e2',
+      '%201',
+      '%2B1',
+      '%00',
+      '%0A',
+      String(MAX_ACCOUNT_ID + 1),
+      '9007199254740992',
+    ].map((value) => `accountId=${value}`),
+    `accountId=${accountIds.current}&account%49d=${accountIds.current}`,
+    `accountId[]=${accountIds.current}`,
+    `accountId%5Bx%5D=${accountIds.current}`,
+    `accountId=${accountIds.current}&accountId%5B%5D=${accountIds.current}`,
   ]) {
     assert.deepEqual(
       await request(query),
@@ -594,6 +720,7 @@ test('GET rejects an expired session', async () => {
   );
   assert.equal(rowCount, 1);
   assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+  assert.deepEqual(await request(`accountId=${accountIds.current}`, cookie), NOT_LOGGED_IN);
 });
 
 test('GET rejects a revoked session', async () => {
@@ -603,6 +730,7 @@ test('GET rejects a revoked session', async () => {
   ]);
   assert.equal(rowCount, 1);
   assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+  assert.deepEqual(await request(`accountId=${accountIds.current}`, cookie), NOT_LOGGED_IN);
 });
 
 test('GET rejects an existing session after its user is locked', async () => {
@@ -611,6 +739,7 @@ test('GET rejects an existing session after its user is locked', async () => {
   try {
     await pool().query("UPDATE users SET status = 'locked' WHERE id = $1", [MAYA]);
     assert.deepEqual(await request('', cookie), NOT_LOGGED_IN);
+    assert.deepEqual(await request(`accountId=${accountIds.maya}`, cookie), NOT_LOGGED_IN);
   } finally {
     await pool().query("UPDATE users SET status = 'active' WHERE id = $1", [MAYA]);
   }
@@ -681,10 +810,12 @@ function pool(): Pool {
   return db;
 }
 
-function read(query = '', userId = DANA, executor: Pool | PoolClient = pool()) {
+async function read(query = '', userId = DANA, executor: Pool | PoolClient = pool()) {
   const result = validateTransactionQuery(new URLSearchParams(query));
   assert.ok(result.ok);
-  return listTransactions(userId, result.filters, executor);
+  const page = await listTransactions(userId, result.filters, executor);
+  assert.ok(page, 'Expected an accessible transaction page');
+  return page;
 }
 
 async function withFixture(run: (client: PoolClient) => Promise<void>): Promise<void> {
@@ -794,7 +925,7 @@ test('official seed counts, ownership and stable page boundaries', async () => {
     );
   }
   assert.deepEqual(await read('', ADMIN), { items: [], page: 1, pageSize: 9, total: 0 });
-  assert.deepEqual(await read(`userId=${YOAV}&accountId=4&role=admin&pageSize=100`), await read());
+  assert.deepEqual(await read(`userId=${YOAV}&role=admin&pageSize=100`), await read());
 });
 
 test('seed filters compose and preserve the filtered count on empty pages', async () => {
@@ -865,17 +996,16 @@ test('UTC day limits include sub-millisecond rows and support early and expanded
          FROM accounts WHERE user_id = $1 AND type = 'current'`,
         [DANA, tag, `${day}T00:00:00Z`],
       );
-      const result = await read(
-        new URLSearchParams({ q: tag, from: day, to: day }).toString(),
-        DANA,
-        client,
-      );
+      const query = new URLSearchParams({ q: tag, from: day, to: day });
+      const result = await read(query.toString(), DANA, client);
       assert.equal(result.total, 2);
       assert.deepEqual(
         result.items.map(({ ref }) => ref),
         ['upper-minus-microsecond', 'lower'],
       );
       assert.equal(result.items[1].createdAt, `${day}T00:00:00.000Z`);
+      query.set('accountId', String(accountIds.current));
+      assert.deepEqual(await read(query.toString(), DANA, client), result);
     }
   });
 });
@@ -934,11 +1064,11 @@ async function waitForBlockedReader(writerPid: number): Promise<void> {
   assert.fail('Transaction read did not reach the advisory lock barrier');
 }
 
-test('each HTTP response uses one page/count statement through a concurrent commit', async (t) => {
+test('each HTTP response uses one ownership/page/count statement through a concurrent commit', async (t) => {
   const querySpy = t.mock.method(pool(), 'query');
-  const countedPage = async (query: string) => {
+  const countedRequest = async (query: string) => {
     const start = querySpy.mock.callCount();
-    const result = await httpPage(query);
+    const result = await request(query);
     const statements: unknown[] = querySpy.mock.calls
       .slice(start)
       .map(({ arguments: args }) => args[0]);
@@ -948,10 +1078,17 @@ test('each HTTP response uses one page/count statement through a concurrent comm
       String(statements[0]),
       /\bFROM sessions\s+JOIN users ON users\.id = sessions\.user_id\s+WHERE sessions\.id = \$1\b/,
     );
-    assert.match(String(statements[1]), /WITH filtered AS/);
+    assert.match(String(statements[1]), /WITH owned_accounts AS/);
     return result;
   };
-  for (const tag of ['snapshot first', 'snapshot second']) {
+  const cases = [
+    { page: 1, tag: 'snapshot first' },
+    { page: 2, tag: 'snapshot second' },
+    { page: 1, tag: 'snapshot scoped first', accountId: accountIds.current },
+    { page: 2, tag: 'snapshot scoped second', accountId: accountIds.current },
+    { page: 1, tag: 'snapshot ownership', accountId: accountIds.current, moveAccount: true },
+  ];
+  for (const { tag } of cases) {
     for (let index = 0; index < 9; index++) {
       await insert(pool(), tag, tag, '2026-01-01T00:00:00Z');
     }
@@ -971,51 +1108,65 @@ test('each HTTP response uses one page/count statement through a concurrent comm
              category, amount_cents, balance_after_cents, created_at
       FROM snapshot_transactions;
   `);
-  for (const [page, tag] of [
-    [1, 'snapshot first'],
-    [2, 'snapshot second'],
-  ] as const) {
+  for (const { page, tag, accountId, moveAccount } of cases) {
     const writer = await pool().connect();
-    let inFlight: ReturnType<typeof countedPage> | undefined;
+    let inFlight: ReturnType<typeof countedRequest> | undefined;
     let writerOpen = false;
+    let ownershipChanged = false;
     try {
       const {
         rows: [{ pid: writerPid }],
       } = await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-      const query = new URLSearchParams({ q: tag, page: String(page) }).toString();
-      const beforeCommit = await countedPage(query);
-      const lastBeforeCommit = (
-        await countedPage(new URLSearchParams({ q: tag }).toString())
-      ).items.at(-1);
+      const params = new URLSearchParams({ q: tag });
+      if (accountId !== undefined) params.set('accountId', String(accountId));
+      const lastBeforeCommit = responsePage(await countedRequest(params.toString())).items.at(-1);
+      params.set('page', String(page));
+      const query = params.toString();
+      const beforeCommit = responsePage(await countedRequest(query));
       assert.equal(beforeCommit.total, 9);
       assert.equal(beforeCommit.items.length, page === 1 ? 9 : 0);
 
       await writer.query('BEGIN');
       writerOpen = true;
       await writer.query('SELECT pg_advisory_xact_lock($1::bigint)', [gate]);
-      const {
-        rows: [added],
-      } = await writer.query<{ id: number }>(
-        `INSERT INTO snapshot_transactions (account_id, ref, description, created_at, amount_cents, balance_after_cents)
-         SELECT id, 'new', $2, '2026-01-02T00:00:00Z', 0, 0
-         FROM accounts WHERE user_id = $1 AND type = 'current'
-         RETURNING id`,
-        [DANA, tag],
-      );
+      let addedId: number | undefined;
+      if (moveAccount) {
+        const { rowCount } = await writer.query('UPDATE accounts SET user_id = $1 WHERE id = $2', [
+          YOAV,
+          accountId,
+        ]);
+        assert.equal(rowCount, 1);
+      } else {
+        const {
+          rows: [added],
+        } = await writer.query<{ id: number }>(
+          `INSERT INTO snapshot_transactions (account_id, ref, description, created_at, amount_cents, balance_after_cents)
+           VALUES ($1, 'new', $2, '2026-01-02T00:00:00Z', 0, 0)
+           RETURNING id`,
+          [accountIds.current, tag],
+        );
+        addedId = added.id;
+      }
 
-      inFlight = countedPage(query);
+      inFlight = countedRequest(query);
       // Observe early rejection while the observer is still waiting for the barrier.
       void inFlight.catch(() => undefined);
       await waitForBlockedReader(writerPid);
       await writer.query('COMMIT');
       writerOpen = false;
+      ownershipChanged = moveAccount === true;
 
-      assert.deepEqual(await inFlight, beforeCommit);
-      const afterCommit = await countedPage(query);
+      assert.deepEqual(responsePage(await inFlight), beforeCommit);
+      const afterResponse = await countedRequest(query);
+      if (moveAccount) {
+        assert.deepEqual(afterResponse, ACCOUNT_NOT_FOUND);
+        continue;
+      }
+      const afterCommit = responsePage(afterResponse);
       assert.equal(afterCommit.total, 10);
       if (page === 1) {
         assert.equal(afterCommit.items.length, 9);
-        assert.equal(afterCommit.items[0].id, added.id);
+        assert.equal(afterCommit.items[0].id, addedId);
       } else {
         assert.ok(lastBeforeCommit);
         assert.deepEqual(afterCommit.items, [lastBeforeCommit]);
@@ -1027,6 +1178,9 @@ test('each HTTP response uses one page/count statement through a concurrent comm
       } finally {
         writer.release(true);
         await inFlight?.catch(() => undefined);
+        if (ownershipChanged) {
+          await pool().query('UPDATE accounts SET user_id = $1 WHERE id = $2', [DANA, accountId]);
+        }
       }
     }
   }

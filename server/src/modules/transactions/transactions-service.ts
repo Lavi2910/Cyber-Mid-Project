@@ -10,6 +10,7 @@ export type TransactionFilters = {
   toExclusive?: Date;
   // 'in' is strictly positive and 'out' is strictly negative; neither includes zero.
   type?: TransactionDirection;
+  accountId?: number;
   page: number;
   pageSize: typeof TRANSACTION_PAGE_SIZE;
   offset: number;
@@ -47,13 +48,16 @@ export type TransactionRow = {
 };
 
 const LIST_TRANSACTIONS = `
-  WITH filtered AS (
+  WITH owned_accounts AS (
+    SELECT id FROM accounts
+    WHERE user_id = $1::integer
+      AND ($8::integer IS NULL OR id = $8::integer)
+  ), filtered AS (
     SELECT t.id, t.account_id, t.ref, t.description, t.category,
            t.amount_cents, t.balance_after_cents, t.created_at
     FROM transactions AS t
-    JOIN accounts AS a ON a.id = t.account_id
-    WHERE a.user_id = $1::integer
-      AND ($2::text IS NULL OR strpos(lower(t.description), lower($2::text)) > 0)
+    JOIN owned_accounts AS a ON a.id = t.account_id
+    WHERE ($2::text IS NULL OR strpos(lower(t.description), lower($2::text)) > 0)
       AND ($3::timestamptz IS NULL OR t.created_at >= $3::timestamptz)
       AND ($4::timestamptz IS NULL OR t.created_at < $4::timestamptz)
       AND ($5::text IS NULL
@@ -73,6 +77,7 @@ const LIST_TRANSACTIONS = `
          page_rows.created_at, counts.total::text AS total
   FROM counts
   LEFT JOIN page_rows ON TRUE
+  WHERE $8::integer IS NULL OR EXISTS (SELECT 1 FROM owned_accounts)
   ORDER BY page_rows.created_at DESC NULLS LAST, page_rows.id DESC
 `;
 
@@ -133,7 +138,7 @@ export async function listTransactions(
   userId: number,
   filters: TransactionFilters,
   connection: Pick<Pool | PoolClient, 'query'> = db,
-): Promise<TransactionPage> {
+): Promise<TransactionPage | null> {
   const { rows } = await connection.query<TransactionRow>(LIST_TRANSACTIONS, [
     userId,
     filters.q ?? null,
@@ -142,6 +147,9 @@ export async function listTransactions(
     filters.type ?? null,
     filters.pageSize,
     String(filters.offset),
+    filters.accountId ?? null,
   ]);
+  // Only inaccessible scoped requests suppress the count row, even for an empty page.
+  if (filters.accountId !== undefined && rows.length === 0) return null;
   return mapTransactionPage(rows, filters);
 }

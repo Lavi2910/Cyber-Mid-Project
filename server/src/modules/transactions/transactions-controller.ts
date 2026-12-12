@@ -1,11 +1,15 @@
 import type { Request, Response } from 'express';
-import { DEFAULT_TRANSACTION_PAGE, TRANSACTION_PAGE_SIZE } from '../../constants.ts';
+import {
+  DEFAULT_TRANSACTION_PAGE,
+  MAX_ACCOUNT_ID,
+  TRANSACTION_PAGE_SIZE,
+} from '../../constants.ts';
 import { authenticatedUser } from '../../lib/auth.ts';
 import { parsePositiveId } from '../../lib/validate.ts';
 import { listTransactions } from './transactions-service.ts';
 import type { TransactionFilters } from './transactions-service.ts';
 
-const FILTER_KEYS = ['q', 'from', 'to', 'type', 'page'] as const;
+const FILTER_KEYS = ['q', 'from', 'to', 'type', 'page', 'accountId'] as const;
 const CALENDAR_DATE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 const MAX_PAGE =
   Math.floor(Number.MAX_SAFE_INTEGER / TRANSACTION_PAGE_SIZE) + DEFAULT_TRANSACTION_PAGE;
@@ -32,11 +36,10 @@ function parseUtcDay(value: string): Date | undefined {
 export function validateTransactionQuery(
   query: URLSearchParams | Readonly<Record<string, unknown>>,
 ): TransactionValidationResult {
-  if (query instanceof URLSearchParams) {
-    for (const name of query.keys()) {
-      if (FILTER_KEYS.some((key) => name.startsWith(`${key}[`))) {
-        return { ok: false, error: INVALID_FILTERS };
-      }
+  const names = query instanceof URLSearchParams ? query.keys() : Object.keys(query);
+  for (const name of names) {
+    if (FILTER_KEYS.some((key) => name.startsWith(`${key}[`))) {
+      return { ok: false, error: INVALID_FILTERS };
     }
   }
 
@@ -81,6 +84,10 @@ export function validateTransactionQuery(
     return { ok: false, error: INVALID_FILTERS };
   }
 
+  const accountId =
+    params.accountId === undefined ? undefined : parsePositiveId(params.accountId, MAX_ACCOUNT_ID);
+  if (accountId === null) return { ok: false, error: INVALID_FILTERS };
+
   return {
     ok: true,
     filters: {
@@ -88,6 +95,7 @@ export function validateTransactionQuery(
       ...(fromInclusive ? { fromInclusive } : {}),
       ...(toExclusive ? { toExclusive } : {}),
       ...(type === 'in' || type === 'out' ? { type } : {}),
+      ...(accountId !== undefined ? { accountId } : {}),
       page,
       pageSize: TRANSACTION_PAGE_SIZE,
       offset: (page - DEFAULT_TRANSACTION_PAGE) * TRANSACTION_PAGE_SIZE,
@@ -107,5 +115,9 @@ export async function list(req: Request, res: Response): Promise<void> {
   }
 
   const data = await listTransactions(authenticatedUser(req).id, result.filters);
+  if (data === null) {
+    res.status(404).json({ error: 'Account not found' });
+    return;
+  }
   res.json({ data });
 }
