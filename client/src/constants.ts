@@ -33,6 +33,13 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
 // How many transactions the Dashboard's "Recent activity" shows.
 export const RECENT_ACTIVITY_LIMIT = 5;
 
+// Transactions API bounds (see specs/transactions-api.md).
+export const TRANSACTIONS_PAGE_SIZE = 9;
+export const MAX_ACCOUNT_ID = 2_147_483_647;
+export const FIRST_TRANSACTION_PAGE = 1;
+export const MIN_TRANSACTION_DATE = '0001-01-01';
+export const MAX_TRANSACTION_DATE = '9999-12-31';
+
 // The greeting switches from "morning" to "afternoon" to "evening" at these local hours.
 export const AFTERNOON_START_HOUR = 12;
 export const EVENING_START_HOUR = 18;
