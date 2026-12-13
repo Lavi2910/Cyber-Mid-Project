@@ -68,7 +68,7 @@ test('the admin route uses the separate admin login portal', async () => {
     server: { middlewareMode: true },
   });
   try {
-    const module = (await vite.ssrLoadModule('/src/app-routes.tsx')) as {
+    const module = (await vite.ssrLoadModule('/src/router.tsx')) as {
       appRoutes: RouteObject[];
     };
     const matches = matchRoutes(module.appRoutes, ROUTES.admin);

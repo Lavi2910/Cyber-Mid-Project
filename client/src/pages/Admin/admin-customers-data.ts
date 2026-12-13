@@ -29,6 +29,7 @@ function isCustomer(value: unknown): value is Customer {
 }
 
 export function parseCustomers(value: unknown): Customer[] {
+  // API payloads are untyped at runtime; validate them before the UI relies on their shape.
   if (!Array.isArray(value) || !value.every(isCustomer)) {
     throw new Error('The server returned an invalid customer list.');
   }

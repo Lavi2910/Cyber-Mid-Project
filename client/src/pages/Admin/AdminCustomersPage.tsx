@@ -1,29 +1,18 @@
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { ADMIN_SEARCH_DELAY_MS, API } from '../../constants.ts';
+import { api } from '../../lib/api.ts';
+import { formatUsd } from '../../lib/format.ts';
 import {
-  ADMIN_SEARCH_DELAY_MS,
-  API,
-  CENTS_PER_UNIT,
-  DISPLAY_CURRENCY,
-  DISPLAY_LOCALE,
-  MONEY_FRACTION_DIGITS,
-} from '../../constants.ts';
-import { parseCustomers, type Customer } from './admin-customers-data.ts';
-import { useAdminResource } from './use-admin-resource.ts';
+  classifyAdminResourceError,
+  parseCustomers,
+  type Customer,
+} from './admin-customers-data.ts';
 
-const balanceFormatter = new Intl.NumberFormat(DISPLAY_LOCALE, {
-  style: 'currency',
-  currency: DISPLAY_CURRENCY,
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
-
-function formatBalance(cents: number): string {
-  const absolute = Math.abs(cents);
-  const units = Math.floor(absolute / CENTS_PER_UNIT);
-  const fraction = String(absolute % CENTS_PER_UNIT).padStart(MONEY_FRACTION_DIGITS, '0');
-  return `${cents < 0 ? '-' : ''}${balanceFormatter.format(units)}.${fraction}`;
-}
+type CustomersResource =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: Customer[] };
 
 function RequestError({
   message,
@@ -79,7 +68,7 @@ function CustomersTable({ customers }: { customers: Customer[] }) {
                   {customer.status === 'locked' ? 'Locked' : 'Active'}
                 </span>
               </td>
-              <td className="admin-balance">{formatBalance(customer.balanceCents)}</td>
+              <td className="admin-balance">{formatUsd(customer.balanceCents)}</td>
               <td>
                 <div className="admin-row-actions">
                   <button type="button" className="admin-button" disabled>
@@ -101,20 +90,41 @@ function CustomersTable({ customers }: { customers: Customer[] }) {
 export function AdminCustomersPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [customers, setCustomers] = useState<CustomersResource>({ status: 'loading' });
   const search = query.trim();
   const queryString = search ? `?${new URLSearchParams({ q: search })}` : '';
-  const handleRedirect = useCallback(
-    (path: string) => navigate(path, { replace: true }),
-    [navigate],
-  );
-  const { resource: customers, retry: retryCustomers } = useAdminResource<Customer[]>(
-    API.adminUsers + queryString,
-    {
-      delay: search ? ADMIN_SEARCH_DELAY_MS : 0,
-      parse: parseCustomers,
-      onRedirect: handleRedirect,
-    },
-  );
+
+  useEffect(() => {
+    let active = true;
+    setCustomers({ status: 'loading' });
+    const timer = window.setTimeout(
+      () => {
+        api<unknown>(API.adminUsers + queryString)
+          .then((data) => {
+            if (active) setCustomers({ status: 'ready', data: parseCustomers(data) });
+          })
+          .catch((error: unknown) => {
+            if (!active) return;
+            const action = classifyAdminResourceError(error);
+            if (action.type === 'redirect') {
+              navigate(action.path, { replace: true });
+              return;
+            }
+            setCustomers({
+              status: 'error',
+              message: error instanceof Error ? error.message : 'Something went wrong.',
+            });
+          });
+      },
+      search ? ADMIN_SEARCH_DELAY_MS : 0,
+    );
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [attempt, navigate, queryString, search]);
 
   return (
     <div className="admin-customers">
@@ -153,7 +163,7 @@ export function AdminCustomersPage() {
           <RequestError
             message={`Could not load customers. ${customers.message}`}
             action="Retry customers"
-            retry={retryCustomers}
+            retry={() => setAttempt((current) => current + 1)}
           />
         )}
         {customers.status === 'ready' &&
