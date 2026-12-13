@@ -1,6 +1,11 @@
-// The tickets.id column is a PostgreSQL INTEGER.
-export const MAX_TICKET_ID = 2_147_483_647;
-export const MAX_ACCOUNT_ID = 2_147_483_647;
+// Account, ticket and statement IDs are PostgreSQL INTEGERs.
+const MAX_POSTGRES_INTEGER = 2_147_483_647;
+export const MAX_TICKET_ID = MAX_POSTGRES_INTEGER;
+export const MAX_ACCOUNT_ID = MAX_POSTGRES_INTEGER;
+export const MAX_STATEMENT_ID = MAX_POSTGRES_INTEGER;
+export const STATEMENTS_CACHE_CONTROL = 'private, no-store';
+export const STATEMENT_PDF_BASENAME = /^[A-Za-z0-9_-]+\.pdf$/;
+export const STATEMENT_MONTH = /^(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])-01 AD$/;
 
 export const DEFAULT_TRANSACTION_PAGE = 1;
 export const TRANSACTION_PAGE_SIZE = 9;
