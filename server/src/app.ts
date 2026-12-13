@@ -5,8 +5,10 @@ import { cors } from './lib/cors.ts';
 import { accountsRouter } from './modules/accounts/accounts-routes.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
+import { payeesRouter } from './modules/payees/payees-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
 import { transactionsRouter } from './modules/transactions/transactions-routes.ts';
+import { transfersRouter } from './modules/transfers/transfers-routes.ts';
 
 export const app = express();
 
@@ -18,6 +20,8 @@ app.use(cookieParser());
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/accounts', accountsRouter);
+app.use('/api/payees', payeesRouter);
+app.use('/api/transfers', transfersRouter);
 app.use('/api/tickets', ticketsRouter);
 app.use('/api/transactions', transactionsRouter);
 
