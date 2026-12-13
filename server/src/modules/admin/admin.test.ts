@@ -20,6 +20,8 @@ const testPassword = process.env.SEED_USER_PASSWORD;
 assert.ok(testPassword, 'Set SEED_USER_PASSWORD for the authentication flow');
 const schema = `cmp21_${randomUUID().replaceAll('-', '')}`;
 const control = new pg.Pool({ connectionString: databaseUrl });
+const PUBLIC_TABLES = ['users', 'accounts', 'sessions'];
+let publicBefore: Record<string, string>;
 let db: pg.Pool;
 let appServer: Server;
 let origin: string;
@@ -30,13 +32,32 @@ function useActor(id: number | null): void {
   currentCookie = id === null ? '' : `sid=admin-test-session-${id}`;
 }
 
+async function publicSnapshot(): Promise<Record<string, string>> {
+  const snapshot: Record<string, string> = {};
+  for (const table of PUBLIC_TABLES) {
+    const { rows } = await control.query<{ summary: string }>(
+      `SELECT count(*) || ':' || coalesce(md5(json_agg(t ORDER BY t.id)::text), '') AS summary
+       FROM public.${table} AS t`,
+    );
+    snapshot[table] = rows[0].summary;
+  }
+  return snapshot;
+}
+
 before(async () => {
+  publicBefore = await publicSnapshot();
+  const {
+    rows: [extension],
+  } = await control.query<{ namespace: string }>(
+    `SELECT quote_ident(n.nspname) AS namespace FROM pg_extension e
+     JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pgcrypto'`,
+  );
+  assert.ok(extension, 'The test database needs pgcrypto (run npm run migrate first)');
+
   await control.query(`CREATE SCHEMA "${schema}"`);
   const url = new URL(databaseUrl);
-  url.searchParams.set(
-    'options',
-    `${url.searchParams.get('options') ?? ''} -csearch_path=${schema},public`.trim(),
-  );
+  // Never fall back to public if a fixture table is missing.
+  url.searchParams.set('options', `-csearch_path=${schema}`);
   process.env.DATABASE_URL = url.href;
   process.env.PORT = '0';
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
@@ -47,6 +68,18 @@ before(async () => {
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
   }
+  // Authentication calls these functions without schema qualification. Expose only
+  // the required pgcrypto functions instead of adding its whole schema to search_path.
+  await db.query(`
+    CREATE FUNCTION "${schema}".crypt(text, text) RETURNS text
+    LANGUAGE SQL IMMUTABLE STRICT
+    RETURN ${extension.namespace}.crypt($1, $2)
+  `);
+  await db.query(`
+    CREATE FUNCTION "${schema}".gen_salt(text, integer) RETURNS text
+    LANGUAGE SQL VOLATILE STRICT
+    RETURN ${extension.namespace}.gen_salt($1, $2)
+  `);
   await db.query(`INSERT INTO users (id, username, password_hash, display_name, email, role, status)
     VALUES (1, 'staff', 'test-only', 'Admin', 'staff@example.test', 'admin', 'active'),
            (2, 'dana.k', 'test-only', 'Dana Katz', 'dana@example.test', 'customer', 'active'),
@@ -83,6 +116,7 @@ after(async () => {
         appServer.close((error) => (error ? reject(error) : resolve())),
       );
     await db?.end();
+    assert.deepEqual(await publicSnapshot(), publicBefore, 'Admin tests changed public data');
     // This random schema belongs exclusively to this test process.
     await control.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
   } finally {

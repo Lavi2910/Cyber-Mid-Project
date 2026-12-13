@@ -97,7 +97,7 @@
 
 .admin-logout-error {
   margin: var(--space-sm) 0 0;
-  color: var(--color-notice-bg);
+  color: var(--color-error-bg);
   font-size: 0.75rem;
 }
 
@@ -291,8 +291,8 @@
 }
 
 .admin-status[data-status='locked'] {
-  background: var(--color-notice-bg);
-  color: var(--color-notice-text);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
 }
 
 .admin-row-actions,
