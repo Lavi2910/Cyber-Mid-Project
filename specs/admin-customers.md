@@ -32,15 +32,15 @@ Read existing `users` and `accounts` with parameterized SQL. Sum all account bal
 - `admin-controller.ts`: validate the query, call the service and send JSON.
 - `admin-service.ts`: reuse the existing customer search/aggregate query and safe-integer conversion.
 - Mount `/api/admin` in the current Express app without replacing its existing error handling or ticket routes.
-- Run real-DB test files sequentially in the existing server test command: their auth migration installs the database-wide `pgcrypto` extension, which must not be created concurrently in separate test schemas.
+- Run real-DB tests in an isolated temporary schema that cannot fall back to `public`. Expose only the required `pgcrypto` functions inside that schema so the shared test command can keep its normal concurrency.
 
 ## UI
 
-Reuse `AdminLayout`, `AdminCustomersPage`, the page-local request hook and styles in `client/src/pages/Admin/`. Place `/admin` under `RequireAuth`; the layout checks the authenticated user's admin role and forwards the context through its Outlet. Non-admin users see Access denied and a link home. The layout logs out through the existing `POST /api/auth/logout` contract and returns the user to `/admin/login`; a failed logout keeps the user in place and shows an error. API authorization remains independent of the UI.
+Keep `AdminLayout`, `AdminCustomersPage` and their styles in `client/src/pages/Admin/`. The page owns its customer request lifecycle because it is the only consumer. Place `/admin` under `RequireAuth`; the layout checks the authenticated user's admin role and forwards the context through its Outlet. Non-admin users see Access denied and a link home. The layout logs out through the existing `POST /api/auth/logout` contract and returns the user to `/admin/login`; a failed logout keeps the user in place and shows an error. API authorization remains independent of the UI.
 
-The sidebar has a Customers link only. The table displays name/username, ID, role, readable status, total balance in USD and disabled Edit/Reset password controls. Currency, cents conversion and search delay live in client constants. Reuse theme values where available and add only missing CSS variables; no redesign or extra navigation.
+The sidebar has a Customers link only. The table displays name/username, ID, role, readable status, total balance in USD and disabled Edit/Reset password controls. Use the shared `formatUsd` helper for exact currency formatting and keep the search delay in client constants. Reuse the shared theme values; no redesign or extra navigation.
 
-Format whole units and remaining cents separately so even safe-integer balances near the JSON limit do not lose a cent through floating-point division.
+The shared currency helper formats whole units and remaining cents separately so even safe-integer balances near the JSON limit do not lose a cent through floating-point division.
 
 Use the shared API helper. Search automatically, ignore stale responses, and show loading, server error with Retry, empty directory and no-search-match states. Retry repeats the current search. Opening `/admin` without a session, or receiving a later `401`, redirects to `/admin/login`; a `403` response leaves the admin area and redirects home. Validate successful customer payloads before rendering so malformed data uses the normal error state instead of crashing the page. Disabled actions send no requests. The table may scroll horizontally within its region on narrow screens; the page itself must not overflow.
 
