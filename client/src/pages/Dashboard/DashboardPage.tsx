@@ -12,7 +12,6 @@ import type { Account, User } from '../../types.ts';
 import { AccountCards } from './AccountCards.tsx';
 import { RecentActivity } from './RecentActivity.tsx';
 import type { RecentTransaction, TransactionsPage } from './dashboard-types.ts';
-import { SAMPLE_ACTIVITY } from './sample-activity.ts';
 import './dashboard.css';
 
 // Each section has its own state, so one failed request never hides the other section.
@@ -24,7 +23,7 @@ type AccountsState =
 
 type ActivityState =
   | { status: 'loading' }
-  | { status: 'ready'; transactions: RecentTransaction[]; isSample: boolean }
+  | { status: 'ready'; transactions: RecentTransaction[] }
   | { status: 'error'; message: string }
   | { status: 'signedOut' };
 
@@ -64,23 +63,20 @@ export function DashboardPage() {
         );
       });
 
+    // No accountId: page 1 covers all of the user's accounts, newest first (CMP-13 contract).
     api<TransactionsPage>(`${API.transactions}?page=1`)
       .then((data) => {
         if (!isCurrent) return;
         const transactions = data.items.slice(0, RECENT_ACTIVITY_LIMIT);
-        setActivity({ status: 'ready', transactions, isSample: false });
+        setActivity({ status: 'ready', transactions });
       })
       .catch((error: unknown) => {
         if (!isCurrent) return;
-        if (isSignedOut(error)) {
-          setActivity({ status: 'signedOut' });
-        } else if (error instanceof ApiError && error.status === 404) {
-          // TEMPORARY (Adi, CMP-10): 404 means slice C's endpoint is not merged yet.
-          // Remove this branch with sample-activity.ts once CMP-13 is on main.
-          setActivity({ status: 'ready', transactions: SAMPLE_ACTIVITY, isSample: true });
-        } else {
-          setActivity({ status: 'error', message: errorMessage(error) });
-        }
+        setActivity(
+          isSignedOut(error)
+            ? { status: 'signedOut' }
+            : { status: 'error', message: errorMessage(error) },
+        );
       });
 
     return () => {
@@ -94,7 +90,6 @@ export function DashboardPage() {
   }
 
   const firstName = user.displayName.split(' ')[0];
-  const isSample = activity.status === 'ready' && activity.isSample;
 
   return (
     <main className="dashboard">
@@ -130,18 +125,11 @@ export function DashboardPage() {
           <div className="dashboard__card-header">
             <h2 id="recent-activity-title" className="dashboard__card-title">
               Recent activity
-              {isSample && <span className="dashboard__sample-badge">Sample data</span>}
             </h2>
             <Link to={ROUTES.transactions} className="dashboard__link">
               View all
             </Link>
           </div>
-          {isSample && (
-            <p className="dashboard__sample-note">
-              Example rows from the design. Your transactions will appear here once the Transactions
-              API is connected.
-            </p>
-          )}
           {activity.status === 'loading' && <p className="dashboard__status">Loading…</p>}
           {activity.status === 'error' && (
             <p className="dashboard__error" role="alert">
