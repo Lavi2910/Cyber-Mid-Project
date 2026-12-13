@@ -197,30 +197,14 @@
   text-decoration: none;
 }
 
-.dashboard__badge,
-.dashboard__sample-badge {
+.dashboard__badge {
   padding: 2px 10px;
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 700;
-}
-
-.dashboard__badge {
   background: var(--color-primary-soft);
   color: var(--color-primary-dark);
-}
-
-/* Warning colors, so the sample rows can never pass for real data. */
-.dashboard__sample-badge {
-  background: var(--color-notice-bg);
-  color: var(--color-notice-text);
-}
-
-.dashboard__sample-note {
-  margin: 0 0 var(--space-sm);
-  font-size: 14px;
-  color: var(--color-notice-text);
 }
 
 .dashboard__message {

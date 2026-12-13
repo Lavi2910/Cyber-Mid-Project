@@ -24,12 +24,9 @@
   --color-sidebar-active: #14453e;
   --color-sidebar-text: #cee1de;
   --color-sidebar-text-active: #ffffff;
-  --color-notice-bg: #fdf3c6;
-  --color-notice-text: #5d390d;
   --font-body: 'Inter Variable', sans-serif;
   --font-heading: 'Space Grotesk Variable', sans-serif;
   --sidebar-width: 240px;
-  --notice-height: 32px;
   --radius: 8px;
   /* Dashboard (CMP-10). */
   --color-divider: #f1f5f9;

@@ -14,7 +14,7 @@ const NAV_LINKS = [
   { to: ROUTES.profile, label: 'Profile & security' },
 ];
 
-// Layout around every signed-in customer page: training notice, sidebar and content.
+// Layout around every signed-in customer page: sidebar and content.
 export function AppShell() {
   // RequireAuth already loaded the user; pass the same object on so pages can read it.
   const user = useOutletContext<User>();
@@ -46,11 +46,6 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
-      <p className="app-shell__notice">
-        Bastion Bank is a fictional training app for a security course. Never enter real
-        credentials.
-      </p>
-
       <div className="app-shell__body">
         <nav className="app-shell__sidebar" aria-label="Main">
           <div className="app-shell__logo">
