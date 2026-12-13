@@ -76,9 +76,9 @@ before(async () => {
     RETURN ${extension.namespace}.crypt($1, $2)
   `);
   await db.query(`
-    CREATE FUNCTION "${schema}".gen_salt(text, integer) RETURNS text
+    CREATE FUNCTION "${schema}".gen_salt(text) RETURNS text
     LANGUAGE SQL VOLATILE STRICT
-    RETURN ${extension.namespace}.gen_salt($1, $2)
+    RETURN ${extension.namespace}.gen_salt($1)
   `);
   await db.query(`INSERT INTO users (id, username, password_hash, display_name, email, role, status)
     VALUES (1, 'staff', 'test-only', 'Admin', 'staff@example.test', 'admin', 'active'),
