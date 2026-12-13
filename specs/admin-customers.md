@@ -62,7 +62,7 @@ Successful directory responses contain private customer and balance data and the
 ## Validation — 2026-12-11
 
 - All 70 server integration tests pass sequentially in CI: 14 accounts, 5 admin, 4 auth, 6 tickets and 41 transactions. Admin checks cover authorization, malformed queries, literal search, locked customers, negative/zero/aggregate balances, rejection of unsafe aggregate values and a real login/search/permission/logout/expiry flow against PostgreSQL.
-- All 5 client tests pass, covering payload validation, safe-integer balances, authorization redirect destinations and the `/admin` route's use of `/admin/login`.
+- All 16 client tests pass: 5 admin tests cover payload validation, safe-integer balances, authorization redirects and `/admin/login` routing, while 11 merged transaction tests cover account resolution, requests, response validation and formatting.
 - Playwright CLI/Edge checks with intercepted API responses passed for admin access, customer denial, anonymous redirect, USD/negative balances, the exact cent at the largest safe integer, search, out-of-order responses, loading, empty/no-match states and error/retry. They verified no writes and no statistics requests. Desktop and 390px-wide screenshots were inspected; narrow tables scroll within their region.
 - A real-browser Edge/Playwright run against the local Vite, Express and PostgreSQL services passed for anonymous redirect, admin login, live customer data, search, customer-role rejection, logout and redirect after expiring the active session in PostgreSQL.
 - Root lint/format, server/client typecheck and client production build passed. Browser checks validate UI behavior; API integration tests separately validate real SQL and HTTP behavior.
