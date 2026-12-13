@@ -12,6 +12,7 @@ type Account = {
   numberLast4: string;
   balanceCents: number;
   dailyLimitCents: number;
+  dailyUsedCents: number;
 };
 type Actor = 'dana' | 'yoav' | 'maya' | 'admin';
 
@@ -120,6 +121,7 @@ before(async () => {
 
   await db.query(await readSql('migrations/001_auth.sql'));
   await db.query(await readSql('migrations/002_accounts.sql'));
+  await db.query(await readSql('migrations/005_transactions_created_at_not_null.sql'));
   // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
   // functions in the test schema, as in CMP-13's tests, instead of the extension's schema.
   await db.query(`
@@ -209,9 +211,28 @@ test("returns the signed-in customer's accounts in id order with numeric money",
   const { status, json } = await getAccounts(as('dana'));
   assert.equal(status, 200);
   assert.deepEqual(withoutIds(json.data), [
-    { type: 'current', numberLast4: '0245', balanceCents: 481220, dailyLimitCents: 500000 },
-    { type: 'savings', numberLast4: '0388', balanceCents: 1240000, dailyLimitCents: 500000 },
-    { type: 'credit_card', numberLast4: '4821', balanceCents: -63045, dailyLimitCents: 500000 },
+    // The seed's transactions are all from before today, so nothing is used today.
+    {
+      type: 'current',
+      numberLast4: '0245',
+      balanceCents: 481220,
+      dailyLimitCents: 500000,
+      dailyUsedCents: 0,
+    },
+    {
+      type: 'savings',
+      numberLast4: '0388',
+      balanceCents: 1240000,
+      dailyLimitCents: 500000,
+      dailyUsedCents: 0,
+    },
+    {
+      type: 'credit_card',
+      numberLast4: '4821',
+      balanceCents: -63045,
+      dailyLimitCents: 500000,
+      dailyUsedCents: 0,
+    },
   ]);
   const ids = json.data!.map((account) => account.id);
   assert.deepEqual(
@@ -222,6 +243,7 @@ test("returns the signed-in customer's accounts in id order with numeric money",
     assert.deepEqual(Object.keys(account).sort(), [
       'balanceCents',
       'dailyLimitCents',
+      'dailyUsedCents',
       'id',
       'numberLast4',
       'type',
@@ -233,13 +255,25 @@ test('each customer sees only their own accounts', async () => {
   const yoav = await getAccounts(as('yoav'));
   assert.equal(yoav.status, 200);
   assert.deepEqual(withoutIds(yoav.json.data), [
-    { type: 'current', numberLast4: '0317', balanceCents: 894000, dailyLimitCents: 500000 },
+    {
+      type: 'current',
+      numberLast4: '0317',
+      balanceCents: 894000,
+      dailyLimitCents: 500000,
+      dailyUsedCents: 0,
+    },
   ]);
 
   const maya = await getAccounts(as('maya'));
   assert.equal(maya.status, 200);
   assert.deepEqual(withoutIds(maya.json.data), [
-    { type: 'current', numberLast4: '0512', balanceCents: 230560, dailyLimitCents: 500000 },
+    {
+      type: 'current',
+      numberLast4: '0512',
+      balanceCents: 230560,
+      dailyLimitCents: 500000,
+      dailyUsedCents: 0,
+    },
   ]);
 
   const danaIds = new Set((await getAccounts(as('dana'))).json.data!.map((a) => a.id));
@@ -392,5 +426,91 @@ test('a user locked after logging in gets 401 on every session', async () => {
     assert.equal((await getAccounts(as('dana'))).status, 200);
   } finally {
     await appDb!.query("UPDATE users SET status = 'active' WHERE id = $1", [USERS.yoav.id]);
+  }
+});
+
+// The signed-in actor's account with this number (CMP-12, dailyUsedCents).
+async function accountByNumber(actor: Actor, accountNumber: string): Promise<Account> {
+  const { rows } = await appDb!.query<{ id: number }>(
+    'SELECT id FROM accounts WHERE account_number = $1',
+    [accountNumber],
+  );
+  const { json } = await getAccounts(as(actor));
+  const account = json.data!.find((candidate) => candidate.id === rows[0]?.id);
+  assert.ok(account, `${actor} has no account ${accountNumber}`);
+  return account;
+}
+
+test('dailyUsedCents counts only today’s (UTC) money out, per account', async () => {
+  const {
+    rows: [maya],
+  } = await appDb!.query<{ id: number }>(
+    "SELECT id FROM accounts WHERE account_number = '099-100512'",
+  );
+  const {
+    rows: [yoav],
+  } = await appDb!.query<{ id: number }>(
+    "SELECT id FROM accounts WHERE account_number = '099-100317'",
+  );
+  // Maya, today (UTC): 1,000 out at the first instant, 3,000 out now and 5,000 in (incoming
+  // money does not lower it). Not today: 50,000 out one second before today began and
+  // 40,000 out at the first instant of tomorrow. Yoav: 700 out today, his own.
+  await appDb!.query(
+    `INSERT INTO transactions (account_id, ref, description, amount_cents, balance_after_cents, created_at)
+     VALUES ($1, 'TX-U0', 'Start of today', -1000, 0, date_trunc('day', now(), 'UTC')),
+            ($1, 'TX-U1', 'Now', -3000, 0, now()),
+            ($1, 'TX-U2', 'Incoming', 5000, 0, now()),
+            ($1, 'TX-U3', 'Yesterday', -50000, 0, date_trunc('day', now(), 'UTC') - interval '1 second'),
+            ($1, 'TX-U4', 'Tomorrow', -40000, 0, date_trunc('day', now(), 'UTC') + interval '24 hours'),
+            ($2, 'TX-U5', 'Yoav today', -700, 0, now())`,
+    [maya.id, yoav.id],
+  );
+
+  assert.equal((await accountByNumber('maya', '099-100512')).dailyUsedCents, 4000);
+  assert.equal((await accountByNumber('yoav', '099-100317')).dailyUsedCents, 700);
+  // Other customers' usage never shows up in Dana's accounts.
+  const { json } = await getAccounts(as('dana'));
+  assert.deepEqual(
+    json.data!.map((account) => account.dailyUsedCents),
+    [0, 0, 0],
+  );
+});
+
+test('dailyUsedCents follows real transfers and agrees with the transfer limit check', async () => {
+  await appDb!.query(
+    "UPDATE accounts SET daily_limit_cents = 10000 WHERE account_number = '099-100512'",
+  );
+  try {
+    const maya = await accountByNumber('maya', '099-100512');
+    assert.equal(maya.dailyUsedCents, 4000);
+    const send = async (toAccountNumber: string, amountCents: number) => {
+      const response = await fetch(`${apiOrigin}/transfers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Cookie: as('maya') },
+        body: JSON.stringify({ fromAccountId: maya.id, toAccountNumber, amountCents }),
+      });
+      return { status: response.status, json: (await response.json()) as { error?: string } };
+    };
+
+    // Internal: Maya's usage goes up; Yoav receives money and his usage stays the same.
+    assert.equal((await send('099-100317', 2500)).status, 201);
+    assert.equal((await accountByNumber('maya', '099-100512')).dailyUsedCents, 6500);
+    assert.equal((await accountByNumber('yoav', '099-100317')).dailyUsedCents, 700);
+
+    // External, exactly up to the limit; then the transfer API refuses one more cent.
+    assert.equal((await send('010-123456', 3500)).status, 201);
+    const atLimit = await accountByNumber('maya', '099-100512');
+    assert.equal(atLimit.dailyUsedCents, 10000);
+    // Exactly at the limit: nothing is left.
+    assert.equal(atLimit.dailyLimitCents - atLimit.dailyUsedCents, 0);
+    assert.deepEqual(await send('010-123456', 1), {
+      status: 400,
+      json: { error: 'Daily limit exceeded' },
+    });
+    assert.equal((await accountByNumber('maya', '099-100512')).dailyUsedCents, 10000);
+  } finally {
+    await appDb!.query(
+      "UPDATE accounts SET daily_limit_cents = 500000 WHERE account_number = '099-100512'",
+    );
   }
 });
