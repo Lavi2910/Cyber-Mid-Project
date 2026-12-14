@@ -46,6 +46,8 @@ Add [the shared schema's](./db-schema.md) `statements` table in `db/migrations/0
 | `month`      | `DATE NOT NULL`, with a first-of-month check   |
 | `file_path`  | `TEXT NOT NULL`, private relative PDF basename |
 
+Statement months must be finite, fall on the first day of the month, and be within years 0001–9999 AD inclusive.
+
 Add `db/seeds/003_history.sql`. Join fixture values to the existing unique `accounts.account_number`, not generated account IDs. For Dana's current account (`099-100245`), seed `2026-11-01`, `2026-10-01`, `2026-09-01`, and `2026-08-01`, matching the design. Seed one separate November 2026 statement for Yoav's current account (`099-100317`). Give each row its own matching PDF. Use only fictional training data throughout the PDFs, including document metadata.
 
 The existing runner executes migrations before seeds, records each file separately, and skips applied files. Do not edit older migrations or seeds. Updating a database with those files already applied adds the statements table and seed rows without replaying or modifying existing data.
@@ -64,7 +66,7 @@ Each PDF is a pre-generated snapshot of the initial fictional seeded history for
 
 Use the existing Node test runner (`npm --prefix server test`, `npm --prefix client test`). For database and HTTP integration tests, follow the transactions suite: random isolated PostgreSQL schemas with no fallback to public application tables, the app on an ephemeral port, and cleanup of only test-owned schemas and filesystem fixtures. Cover the helper with mocked fetch; verify page behavior manually without adding browser-test infrastructure.
 
-- [ ] A fresh isolated database runs the normal migration and seed runner successfully and ends with the four Dana fixtures and the separate Yoav fixture. Verify the FK and first-of-month constraint. Rerunning the runner does not duplicate rows.
+- [ ] A fresh isolated database runs the normal migration and seed runner successfully and ends with the four Dana fixtures and the separate Yoav fixture. Verify the FK and reject non-first days, non-finite dates, and dates outside 0001–9999 AD. The authenticated API serializes the accepted boundary months as `0001-01-01` and `9999-12-01`. Rerunning the runner does not duplicate rows.
 - [ ] Extract each PDF's text and reconcile its account, UTC period, transaction rows, balances, counts and totals against the seeded records. There are no missing, duplicate, out-of-month or other-account entries, and periods with no seeded transactions show the empty message and zero totals.
 - [ ] An isolated copy of the pre-CMP-15 state, with earlier migrations and seeds recorded, upgrades with only the new files applied. Existing rows, including transaction history, remain unchanged.
 - [ ] Dana's list returns exactly the four owned rows, newest first, with numeric IDs, timezone-independent first-of-month strings, and no `file_path`. Yoav sees only his fixture; an actor with no statements gets an empty array.

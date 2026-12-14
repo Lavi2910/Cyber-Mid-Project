@@ -485,7 +485,7 @@ test('a missing owned asset returns the same generic 404', async () => {
   }
 });
 
-test('foreign keys, required fields, month and basename checks reject invalid rows', async () => {
+test('statement constraints reject invalid rows and API serializes accepted month boundaries', async () => {
   const owner = await accountId(DANA_ACCOUNT);
   for (const [values, code] of [
     [[2_147_483_647, '2026-11-01', 'okay.pdf'], '23503'],
@@ -493,12 +493,38 @@ test('foreign keys, required fields, month and basename checks reject invalid ro
     [[owner, null, 'okay.pdf'], '23502'],
     [[owner, '2026-11-01', null], '23502'],
     [[owner, '2026-11-02', 'okay.pdf'], '23514'],
+    [[owner, '0001-01-01 BC', 'okay.pdf'], '23514'],
+    [[owner, '10000-01-01', 'okay.pdf'], '23514'],
+    [[owner, '-infinity', 'okay.pdf'], '23514'],
     [[owner, 'infinity', 'okay.pdf'], '23514'],
     [[owner, '2026-11-01', '../outside.pdf'], '23514'],
     [[owner, '2026-11-01', '/outside.pdf'], '23514'],
     [[owner, '2026-11-01', 'inside.pdf\n'], '23514'],
   ] as const) {
     await assert.rejects(pool().query(INSERT_STATEMENT, [...values]), { code });
+  }
+
+  const { rows } = await pool().query<{ id: number }>(
+    `WITH inserted AS (
+       INSERT INTO statements (account_id, month, file_path)
+       VALUES ($1, DATE '0001-01-01', $2), ($1, DATE '9999-12-01', $2)
+       RETURNING id, month
+     )
+     SELECT id FROM inserted ORDER BY month DESC`,
+    [owner, 'boundary.pdf'],
+  );
+  const ids = rows.map(({ id }) => id);
+  try {
+    const { data } = await listFor(DANA);
+    assert.deepEqual(
+      data.filter(({ id }) => ids.includes(id)),
+      [
+        { id: ids[0], accountId: owner, month: '9999-12-01' },
+        { id: ids[1], accountId: owner, month: '0001-01-01' },
+      ],
+    );
+  } finally {
+    await pool().query('DELETE FROM statements WHERE id = ANY($1::integer[])', [ids]);
   }
 });
 
