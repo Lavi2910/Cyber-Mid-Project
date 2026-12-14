@@ -1,10 +1,12 @@
 # Spec: Transfers API and Payees API
 
 - **Owner:** Adi (slice B)
-- **Status:** Draft
+- **Status:** Agreed
 - **Jira:** CMP-11
 
-> **Review note (2026-12-13):** First written and built on `feat/cmp-11-transfer-api` (`c15ab56`, 2026-12-10), before real login existed. This version ports it onto the current `main` (after CMP-8, CMP-10, CMP-13 with PR #25, CMP-14 and CMP-20): the endpoints and rules are unchanged, the user now comes from the real `sid` session, and the tests use real logins and a strictly isolated schema. The status stays **Draft** until the team approves it. The choices marked "Decision" below are not in the shared contracts; all of them are listed in "Decisions for team approval".
+> **Review note (2026-12-13):** First written and built on `feat/cmp-11-transfer-api` (`c15ab56`, 2026-12-10), before real login existed. This version ports it onto the current `main` (after CMP-8, CMP-10, CMP-13 with PR #25, CMP-14 and CMP-20): the endpoints and rules are unchanged, the user now comes from the real `sid` session, and the tests use real logins and a strictly isolated schema. The choices marked "Decision" below are not in the shared contracts; all of them are listed in "Implementation decisions".
+>
+> **Review note (2026-12-14):** On PR #29 the reviewer asked to change the status from Draft to Agreed, so the status is now **Agreed**.
 
 ## Goal
 
@@ -73,7 +75,7 @@ The checks run in the order of this table, so a request with several problems ge
 - Our bank code is `099` (`BANK_CODE` in `server/src/constants.ts`).
 - **Internal** (`099-…`): the destination must exist in `accounts`; it may belong to the caller or to another customer. The source is debited, the destination credited, and **two** `transactions` rows are written: `-amount` on the source and `+amount` on the destination.
 - **External** (any other 3-digit bank code): only the source is debited, and only **one** row, the debit, is written. There is no list of known banks and no connection to them; the money simply leaves Bastion.
-- **Decision:** this follows `specs/api.md` ("Another bank code: only the debit happens"). Accepting every non-`099` code, and the two-rows/one-row difference, need team approval.
+- **Decision:** this follows `specs/api.md` ("Another bank code: only the debit happens").
 - **Decision:** the destination account's owner may be **locked**. `users.status = 'locked'` stops that user from logging in (slice A); it is not a freeze of their bank accounts, so a locked customer's account can still receive an internal transfer. A locked user cannot send money: they cannot get a session, and a user locked after logging in gets `401`.
 
 Both rows of one transfer share `ref`, `description`, category `Transfer` and the same `created_at`. `created_at` is set explicitly from one database time read after the account locks are held (see below), not from the column default. Each row's `balance_after_cents` is its own account's balance right after the transfer.
@@ -203,11 +205,11 @@ Automated in `payees.test.ts` and `transfers.test.ts` (real PostgreSQL, isolated
 9. Sessions: an invalid, expired or locked-out session gets `401` and changes nothing; the unlocked user's session works again.
 10. Integration: after an internal transfer, `GET /api/accounts` and `GET /api/transactions` (with and without `accountId`) for both owners, nothing for a third user, `404` for another user's `accountId`, and non-null `created_at` on both rows.
 
-## Decisions for team approval
+## Implementation decisions
 
-None of these are in the shared contracts. They are implemented as described and stay open until the team approves this spec.
+None of these are in the shared contracts. They are implemented as described in this spec.
 
-1. **Payees scope:** `GET /api/payees` is implemented here as backend groundwork for CMP-12. Jira lists the payees requirement under CMP-12, so keeping it in the CMP-11 PR needs team approval. It can move unchanged (its own module, one router line, its own test file).
+1. **Payees scope:** `GET /api/payees` is implemented here as backend groundwork for CMP-12. Jira lists the payees requirement under CMP-12; it is kept in the CMP-11 PR, and can move unchanged (its own module, one router line, its own test file).
 2. **Internal vs external:** internal (`099-…`) writes two rows, debit and credit; external (any other bank code) writes one debit row only, with no list of known banks (see Rules).
 3. **Locked destination:** a locked user's account can still receive transfers, because locking concerns logging in, not freezing the bank account (see Rules).
 4. **UTC day:** the daily limit's "today" is the UTC calendar day, from `clock_timestamp()` read after the locks.
@@ -220,7 +222,4 @@ None of these are in the shared contracts. They are implemented as described and
 
 1. **Daily limit card (CMP-12):** the design shows "$1,450 used today". No endpoint returns money out today, and CMP-11 does not add one. It will be handled in CMP-12 once that API contract is agreed; it should count exactly as this spec's daily limit does.
 2. **Account number entry (CMP-12):** the design's field shows `100317` without the bank code. This API requires the full `BBB-NNNNNN`; CMP-12 can add `099-` when the user types 6 digits.
-3. ~~**Locked users:** a locked customer could send money if signed in.~~ Resolved by the real session check: a locked user cannot log in, and a user locked after logging in gets `401` on every request. Receiving is Decision 3.
-4. **Decisions:** see "Decisions for team approval" above.
-5. **Payees and Jira:** see Decision 1.
-6. **Shared `inTransaction`:** `lib/db.ts` now exports it; Noam may switch `tickets-service.ts` to it later. Not changed here.
+3. **Shared `inTransaction`:** `lib/db.ts` now exports it; Noam may switch `tickets-service.ts` to it later. Not changed here.
