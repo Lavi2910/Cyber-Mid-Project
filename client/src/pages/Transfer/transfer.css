@@ -220,11 +220,12 @@ select.transfer__input {
   color: var(--color-error-text);
 }
 
-/* "We could not confirm…": warning colors, like the training notice. */
+/* "We could not confirm…": the error colors with a filled background, so it
+   stands out from a plain error. */
 .transfer__alert--warning {
-  border-color: var(--color-notice-text);
-  background: var(--color-notice-bg);
-  color: var(--color-notice-text);
+  border-color: var(--color-error-text);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
 }
 
 .transfer__alert-text {
