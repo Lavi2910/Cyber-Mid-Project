@@ -11,3 +11,6 @@ export const SESSION_ID_BYTES = 32;
 
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+// Longest search text GET /api/help accepts (specs/home-help-search.md).
+export const MAX_HELP_QUERY_LENGTH = 100;
