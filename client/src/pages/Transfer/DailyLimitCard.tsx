@@ -2,8 +2,14 @@ import { formatUsd } from '../../lib/format.ts';
 import type { Account } from '../../types.ts';
 import { dailyLimitSummary } from './transfer-form.ts';
 
+type DailyLimitCardProps = {
+  account: Account;
+  // True when the last reload of the accounts failed and these values may be old.
+  isOutdated: boolean;
+};
+
 // The selected account's daily limit, from GET /api/accounts (dailyLimitCents, dailyUsedCents).
-export function DailyLimitCard({ account }: { account: Account }) {
+export function DailyLimitCard({ account, isOutdated }: DailyLimitCardProps) {
   const { leftCents, usedPercent } = dailyLimitSummary(account);
 
   return (
@@ -26,6 +32,7 @@ export function DailyLimitCard({ account }: { account: Account }) {
         <div className="transfer__limit-fill" style={{ width: `${usedPercent}%` }} />
       </div>
       <p className="transfer__limit-left">{formatUsd(leftCents)} left today.</p>
+      {isOutdated && <p className="transfer__limit-outdated">These amounts may be out of date.</p>}
     </section>
   );
 }

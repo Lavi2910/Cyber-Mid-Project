@@ -69,7 +69,7 @@ Page `client/src/pages/Transfer/TransferPage.tsx` at `ROUTES.transfer` (`/transf
 ### Loading
 
 - Accounts (`GET /api/accounts`) and payees (`GET /api/payees`) load in parallel. Each part has its own loading and error state, so a payees error never blocks typing an account number.
-- Accounts loading: "Loading your accounts…" in the form card. Error: the server's message (`role="alert"`) and a **Try again** button. No accounts: "You have no accounts to send money from." and no form.
+- Accounts loading: "Loading your accounts…" in the form card. Error on the first load: the server's message (`role="alert"`) and a **Try again** button. No accounts: "You have no accounts to send money from." and no form. A failed **reload** never shows this error (see "Failed reload of the accounts").
 - Payees loading: "Loading…". Error: the message (`role="alert"`). None: "No saved payees yet."
 - A `401` from any request goes to the Login page (`<Navigate to={ROUTES.login} replace />`), the same as the Dashboard and `RequireAuth`.
 
@@ -97,7 +97,7 @@ For the selected account, from real server data:
 - "$3,550.00 left today." = `max(0, limit − used)`.
 - A bar showing `used / limit`, clamped to 0–100 %. It is decorative (`aria-hidden`), the text says the same.
 - A limit of `0`: "This account cannot send money (daily limit $0.00)." and an empty bar. Used more than the limit (for example after the limit was lowered): the real usage is still shown, e.g. "$50.00 used today." on a $10.00 limit, with "$0.00 left today." and a full bar. Never `NaN`, `Infinity` or a negative "left".
-- It updates when another account is selected and after every transfer attempt (the accounts are reloaded).
+- It updates when another account is selected and after every transfer attempt (the accounts are reloaded). If that reload fails, the card adds "These amounts may be out of date." (see "Failed reload of the accounts").
 
 ### Step 2: Review
 
@@ -110,7 +110,7 @@ For the selected account, from real server data:
 ### Step 3: Done (success)
 
 - "Transfer sent" (`role="status"`), the server's `ref`, and "New balance" from `balanceAfterCents`. Also the amount and destination that were sent.
-- The accounts are reloaded, so the From balances and the Daily limit card show the server's new values.
+- The accounts are reloaded, so the From balances and the Daily limit card show the server's new values. If that reload fails, Done, the `ref` and the new balance stay on screen (see "Failed reload of the accounts").
 - **Make another transfer** clears destination, amount and reference (keeps the source account) and goes back to Details. **Back to Overview** is a link to the Dashboard. Nothing is sent again by reloading or going back: the request is only ever sent by the Confirm button.
 
 ### Errors from `POST /api/transfers`
@@ -120,6 +120,16 @@ The page goes back to Details, keeps every value, reloads the accounts, and show
 - `400` and `404`: the server's own message, e.g. "Insufficient funds", "Daily limit exceeded", "Account not found", "Cannot transfer to the same account", "Invalid account number".
 - `401`: the Login page, as above.
 - **Decision:** no response at all (network error, status `0`) or a `5xx`: the message, plus "We could not confirm whether this transfer went through. Check Transactions before you try again." with a link to Transactions. A `500` from CMP-11 means the transfer was rolled back, but a failure between the server and the browser cannot be told apart from one before the commit, so the page always warns.
+
+### Failed reload of the accounts
+
+After a transfer attempt the page reloads `GET /api/accounts`. When the server is down this reload fails too, and it must not hide what happened to the transfer.
+
+- **Decision:** a failed reload keeps the accounts that were already loaded and shows the step it was on: Done with the `ref` and the new balance, or Details with the message and, for an uncertain outcome, the "check Transactions" warning and its link. Every form value is kept.
+- The old values are never shown as current. Above the step, the form card shows "We could not refresh your accounts. The balances and daily limit shown may be out of date." (`role="status"`) with a **Refresh balances** button, and the Daily limit card adds "These amounts may be out of date."
+- **Refresh balances** only reloads `GET /api/accounts`. It never sends a transfer. When the reload succeeds, both notes go away and the new values are shown; when it fails, the notes stay. While any accounts request is running, the button is disabled and says "Refreshing…", so repeated clicks send one request.
+- **Decision:** only the newest accounts request may change the page. Answers can arrive out of order, so an older answer, success or error, is ignored: it never overwrites newer balances and never adds or removes the out-of-date notes. The reload after a transfer is sent after the transfer's answer, so a refresh sent before the transfer can never overwrite the balances loaded after it. (`transfer-accounts.ts`: `accountsLoaded`, `accountsLoadFailed`, `createRequestCounter`.)
+- A `401` on the reload goes to Login, as above. Only a failed **first** load shows the accounts error and **Try again**.
 
 ### Accessibility
 
@@ -161,6 +171,9 @@ Transfer page:
 - [ ] Insufficient funds, daily limit exceeded, an unknown `099-` number and the same account show the server's message and keep the form values.
 - [ ] While sending, the confirm button is disabled and a double click sends one request. Nothing is retried.
 - [ ] A network error or `5xx` shows the "check Transactions" warning. A `401` goes to Login.
+- [ ] If the accounts reload after a transfer attempt fails (for example, the server is down), the warning and its link, or Done with the `ref`, stay on screen with the form values, and the balances and daily limit are marked as possibly out of date.
+- [ ] **Refresh balances** sends only `GET /api/accounts`, never a transfer, and removes the out-of-date notes once it succeeds. A failed first load still shows the error and **Try again**.
+- [ ] Only the newest accounts request changes the page: a slow refresh sent before a transfer never overwrites the balances loaded after it, and an older success never clears the notes of a newer failed reload. While a request runs, Refresh balances is disabled and says "Refreshing…".
 - [ ] Loading, error and empty states for accounts and payees; never a blank screen.
 - [ ] Save as payee is visibly unavailable, and nothing is sent for it.
 - [ ] Daily limit: a 0 limit and usage over the limit display correctly.
@@ -181,8 +194,10 @@ Integration (real session, real PostgreSQL):
 
 - **Server (`accounts.test.ts`, real PostgreSQL, separate schema):** `dailyUsedCents` with debits at the start of today, now, one second before today and at the start of tomorrow, plus a credit today; per-account isolation; a transfer through `POST /api/transfers` raises it by exactly its amount and matches the limit check; the existing tests with the new key. All requests use real sessions. The full server suite is rerun.
 - **Form rules (`client/tests/transfer-form.test.ts`, run by `npm test` in `client/`):** the amount, account number, reference, request body and daily limit card cases above.
+- **Accounts state (`client/tests/transfer-accounts.test.ts`, run by `npm test` in `client/`):** a failed first load shows the error; a failed reload keeps the accounts and marks them out of date; a successful reload clears the mark; answers that arrive out of order (older success after newer success or failure, older failure after newer success) change nothing.
 - **Browser (Playwright, outside the repo, real isolated stack with real logins):** account loading and selection, payee selection, manual internal and external numbers, real internal and external transfers with the new balance and usage, insufficient funds, daily limit, unknown destination, same account, validation messages, keyboard-only transfer, widths, Dashboard and AppShell regression; the transfer on the Dashboard's Recent activity and the Transactions page; `accountId` filtering and other customers' privacy; another customer's account as the source; a real customer with no accounts or payees; a session that expired before loading and one that expired during Review.
 - **Browser, mocked responses (marked as such):** loading and empty states, payees error, accounts error, network error, `500`, `502`, `401`, a slow response for the double-click check, a 0 limit and usage over the limit, very large values.
+- **Browser, failed reload (outside the repo):** the server container is stopped before Confirm, and stopped right after a real transfer commits; with mocked requests, a network failure on Confirm followed by a failed reload, a real transfer followed by a failed reload, a `401` on the reload, and a failed first load. Each checks the warning or Done, the out-of-date notes, that **Refresh balances** sends no transfer, and that exactly one `POST` was sent. Out-of-order answers: a slow refresh sent before a real transfer; an older successful refresh after a newer failed reload; a double click on Refresh balances while it is running.
 
 ## Decisions for team approval
 
@@ -191,7 +206,7 @@ None of these are in the shared contracts. They are built as described and stay 
 1. **`dailyUsedCents` on `GET /api/accounts`** (contract change): an additive field, computed on the server by the same function and the same UTC day as the CMP-11 limit check. It changes `specs/api.md` and `specs/dashboard.md`, where it is marked as pending.
 2. **Shared daily-limit function:** `currentTime()` and `sentOnDayCents()` move from CMP-11's `transfers-service.ts` to `server/src/lib/daily-limit.ts`, so the page and the limit check can never disagree.
 3. **6-digit shortcut:** 6 digits mean a Bastion account and are sent as `099-NNNNNN`. Any full `BBB-NNNNNN` number is sent as typed.
-4. **Uncertain outcome:** for no response, or a `5xx`, the page warns "We could not confirm whether this transfer went through" and links to Transactions. It never retries the request.
+4. **Uncertain outcome:** for no response, or a `5xx`, the page warns "We could not confirm whether this transfer went through" and links to Transactions. It never retries the request. If the accounts reload after it also fails, the warning stays and the old balances are marked as possibly out of date.
 5. **Save as payee:** shown disabled, with "Saving payees is not available yet." Nothing is saved or sent.
 6. **Money display:** always with cents (`$5,000.00`), using the shared `formatUsd`.
 7. **The CMP-11 decisions** (UTC day, daily limit counting, no overdraft, 140-character reference, `TX-` reference, internal/external, locked destination) apply as listed in `specs/transfers-api.md`.

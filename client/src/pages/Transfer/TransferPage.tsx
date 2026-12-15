@@ -10,6 +10,8 @@ import { DoneStep } from './DoneStep.tsx';
 import { ReviewStep } from './ReviewStep.tsx';
 import { SavedPayees } from './SavedPayees.tsx';
 import { TransferSteps } from './TransferSteps.tsx';
+import { accountsLoaded, accountsLoadFailed, createRequestCounter } from './transfer-accounts.ts';
+import type { AccountsState } from './transfer-accounts.ts';
 import {
   EMPTY_FORM,
   normalizeAccountNumber,
@@ -45,7 +47,10 @@ function isUncertain(error: unknown): boolean {
 }
 
 export function TransferPage() {
-  const [accounts, setAccounts] = useState<Loadable<Account[]>>({ status: 'loading' });
+  const [accounts, setAccounts] = useState<AccountsState>({ status: 'loading' });
+  // One counter for the page's whole life: only the newest accounts request may change it.
+  const [accountsRequests] = useState(createRequestCounter);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [payees, setPayees] = useState<Loadable<Payee[]>>({ status: 'loading' });
   const [isSignedOutNow, setIsSignedOutNow] = useState(false);
 
@@ -72,15 +77,27 @@ export function TransferPage() {
   });
 
   const loadAccounts = useCallback(async () => {
+    const requestId = accountsRequests.start();
+    setIsRefreshing(true);
     try {
       const data = await api<Account[]>(API.accounts);
-      if (isMountedRef.current) setAccounts({ status: 'ready', data });
+      if (isMountedRef.current && accountsRequests.isLatest(requestId)) {
+        setAccounts(accountsLoaded(data));
+      }
     } catch (error) {
       if (!isMountedRef.current) return;
-      if (isSignedOut(error)) setIsSignedOutNow(true);
-      else setAccounts({ status: 'error', message: errorMessage(error) });
+      // An ended session ends it for every request, old or new.
+      if (isSignedOut(error)) {
+        setIsSignedOutNow(true);
+        return;
+      }
+      if (accountsRequests.isLatest(requestId)) {
+        setAccounts((current) => accountsLoadFailed(current, errorMessage(error)));
+      }
+    } finally {
+      if (isMountedRef.current && accountsRequests.isLatest(requestId)) setIsRefreshing(false);
     }
-  }, []);
+  }, [accountsRequests]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -101,6 +118,7 @@ export function TransferPage() {
   if (isSignedOutNow) return <Navigate to={ROUTES.login} replace />;
 
   const accountList = accounts.status === 'ready' ? accounts.data : [];
+  const isOutdated = accounts.status === 'ready' && accounts.isOutdated;
   // The chosen account, or the first one. After a reload the same account stays chosen.
   const account =
     accountList.find((candidate) => candidate.id === values.fromAccountId) ?? accountList[0];
@@ -273,6 +291,23 @@ export function TransferPage() {
       <div className="transfer__columns">
         <section className="transfer__card" aria-label="Transfer">
           <TransferSteps current={step} />
+          {isOutdated && (
+            <div className="transfer__outdated" role="status">
+              <p className="transfer__outdated-text">
+                We could not refresh your accounts. The balances and daily limit shown may be out of
+                date.
+              </p>
+              {/* Only reloads GET /api/accounts; a transfer is only ever sent by Confirm. */}
+              <button
+                type="button"
+                className="transfer__button"
+                onClick={loadAccounts}
+                disabled={isRefreshing}
+              >
+                {isRefreshing ? 'Refreshing…' : 'Refresh balances'}
+              </button>
+            </div>
+          )}
           {renderStep()}
         </section>
 
@@ -301,7 +336,7 @@ export function TransferPage() {
             )}
           </section>
 
-          {limitAccount && <DailyLimitCard account={limitAccount} />}
+          {limitAccount && <DailyLimitCard account={limitAccount} isOutdated={isOutdated} />}
         </div>
       </div>
     </main>
