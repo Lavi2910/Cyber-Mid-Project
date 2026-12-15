@@ -1,17 +1,27 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
+import { STATEMENTS_CACHE_CONTROL } from './constants.ts';
 import { cors } from './lib/cors.ts';
 import { accountsRouter } from './modules/accounts/accounts-routes.ts';
+import { adminRouter } from './modules/admin/admin-routes.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
 import { helpRouter } from './modules/help/help-routes.ts';
+import { payeesRouter } from './modules/payees/payees-routes.ts';
+import { statementsRouter } from './modules/statements/statements-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
 import { transactionsRouter } from './modules/transactions/transactions-routes.ts';
+import { transfersRouter } from './modules/transfers/transfers-routes.ts';
 
 export const app = express();
 
 app.use(cors);
+app.use('/api/statements', (_req, res, next) => {
+  // Set this before body parsing, auth and route decoding can return errors.
+  res.set('Cache-Control', STATEMENTS_CACHE_CONTROL);
+  next();
+});
 app.use(express.json());
 app.use(cookieParser());
 
@@ -20,8 +30,12 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/help', helpRouter);
 app.use('/api/accounts', accountsRouter);
+app.use('/api/payees', payeesRouter);
+app.use('/api/transfers', transfersRouter);
 app.use('/api/tickets', ticketsRouter);
+app.use('/api/admin', adminRouter);
 app.use('/api/transactions', transactionsRouter);
+app.use('/api/statements', statementsRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' });

@@ -12,7 +12,7 @@ type AuthState =
 
 // Layout route around signed-in pages: shows them only when the server says we are
 // logged in. The server still checks every API call; this just picks the right screen.
-export function RequireAuth() {
+export function RequireAuth({ loginPath = ROUTES.login }: { loginPath?: string }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function RequireAuth() {
   }, []);
 
   if (state.status === 'loading') return <p>Loading…</p>;
-  if (state.status === 'signedOut') return <Navigate to={ROUTES.login} replace />;
+  if (state.status === 'signedOut') return <Navigate to={loginPath} replace />;
   if (state.status === 'error') return <p role="alert">{state.message}</p>;
   return <Outlet context={state.user} />;
 }

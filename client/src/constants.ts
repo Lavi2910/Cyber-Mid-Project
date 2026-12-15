@@ -9,6 +9,7 @@ export const ROUTES = {
   support: '/support',
   profile: '/profile',
   admin: '/admin',
+  adminSupport: '/admin/support',
 };
 
 // API paths the client calls, passed to api(). Each slice adds its own endpoints.
@@ -22,6 +23,10 @@ export const API = {
   tickets: '/tickets',
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
+  adminUsers: '/admin/users',
+  adminTickets: '/admin/tickets',
+  statements: '/statements',
+  statementDownload: (id: number) => `/statements/${id}/download`,
 };
 
 // Names of the account types shown on the Dashboard cards (specs/db-schema.md).
@@ -34,6 +39,16 @@ export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
 // How many transactions the Dashboard's "Recent activity" shows.
 export const RECENT_ACTIVITY_LIMIT = 5;
 
+// Transactions API bounds (see specs/transactions-api.md).
+export const TRANSACTIONS_PAGE_SIZE = 9;
+export const MAX_POSTGRES_INTEGER = 2_147_483_647;
+export const MAX_ACCOUNT_ID = MAX_POSTGRES_INTEGER;
+export const FIRST_TRANSACTION_PAGE = 1;
+export const MIN_TRANSACTION_DATE = '0001-01-01';
+export const MAX_TRANSACTION_DATE = '9999-12-31';
+
 // The greeting switches from "morning" to "afternoon" to "evening" at these local hours.
 export const AFTERNOON_START_HOUR = 12;
 export const EVENING_START_HOUR = 18;
+
+export const ADMIN_SEARCH_DELAY_MS = 250;

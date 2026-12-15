@@ -1,0 +1,253 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Bastion Bank Monthly Statement - Dana Katz - November 2026) /Author (Bastion Bank Training) /Subject (Static fictional seeded banking data) >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 6499 >>
+stream
+0.04 0.18 0.16 rg 0 657 612 135 re f
+0.05 0.49 0.40 rg 0 652 612 5 re f
+BT /F2 14 Tf 1 1 1 rg 44 754 Td (BASTION BANK) Tj ET
+BT /F2 32 Tf 1 1 1 rg 44 710 Td (Monthly Statement) Tj ET
+BT /F1 16 Tf 1 1 1 rg 44 679 Td (November 2026) Tj ET
+0.88 0.96 0.94 rg 44 607 193 23 re f
+BT /F2 10 Tf 0.00 0.35 0.32 rg 54 615 Td (FICTIONAL TRAINING MATERIAL) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 44 580 Td (ACCOUNT HOLDER) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 320 580 Td (CURRENT ACCOUNT) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 44 557 Td (Dana Katz) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 320 557 Td (***-**0245) Tj ET
+BT /F1 11 Tf 0.30 0.38 0.44 rg 44 531 Td (Statement period: 2026-11-01 to 2026-11-30 \(UTC\)) Tj ET
+0.94 0.97 0.97 rg 44 461 524 50 re f
+BT /F2 9 Tf 0.00 0.35 0.32 rg 56 492 Td (TRANSACTION COUNT) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 226 492 Td (TOTAL CREDITS \(USD\)) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 405 492 Td (TOTAL DEBITS \(USD\)) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 56 473 Td (26) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 226 473 Td ($620.00) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 405 473 Td ($496.14) Tj ET
+BT /F2 17 Tf 0.07 0.14 0.22 rg 44 428 Td (Transaction activity) Tj ET
+0.88 0.96 0.94 rg 44 390 524 25 re f
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 53 399 Td (DATE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 126 399 Td (DESCRIPTION) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 302 399 Td (REFERENCE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 407 399 Td (AMOUNT \(USD\)) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 488 399 Td (BALANCE \(USD\)) Tj ET
+0.96 0.98 0.98 rg 44 367 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 373 Td (2026-11-01) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 373 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 373 Td (TX-DEMO-19) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 373 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 373 Td ($2,928.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 352 Td (2026-11-02) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 352 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 352 Td (TX-DEMO-18) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 352 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 352 Td ($2,918.34) Tj ET
+0.96 0.98 0.98 rg 44 325 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 331 Td (2026-11-03) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 331 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 331 Td (TX-DEMO-17) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 331 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 331 Td ($2,908.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 310 Td (2026-11-04) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 310 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 310 Td (TX-DEMO-16) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 310 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 310 Td ($2,898.34) Tj ET
+0.96 0.98 0.98 rg 44 283 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 289 Td (2026-11-05) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 289 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 289 Td (TX-DEMO-15) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 289 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 289 Td ($2,888.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 268 Td (2026-11-06) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 268 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 268 Td (TX-DEMO-14) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 268 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 268 Td ($2,878.34) Tj ET
+0.96 0.98 0.98 rg 44 241 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 247 Td (2026-11-07) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 247 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 247 Td (TX-DEMO-13) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 247 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 247 Td ($2,868.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 226 Td (2026-11-08) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 226 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 226 Td (TX-DEMO-12) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 226 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 226 Td ($2,858.34) Tj ET
+0.96 0.98 0.98 rg 44 199 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 205 Td (2026-11-09) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 205 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 205 Td (TX-DEMO-11) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 205 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 205 Td ($2,848.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 184 Td (2026-11-10) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 184 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 184 Td (TX-DEMO-10) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 184 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 184 Td ($2,838.34) Tj ET
+0.96 0.98 0.98 rg 44 157 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 163 Td (2026-11-11) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 163 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 163 Td (TX-DEMO-9) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 163 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 163 Td ($2,828.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 142 Td (2026-11-12) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 142 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 142 Td (TX-DEMO-8) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 142 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 142 Td ($2,818.34) Tj ET
+0.96 0.98 0.98 rg 44 115 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 121 Td (2026-11-13) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 121 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 121 Td (TX-DEMO-7) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 121 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 121 Td ($2,808.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 100 Td (2026-11-14) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 100 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 100 Td (TX-DEMO-6) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 100 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 100 Td ($2,798.34) Tj ET
+0.78 0.84 0.84 rg 44 58 524 0.7 re f
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 42 Td (Pre-generated statement based on fictional seeded banking data.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 28 Td (Static training snapshot. Not an official bank record.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 503 42 Td (Page 1 of 2) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 5864 >>
+stream
+0.04 0.18 0.16 rg 0 657 612 135 re f
+0.05 0.49 0.40 rg 0 652 612 5 re f
+BT /F2 14 Tf 1 1 1 rg 44 754 Td (BASTION BANK) Tj ET
+BT /F2 32 Tf 1 1 1 rg 44 710 Td (Monthly Statement) Tj ET
+BT /F1 16 Tf 1 1 1 rg 44 679 Td (November 2026) Tj ET
+0.88 0.96 0.94 rg 44 607 193 23 re f
+BT /F2 10 Tf 0.00 0.35 0.32 rg 54 615 Td (FICTIONAL TRAINING MATERIAL) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 44 580 Td (ACCOUNT HOLDER) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 320 580 Td (CURRENT ACCOUNT) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 44 557 Td (Dana Katz) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 320 557 Td (***-**0245) Tj ET
+BT /F1 11 Tf 0.30 0.38 0.44 rg 44 531 Td (Statement period: 2026-11-01 to 2026-11-30 \(UTC\)) Tj ET
+0.94 0.97 0.97 rg 44 461 524 50 re f
+BT /F2 9 Tf 0.00 0.35 0.32 rg 56 492 Td (TRANSACTION COUNT) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 226 492 Td (TOTAL CREDITS \(USD\)) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 405 492 Td (TOTAL DEBITS \(USD\)) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 56 473 Td (26) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 226 473 Td ($620.00) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 405 473 Td ($496.14) Tj ET
+BT /F2 17 Tf 0.07 0.14 0.22 rg 44 428 Td (Transaction activity) Tj ET
+0.88 0.96 0.94 rg 44 390 524 25 re f
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 53 399 Td (DATE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 126 399 Td (DESCRIPTION) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 302 399 Td (REFERENCE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 407 399 Td (AMOUNT \(USD\)) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 488 399 Td (BALANCE \(USD\)) Tj ET
+0.96 0.98 0.98 rg 44 367 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 373 Td (2026-11-15) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 373 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 373 Td (TX-DEMO-5) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 373 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 373 Td ($2,788.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 352 Td (2026-11-16) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 352 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 352 Td (TX-DEMO-4) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 352 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 352 Td ($2,778.34) Tj ET
+0.96 0.98 0.98 rg 44 325 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 331 Td (2026-11-17) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 331 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 331 Td (TX-DEMO-3) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 331 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 331 Td ($2,768.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 310 Td (2026-11-18) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 310 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 310 Td (TX-DEMO-2) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 310 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 310 Td ($2,758.34) Tj ET
+0.96 0.98 0.98 rg 44 283 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 289 Td (2026-11-19) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 289 Td (Daily purchase) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 289 Td (TX-DEMO-1) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 289 Td (-$10.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 289 Td ($2,748.34) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 268 Td (2026-11-20) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 268 Td (Streamly subscription) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 268 Td (TX-883401) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 268 Td (-$12.99) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 268 Td ($2,735.35) Tj ET
+0.96 0.98 0.98 rg 44 241 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 247 Td (2026-11-22) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 247 Td (Transfer from Maya Cohen) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 247 Td (TX-883520) Tj ET
+BT /F1 10.5 Tf 0.00 0.35 0.32 rg 407 247 Td (+$120.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 247 Td ($2,855.35) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 226 Td (2026-11-24) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 226 Td (Corner Market) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 226 Td (TX-883655) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 226 Td (-$54.10) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 226 Td ($2,801.25) Tj ET
+0.96 0.98 0.98 rg 44 199 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 205 Td (2026-11-26) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 205 Td (City Electric Co.) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 205 Td (TX-883702) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 205 Td (-$112.75) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 205 Td ($2,688.50) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 184 Td (2026-11-28) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 184 Td (Transfer from savings) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 184 Td (TX-883870) Tj ET
+BT /F1 10.5 Tf 0.00 0.35 0.32 rg 407 184 Td (+$500.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 184 Td ($3,188.50) Tj ET
+0.96 0.98 0.98 rg 44 157 524 20 re f
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 163 Td (2026-11-29) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 163 Td (City Transit card top-up) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 163 Td (TX-883911) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 163 Td (-$40.00) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 163 Td ($3,148.50) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 53 142 Td (2026-11-30) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 126 142 Td (Corner Market) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 302 142 Td (TX-883950) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 407 142 Td (-$86.30) Tj ET
+BT /F1 10.5 Tf 0.07 0.14 0.22 rg 488 142 Td ($3,062.20) Tj ET
+0.78 0.84 0.84 rg 44 58 524 0.7 re f
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 42 Td (Pre-generated statement based on fictional seeded banking data.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 28 Td (Static training snapshot. Not an official bank record.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 503 42 Td (Page 2 of 2) Tj ET
+endstream
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000224 00000 n 
+0000000326 00000 n 
+0000000495 00000 n 
+0000000631 00000 n 
+0000007181 00000 n 
+0000007317 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 5 0 R >>
+startxref
+13232
+%%EOF

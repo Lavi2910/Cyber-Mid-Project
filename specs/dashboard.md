@@ -1,10 +1,12 @@
 # Spec: Dashboard (Overview page) and accounts API
 
 - **Owner:** Adi (slice B)
-- **Status:** Draft
+- **Status:** Agreed
 - **Jira:** CMP-10
 
-> **Review note (2026-12-10):** Adi (spec owner) authorized building CMP-10 before formal team approval, the same way as CMP-8. The status stays **Draft** until the team approves this spec. It was first proposed with the implementation on PR #19, which was closed so that CMP-10 could be resubmitted on its own on top of the merged CMP-8 AppShell (PR #22). This version adds real session login, the theme decisions below, and the transaction timestamp correction; it needs the team's approval again.
+> **Review note (2026-12-13):** Agreed. The team approved CMP-10, which merged in PR #23 (`831bfd5`).
+>
+> **History:** CMP-10 was first proposed with the implementation on PR #19, closed so that it could be resubmitted on its own on top of the merged CMP-8 AppShell (PR #22). Adi (spec owner) authorized building it before formal team approval, the same way as CMP-8, and the spec stayed Draft until that approval.
 
 ## Goal
 
@@ -23,17 +25,19 @@ A signed-in customer opens Overview and sees a greeting, a balance card for each
 
 ## Dependencies
 
-| Dependency                        | State                                  | What CMP-10 uses                                                                                                                                                                                                 |
-| --------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CMP-8 AppShell (slice B)          | Merged (PR #22, `849ceaa`)             | The AppShell layout route inside `RequireAuth`, the `ROUTES` entries and the sidebar theme variables. AppShell passes the `User` on with `<Outlet context={user} />`, read here with `useOutletContext<User>()`. |
-| Auth and login (slice A)          | Merged                                 | `requireAuth` reads the `sid` session cookie; `authenticatedUser(req)` gives the signed-in user. There is no `DEV_USER_ID` fallback any more, and CMP-10 does not use one.                                       |
-| CMP-9 schema and seed (slice B)   | Merged (PR #4)                         | `accounts` and `transactions` and their seed data.                                                                                                                                                               |
-| CMP-13 Transactions API (slice C) | Not merged (PR #5 open, `feat/cmp-13`) | `GET /api/transactions?page=1`. Until it is on `main`, Recent activity uses the temporary sample rows below.                                                                                                     |
+| Dependency                         | State                                          | What CMP-10 uses                                                                                                                                                                                                 |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CMP-8 AppShell (slice B)           | Merged (PR #22, `849ceaa`)                     | The AppShell layout route inside `RequireAuth`, the `ROUTES` entries and the sidebar theme variables. AppShell passes the `User` on with `<Outlet context={user} />`, read here with `useOutletContext<User>()`. |
+| Auth and login (slice A)           | Merged                                         | `requireAuth` reads the `sid` session cookie; `authenticatedUser(req)` gives the signed-in user. There is no `DEV_USER_ID` fallback any more, and CMP-10 does not use one.                                       |
+| CMP-9 schema and seed (slice B)    | Merged (PR #4)                                 | `accounts` and `transactions` and their seed data.                                                                                                                                                               |
+| CMP-13 Transactions API (slice C)  | Merged (PR #5; optional account filter PR #25) | `GET /api/transactions?page=1`, without `accountId`, so Recent activity covers all of the user's accounts. It shows only this real data (sample rows removed in CMP-33).                                         |
+| CMP-14 Transactions page (slice C) | Merged (PR #27)                                | Nothing directly. "View all", "Statements" and "Download statement" link to its `/transactions` route. It uses the same shared `formatUsd`.                                                                      |
+| CMP-20 Support page (slice D)      | Merged (PR #10)                                | Nothing directly. The Messages widget links to its `/support` route.                                                                                                                                             |
 
 ## Coordination
 
-- **Admin and customer routes (slice A, Almog):** already coordinated with Almog. The routing is **intentionally unchanged** in CMP-10: `RequireAuth` still only checks that someone is logged in, so an admin session that opens `/overview` gets the customer Dashboard with no accounts (and, until CMP-13 merges, the labelled sample rows). The server still returns only the admin's own, empty, data. Any role-based route separation is slice A's change, not CMP-10's.
-- **Support page (slice D, Noam):** already coordinated with Noam. CMP-10 does not touch `/support`, which stays the customer Support route inside the AppShell (CMP-8's placeholder until Noam's PR #10 merges). When the two meet, the merge keeps `SupportPage` inside the AppShell children, a single `support` key in `ROUTES`, both `API` sets (`accounts`/`transactions` and the ticket paths), and one copy of the identical `--color-primary-soft`, `--color-primary-dark` and `--color-on-primary` lines in `theme.css`.
+- **Admin and customer routes (slice A, Almog):** already coordinated with Almog. The routing is **intentionally unchanged** in CMP-10: `RequireAuth` still only checks that someone is logged in, so an admin session that opens `/overview` gets the customer Dashboard with no accounts and no recent activity. The server still returns only the admin's own, empty, data. Any role-based route separation is slice A's change, not CMP-10's.
+- **Support page (slice D, Noam):** already coordinated with Noam. CMP-10 does not touch `/support`, the customer Support route inside the AppShell. Since Noam's PR #10 merged, `main` has `SupportPage` inside the AppShell children, a single `support` key in `ROUTES`, both `API` sets (`accounts`/`transactions` and the ticket paths), and one copy of the `--color-primary-soft`, `--color-primary-dark` and `--color-on-primary` lines in `theme.css`.
 
 ## API
 
@@ -50,7 +54,7 @@ As in `specs/api.md`.
 
 ### `GET /api/transactions?page=1` (used, owned by slice C)
 
-As in `specs/api.md` and `specs/transactions-api.md` (CMP-13): `200 { data: { items, page, pageSize, total } }`, newest first. The Dashboard shows the first 5 of `items`, in the order the server returns them. Ownership is enforced by that endpoint. The client sends no user or account id.
+As in `specs/api.md` and `specs/transactions-api.md` (CMP-13): `200 { data: { items, page, pageSize, total } }`, newest first. The Dashboard shows the first 5 of `items`, in the order the server returns them. Ownership is enforced by that endpoint. The client sends no user or account id, and no `accountId` filter (PR #25).
 
 ## Database
 
@@ -100,21 +104,13 @@ Page `client/src/pages/Dashboard/DashboardPage.tsx` at `ROUTES.overview` (`/over
   - `Account` type (`id`, `type`, `numberLast4`, `balanceCents`, `dailyLimitCents`) in `client/src/types.ts`, because Transfer uses it too.
   - `API.accounts` (`/accounts`) and `API.transactions` (`/transactions`) in `client/src/constants.ts`, next to CMP-8's `logout`. If slice C adds `API.transactions` first, the same key and value is kept once.
 
-### Temporary sample rows (until CMP-13 is merged)
+### Sample rows (removed in CMP-33)
 
-`specs/api.md` says Recent activity shows the design's sample rows until slice C's endpoint is ready.
-
-- The 5 rows from the design are kept in a single file, `client/src/pages/Dashboard/sample-activity.ts`, with a comment saying they are temporary.
-- They are shown only when `GET /api/transactions` returns `404`, which means the route does not exist yet. Any other error, including a network failure, shows the error message instead.
-- While they are shown, the card says clearly that they are not the user's data: a "Sample data" badge next to the title, and the line "Example rows from the design. Your transactions will appear here once the Transactions API is connected."
-- As soon as the endpoint exists, real data replaces them with no client change (checked against CMP-13's real module, see `specs/dashboard-verification.md`).
-- **Removed in a follow-up**, once CMP-13 is on `main`: the file, the `404` check and the label are deleted.
+Until CMP-13 merged, a `404` from `GET /api/transactions` made Recent activity show the design's 5 rows from `sample-activity.ts`, with a "Sample data" badge and an explanation line. CMP-33 deleted the file, the `404` fallback, the badge, the line and their styles (`dashboard__sample-badge`, `dashboard__sample-note`). Recent activity now shows only real data; every error from the transactions request, `404` included, shows the error message in the card, and `401` still goes to Login. The Messages widget is unchanged.
 
 ### Money formatting
 
-There is no shared `formatUsd` on `main`. Slice C's `formatUsd` (on `feat/cmp-14`) sits in its own page folder and is not changed by this feature.
-
-`client/src/lib/format.ts` adds:
+`client/src/lib/format.ts` (added by CMP-10) holds the only `formatUsd`, shared by the Dashboard and CMP-14's Transactions page (PR #27); there is no second copy.
 
 ```ts
 // Formats whole cents as US dollars: 481220 → "$4,812.20", -63045 → "−$630.45".
@@ -124,7 +120,6 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 
 - It works on whole cents with integer math, so there are no rounding errors.
 - It uses the minus sign `−` (U+2212), as in the design.
-- It has the same name, signature and output as slice C's function, so slice C can switch to it later without any change in behavior.
 
 ### Theme
 
@@ -133,7 +128,7 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 - If the Dashboard needs a variable that is not in `theme.css` when it is built, use the one a teammate has already merged with the same purpose. Only if none exists, add a new variable with a new name. Existing values are never changed and no variable is defined twice.
 - Applied to the current `main`:
   - **Reused:** `--color-surface`, `--color-text`, `--color-text-muted`, `--color-border` (`#cbd5e1`, so card borders are a shade darker than the `#e2e8f0` first measured from the design) and `--color-error-text` (`#991b1b`) for error messages, instead of a new `--color-error`.
-  - **Added:** `--color-divider`, `--color-positive`, `--color-primary-soft`, `--color-primary-dark`, `--color-on-primary`, `--radius-card` and `--space-xs` to `--space-xl`. Their values are the same as slice C's and slice D's branches, which define the same names.
+  - **Added:** `--color-divider`, `--color-positive`, `--color-primary-soft`, `--color-primary-dark`, `--color-on-primary`, `--radius-card` and `--space-xs` to `--space-xl`. Slice C's and slice D's pages use the same names; after their merges each is defined once in `theme.css`.
 
 ### Loading and errors
 
@@ -156,8 +151,8 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 - [ ] `/overview` is shown inside the merged AppShell, and Overview is the active sidebar link. All other routes are unchanged.
 - [ ] The Dashboard reads the user from `useOutletContext<User>()` as passed on by AppShell: the header shows "Good …, Dana" and "Customer ID 100245", and no "Last login".
 - [ ] The three cards show "Current account ·· 0245 $4,812.20 Available balance", "Savings ·· 0388 $12,400.00 Available balance" and "Credit card ·· 4821 −$630.45 Outstanding balance".
-- [ ] With CMP-13 present, Recent activity shows the first 5 items of `GET /api/transactions?page=1` in the order the server returns them, with formatted date, description, category and amount, and no sample label.
-- [ ] Without CMP-13, Recent activity shows the 5 sample rows with the "Sample data" badge and explanation line.
+- [ ] Recent activity shows the first 5 items of `GET /api/transactions?page=1` in the order the server returns them, with formatted date, description, category and amount.
+- [ ] There is no sample data: no `sample-activity.ts`, no "Sample data" badge or explanation line, and a `404` from the transactions request shows an error like any other failure.
 - [ ] "View all", "New transfer", "Statements" and the 3 quick actions go to the routes above without a full page reload.
 - [ ] The Messages widget shows the static text and links to `/support`.
 - [ ] If either request fails, its section shows an error and the other section still renders. The screen is never blank.
@@ -170,5 +165,8 @@ export function formatUsd(cents: number, showPlus?: boolean): string;
 
 1. **Timestamp correction (whole team):** include `005_transactions_created_at_not_null.sql` and the `specs/db-schema.md` change in the CMP-10 PR, or submit it as its own PR after CMP-10? Either way it is the same, unchanged change.
 2. **Rows without a timestamp (whole team):** none were found, but if a teammate's database has some, the migration stops the server. Who decides what those rows get (a known real date, or deleting test rows)? The migration will not guess.
-3. **Order of tied rows (slice C, CMP-13/CMP-9):** with CMP-13, Dana's 5th row is "Transfer to current account −$500.00", where the design shows "Transfer from savings +$500.00". Both legs of that seed transfer share `2026-11-28T09:00Z`, and CMP-13 breaks ties by `id DESC`. The Dashboard keeps the server's order.
-4. **Merge order with slice C:** `theme.css` will get the same `--color-divider`, `--color-positive`, `--radius-card` and `--space-*` lines from slice C's branches and from CMP-10. The values are identical; whoever merges second keeps one copy. (Slice D's overlap is covered under Coordination.)
+
+### Resolved
+
+- **Order of tied rows (slice C):** CMP-13's agreed contract breaks ties by `id DESC`, so Dana's 5th row is "Transfer to current account −$500.00" (both legs of that seed transfer share `2026-11-28T09:00Z`), where the design shows "Transfer from savings +$500.00". The Dashboard keeps the server's order.
+- **Merge order with slices C and D:** after PRs #5, #10, #25 and #27, the shared `theme.css`, `ROUTES` and `API` entries each appear once on `main`.
