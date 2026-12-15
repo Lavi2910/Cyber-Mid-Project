@@ -2,6 +2,13 @@
 export const MAX_TICKET_ID = 2_147_483_647;
 export const MAX_ACCOUNT_ID = 2_147_483_647;
 
+// Transfers (specs/transfers-api.md).
+// Our bank code: an account number starting with it must exist in our accounts table.
+export const BANK_CODE = '099';
+export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
+export const DEFAULT_TRANSFER_DESCRIPTION = 'Transfer';
+export const TRANSFER_CATEGORY = 'Transfer';
+
 export const DEFAULT_TRANSACTION_PAGE = 1;
 export const TRANSACTION_PAGE_SIZE = 9;
 // Login session cookie. The value is the sessions.id token.
