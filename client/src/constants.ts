@@ -22,6 +22,7 @@ export const API = {
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
   adminUsers: '/admin/users',
+  profile: '/profile',
   statements: '/statements',
   statementDownload: (id: number) => `/statements/${id}/download`,
 };
@@ -49,3 +50,9 @@ export const AFTERNOON_START_HOUR = 12;
 export const EVENING_START_HOUR = 18;
 
 export const ADMIN_SEARCH_DELAY_MS = 250;
+
+// Keep the editor's validation aligned with the Profile controller.
+export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, address: 500 };
+export const PROFILE_INVALID_CHARACTERS = /[\p{Cc}\p{Cs}\u2028\u2029]/u;
+export const PROFILE_HOSTNAME_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+export const PROFILE_PHONE = /^(?=.*[0-9])\+?[0-9 .()-]+$/;

@@ -23,3 +23,10 @@ export const SESSION_ID_BYTES = 32;
 
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
+
+export const PROFILE_CACHE_CONTROL = 'private, no-store';
+export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, address: 500 };
+// Valid surrogate pairs represent one code point; lone surrogates cannot round-trip.
+export const PROFILE_INVALID_CHARACTERS = /[\p{Cc}\p{Cs}\u2028\u2029]/u;
+export const PROFILE_HOSTNAME_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+export const PROFILE_PHONE = /^(?=.*[0-9])\+?[0-9 .()-]+$/;

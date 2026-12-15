@@ -9,6 +9,7 @@ import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
+import { ProfilePage } from './pages/Profile/ProfilePage.tsx';
 import { SupportPage } from './pages/Support/SupportPage.tsx';
 import { TransactionsPage } from './pages/Transactions/TransactionsPage.tsx';
 
@@ -26,7 +27,7 @@ export const appRoutes: RouteObject[] = [
           { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
           { path: ROUTES.transactions, element: <TransactionsPage /> },
           { path: ROUTES.support, element: <SupportPage /> },
-          { path: ROUTES.profile, element: <ComingSoon pageName="Profile & security" /> },
+          { path: ROUTES.profile, element: <ProfilePage /> },
         ],
       },
     ],
