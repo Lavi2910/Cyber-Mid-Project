@@ -50,6 +50,7 @@ Add `/admin/support` as a child of the existing `AdminLayout` from CMP-21. Add a
 - Show a labeled reply field only for an open ticket. Disable repeat submission while a reply is pending.
 - For a closed ticket, show the conversation read-only and a clear `Closed` status. Do not show an active reply form.
 - After a successful reply, append the returned message once, keep the ticket selected and refresh the inbox order.
+- Leaving the Admin Support page does not cancel a reply already accepted for delivery, but it must stop all follow-up UI updates and inbox refreshes for the unmounted page.
 - If a reply fails, preserve its draft and show an error. If only the inbox refresh fails after a successful reply, offer a refresh retry that cannot resend the reply.
 - Show distinct loading, empty and retry states for the inbox and conversation. Ignore stale inbox and conversation responses after a newer request or ticket selection.
 - Use the shared API helper and validate successful inbox and conversation payloads before rendering them. A `401` redirects to `/admin/login` with history replacement, while a `403` leaves the admin area and redirects home, matching CMP-21.
@@ -61,6 +62,7 @@ Add `/admin/support` as a child of the existing `AdminLayout` from CMP-21. Add a
 - [ ] An admin can open any ticket. The ticket owner can also reload the thread and see the admin's reply with `isStaff: true`.
 - [ ] The UI permits a reply only while the selected ticket is open. A closed ticket is read-only, and a server-side `409` refreshes or updates the visible closed state without losing the draft.
 - [ ] A successful reply appears exactly once and can move its ticket to the top of the inbox. A failed refresh can be retried without resending it.
+- [ ] Leaving the page while a reply is pending causes no state updates or follow-up inbox request after the reply finishes.
 - [ ] Inbox and thread loading, empty and error states are visible; keyboard users can select a ticket and send a reply.
 - [ ] An older thread response cannot replace the conversation for the current selection.
 - [ ] Expired sessions and revoked admin access leave the admin area, and malformed successful payloads show the normal error state instead of crashing the page.

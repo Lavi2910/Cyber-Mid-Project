@@ -28,6 +28,7 @@ export function AdminSupportPage() {
   const listRequestId = useRef(0);
   const requestId = useRef(0);
   const selectedIdRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   const handleError = useCallback(
     (error: unknown) => {
@@ -73,9 +74,12 @@ export function AdminSupportPage() {
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     void loadTickets();
     return () => {
+      mountedRef.current = false;
       listRequestId.current += 1;
+      requestId.current += 1;
     };
   }, [loadTickets]);
 
@@ -107,17 +111,19 @@ export function AdminSupportPage() {
           expectedStatus: 201,
         }),
       );
+      if (!mountedRef.current) return;
       if (selectedIdRef.current === thread.id) {
         setThread({ ...thread, messages: [...thread.messages, message] });
       }
       setDraft('');
       await loadTickets();
     } catch (error: unknown) {
+      if (!mountedRef.current) return;
       if (handleError(error)) return;
       setReplyError(describeError(error));
       if (error instanceof ApiError && error.status === 409) await loadThread(thread.id, true);
     } finally {
-      setSending(false);
+      if (mountedRef.current) setSending(false);
     }
   }
 
