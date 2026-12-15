@@ -25,6 +25,7 @@ export function AdminSupportPage() {
   const [replyError, setReplyError] = useState('');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const listRequestId = useRef(0);
   const requestId = useRef(0);
   const selectedIdRef = useRef<number | null>(null);
 
@@ -41,12 +42,15 @@ export function AdminSupportPage() {
   );
 
   const loadTickets = useCallback(async () => {
+    const currentRequest = ++listRequestId.current;
     setListError('');
     try {
       const data = parseAdminTickets(await api<unknown>(API.adminTickets));
+      if (currentRequest !== listRequestId.current) return;
       setTickets(data);
       setSelectedId((current) => current ?? data[0]?.id ?? null);
     } catch (error: unknown) {
+      if (currentRequest !== listRequestId.current) return;
       if (!handleError(error)) setListError(describeError(error));
     }
   }, [handleError]);
@@ -70,6 +74,9 @@ export function AdminSupportPage() {
 
   useEffect(() => {
     void loadTickets();
+    return () => {
+      listRequestId.current += 1;
+    };
   }, [loadTickets]);
 
   useEffect(() => {

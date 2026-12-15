@@ -104,6 +104,8 @@ before(async () => {
            (22, 3, 'Newest closed ticket', 'closed', '2026-12-11T08:00:00Z'),
            (23, 2, 'Newest tie breaker', 'open', '2026-12-11T08:00:00Z'),
            (24, 1, 'Admin-owned ticket', 'open', '2026-12-12T08:00:00Z')`);
+  await db.query(`INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at)
+    VALUES (21, 2, false, 'Original customer message', '2026-12-10T08:00:00Z')`);
   await db.query(`INSERT INTO accounts (user_id, type, account_number, number_last4, balance_cents, daily_limit_cents)
     VALUES (2, 'current', '099-000002', '0002', 12345, 50000),
            (2, 'credit_card', '099-000003', '0003', -2345, 50000),
@@ -248,9 +250,55 @@ test('support inbox requires an admin and lists every customer ticket by latest 
     body.data.every((ticket) => ticket.id !== 24),
     'Admin-owned tickets stay out of the customer inbox',
   );
+});
 
+test('admin replies through the inbox and the customer sees the staff response', async () => {
+  const adminLogin = await login('staff', 'admin');
+  assert.equal(adminLogin.response.status, 200);
+  const customerLogin = await login('dana.k', 'customer');
+  assert.equal(customerLogin.response.status, 200);
+
+  const inbox = await fetch(ticketsOrigin, { headers: { Cookie: adminLogin.cookie } });
+  assert.equal(inbox.status, 200);
+  const inboxJson = (await inbox.json()) as { data: AdminTicket[] };
+  assert.ok(inboxJson.data.some((ticket) => ticket.id === 21));
+
+  const adminThread = await fetch(`${apiOrigin}/tickets/21`, {
+    headers: { Cookie: adminLogin.cookie },
+  });
+  assert.equal(adminThread.status, 200);
+  assert.equal(adminThread.headers.get('cache-control'), 'private, no-store');
+
+  const reply = await fetch(`${apiOrigin}/tickets/21/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminLogin.cookie },
+    body: JSON.stringify({ body: 'Reply from the admin inbox' }),
+  });
+  assert.equal(reply.status, 201);
+
+  const customerThread = await fetch(`${apiOrigin}/tickets/21`, {
+    headers: { Cookie: customerLogin.cookie },
+  });
+  assert.equal(customerThread.status, 200);
+  assert.equal(customerThread.headers.get('cache-control'), 'private, no-store');
+  const customerJson = (await customerThread.json()) as {
+    data: { messages: Array<{ body: string; isStaff: boolean }> };
+  };
+  const latestMessage = customerJson.data.messages.at(-1);
+  assert.deepEqual(
+    { body: latestMessage?.body, isStaff: latestMessage?.isStaff },
+    {
+      body: 'Reply from the admin inbox',
+      isStaff: true,
+    },
+  );
+});
+
+test('support inbox returns an empty array when no customer tickets remain', async () => {
+  useActor(1);
+  await db.query('DELETE FROM ticket_messages');
   await db.query('DELETE FROM tickets');
-  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  const response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: [] });
 });

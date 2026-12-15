@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { PRIVATE_CACHE_CONTROL } from '../../constants.ts';
 import { listCustomers, listSupportTickets } from './admin-service.ts';
 
 type SearchQuery = { valid: true; value: string } | { valid: false };
@@ -20,12 +21,12 @@ export async function list(req: Request, res: Response): Promise<void> {
     return;
   }
   const data = await listCustomers(search.value);
-  res.set('Cache-Control', 'private, no-store');
+  res.set('Cache-Control', PRIVATE_CACHE_CONTROL);
   res.json({ data });
 }
 
 export async function listTickets(_req: Request, res: Response): Promise<void> {
   const data = await listSupportTickets();
-  res.set('Cache-Control', 'private, no-store');
+  res.set('Cache-Control', PRIVATE_CACHE_CONTROL);
   res.json({ data });
 }

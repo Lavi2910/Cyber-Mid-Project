@@ -3,7 +3,7 @@
 - **Owner:** Noam (slice D)
 - **Status:** Agreed
 - **Jira:** CMP-22
-- **Approval:** Noam approved reuse of the shared site theme and existing Admin layout on 2026-12-15.
+- **Approval:** Team approval confirmed by Noam on 2026-12-15; the implementation reuses the shared site theme and existing Admin layout.
 
 ## Goal
 
@@ -32,6 +32,7 @@ The inbox reuses the agreed CMP-19 endpoints:
 - `GET /api/tickets/:id` lets an admin read any ticket and returns the conversation.
 - `POST /api/tickets/:id/messages` accepts `{ body }` and returns `201 { data: <message> }` for an open ticket. The server derives `author_id` and `is_staff` from the authenticated admin.
 - A reply to a closed ticket returns `409 { error: "Ticket is closed" }`. It writes no message, does not update the ticket and emits no `ticket.replied` audit event. Missing or inaccessible tickets still return `404`.
+- All `/api/tickets` responses send `Cache-Control: private, no-store`, including conversation details and authentication or validation errors.
 
 All responses use the shared `{ data }` and `{ error }` shapes. Unexpected failures reach the central error handler.
 
@@ -50,7 +51,7 @@ Add `/admin/support` as a child of the existing `AdminLayout` from CMP-21. Add a
 - For a closed ticket, show the conversation read-only and a clear `Closed` status. Do not show an active reply form.
 - After a successful reply, append the returned message once, keep the ticket selected and refresh the inbox order.
 - If a reply fails, preserve its draft and show an error. If only the inbox refresh fails after a successful reply, offer a refresh retry that cannot resend the reply.
-- Show distinct loading, empty and retry states for the inbox and conversation. Ignore a stale conversation response after the administrator selects another ticket.
+- Show distinct loading, empty and retry states for the inbox and conversation. Ignore stale inbox and conversation responses after a newer request or ticket selection.
 - Use the shared API helper and validate successful inbox and conversation payloads before rendering them. A `401` redirects to `/admin/login` with history replacement, while a `403` leaves the admin area and redirects home, matching CMP-21.
 
 ## Acceptance criteria
