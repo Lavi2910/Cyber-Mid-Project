@@ -14,6 +14,13 @@ type Customer = {
   status: string;
   balanceCents: number;
 };
+type AdminTicket = {
+  id: number;
+  subject: string;
+  status: string;
+  customerName: string;
+  updatedAt: string;
+};
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 const testPassword = process.env.SEED_USER_PASSWORD;
@@ -25,6 +32,7 @@ let publicBefore: Record<string, string>;
 let db: pg.Pool;
 let appServer: Server;
 let origin: string;
+let ticketsOrigin: string;
 let apiOrigin: string;
 let currentCookie = '';
 
@@ -63,7 +71,7 @@ before(async () => {
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
   ({ db } = await import('../../lib/db.ts'));
   const { app } = await import('../../app.ts');
-  for (const name of ['001_auth.sql', '002_accounts.sql']) {
+  for (const name of ['001_auth.sql', '002_accounts.sql', '004_support.sql']) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
@@ -91,6 +99,10 @@ before(async () => {
      WHERE id IN (1, 2)`,
     [testPassword],
   );
+  await db.query(`INSERT INTO tickets (id, user_id, subject, status, updated_at)
+    VALUES (21, 2, 'Older open ticket', 'open', '2026-12-10T08:00:00Z'),
+           (22, 3, 'Newest closed ticket', 'closed', '2026-12-11T08:00:00Z'),
+           (23, 2, 'Newest tie breaker', 'open', '2026-12-11T08:00:00Z')`);
   await db.query(`INSERT INTO accounts (user_id, type, account_number, number_last4, balance_cents, daily_limit_cents)
     VALUES (2, 'current', '099-000002', '0002', 12345, 50000),
            (2, 'credit_card', '099-000003', '0003', -2345, 50000),
@@ -107,6 +119,7 @@ before(async () => {
   assert.ok(address && typeof address !== 'string');
   apiOrigin = `http://127.0.0.1:${address.port}/api`;
   origin = `${apiOrigin}/admin/users`;
+  ticketsOrigin = `${apiOrigin}/admin/tickets`;
 });
 
 after(async () => {
@@ -183,6 +196,58 @@ test('directory lists customers only with aggregate, negative and zero balances'
     },
   ]);
   assert.deepEqual(await request('?q=%20%20'), response);
+});
+
+test('support inbox requires an admin and lists every customer ticket by latest activity', async () => {
+  useActor(null);
+  let response = await fetch(ticketsOrigin);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'Not logged in' });
+
+  useActor(2);
+  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: 'Admins only' });
+
+  useActor(1);
+  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = (await response.json()) as { data: AdminTicket[] };
+  assert.deepEqual(
+    body.data.map(({ id, subject, status, customerName }) => ({
+      id,
+      subject,
+      status,
+      customerName,
+    })),
+    [
+      {
+        id: 23,
+        subject: 'Newest tie breaker',
+        status: 'open',
+        customerName: 'Dana Katz',
+      },
+      {
+        id: 22,
+        subject: 'Newest closed ticket',
+        status: 'closed',
+        customerName: 'Yoav Levi',
+      },
+      {
+        id: 21,
+        subject: 'Older open ticket',
+        status: 'open',
+        customerName: 'Dana Katz',
+      },
+    ],
+  );
+  assert.ok(body.data.every((ticket) => !Number.isNaN(Date.parse(ticket.updatedAt))));
+
+  await db.query('DELETE FROM tickets');
+  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { data: [] });
 });
 
 async function login(username: string, portal: 'customer' | 'admin') {

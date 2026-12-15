@@ -37,3 +37,25 @@ export async function listCustomers(search: string) {
 
   return rows.map((row) => ({ ...row, balanceCents: readSafeInteger(row.balanceCents) }));
 }
+
+type AdminTicketSummary = {
+  id: number;
+  subject: string;
+  status: 'open' | 'closed';
+  customerName: string;
+  updatedAt: Date;
+};
+
+export async function listSupportTickets(): Promise<AdminTicketSummary[]> {
+  const { rows } = await db.query<AdminTicketSummary>(
+    `SELECT tickets.id,
+            tickets.subject,
+            tickets.status,
+            users.display_name AS "customerName",
+            tickets.updated_at AS "updatedAt"
+     FROM tickets
+     JOIN users ON users.id = tickets.user_id
+     ORDER BY tickets.updated_at DESC, tickets.id DESC`,
+  );
+  return rows;
+}
