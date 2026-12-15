@@ -1,0 +1,71 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Bastion Bank Monthly Statement - Dana Katz - September 2026) /Author (Bastion Bank Training) /Subject (Static fictional seeded banking data) >>
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1948 >>
+stream
+0.04 0.18 0.16 rg 0 657 612 135 re f
+0.05 0.49 0.40 rg 0 652 612 5 re f
+BT /F2 14 Tf 1 1 1 rg 44 754 Td (BASTION BANK) Tj ET
+BT /F2 32 Tf 1 1 1 rg 44 710 Td (Monthly Statement) Tj ET
+BT /F1 16 Tf 1 1 1 rg 44 679 Td (September 2026) Tj ET
+0.88 0.96 0.94 rg 44 607 193 23 re f
+BT /F2 10 Tf 0.00 0.35 0.32 rg 54 615 Td (FICTIONAL TRAINING MATERIAL) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 44 580 Td (ACCOUNT HOLDER) Tj ET
+BT /F2 10 Tf 0.30 0.38 0.44 rg 320 580 Td (CURRENT ACCOUNT) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 44 557 Td (Dana Katz) Tj ET
+BT /F1 16 Tf 0.07 0.14 0.22 rg 320 557 Td (***-**0245) Tj ET
+BT /F1 11 Tf 0.30 0.38 0.44 rg 44 531 Td (Statement period: 2026-09-01 to 2026-09-30 \(UTC\)) Tj ET
+0.94 0.97 0.97 rg 44 461 524 50 re f
+BT /F2 9 Tf 0.00 0.35 0.32 rg 56 492 Td (TRANSACTION COUNT) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 226 492 Td (TOTAL CREDITS \(USD\)) Tj ET
+BT /F2 9 Tf 0.00 0.35 0.32 rg 405 492 Td (TOTAL DEBITS \(USD\)) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 56 473 Td (0) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 226 473 Td ($0.00) Tj ET
+BT /F2 14 Tf 0.07 0.14 0.22 rg 405 473 Td ($0.00) Tj ET
+BT /F2 17 Tf 0.07 0.14 0.22 rg 44 428 Td (Transaction activity) Tj ET
+0.88 0.96 0.94 rg 44 390 524 25 re f
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 53 399 Td (DATE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 126 399 Td (DESCRIPTION) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 302 399 Td (REFERENCE) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 407 399 Td (AMOUNT \(USD\)) Tj ET
+BT /F2 9.5 Tf 0.00 0.35 0.32 rg 488 399 Td (BALANCE \(USD\)) Tj ET
+BT /F1 11 Tf 0.30 0.38 0.44 rg 53 358 Td (No transactions recorded during this statement period.) Tj ET
+0.78 0.84 0.84 rg 44 58 524 0.7 re f
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 42 Td (Pre-generated statement based on fictional seeded banking data.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 44 28 Td (Static training snapshot. Not an official bank record.) Tj ET
+BT /F1 9.5 Tf 0.30 0.38 0.44 rg 503 42 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000000490 00000 n 
+0000000626 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 5 0 R >>
+startxref
+2625
+%%EOF

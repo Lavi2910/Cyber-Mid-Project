@@ -1,5 +1,6 @@
 .transactions-page {
   display: grid;
+  container-type: inline-size;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
   min-width: 0;
@@ -188,4 +189,66 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
+}
+
+.transactions-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+@container (min-width: 48rem) {
+  .transactions-content {
+    grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr);
+  }
+}
+
+.monthly-statements {
+  padding: clamp(var(--space-md), 2vw, var(--space-lg));
+  overflow-wrap: anywhere;
+}
+
+.monthly-statements h2 {
+  margin: 0 0 var(--space-sm);
+  font: 700 1.125rem var(--font-heading);
+}
+
+.monthly-statements ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.monthly-statements li {
+  padding-block: var(--space-xs);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.monthly-statements li:last-child {
+  border-bottom: 0;
+}
+
+.statement-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-xs);
+}
+
+.monthly-statements .statement-download {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border: 0;
+  padding: var(--space-xs);
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.monthly-statements [role='status'] {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
 }

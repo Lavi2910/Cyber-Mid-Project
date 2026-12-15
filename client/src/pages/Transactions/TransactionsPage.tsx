@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router';
 import { ACCOUNT_TYPE_LABELS, API, FIRST_TRANSACTION_PAGE, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import type { Account } from '../../types.ts';
+import { MonthlyStatements } from './MonthlyStatements.tsx';
 import { EMPTY_FILTERS, TransactionFilters } from './TransactionFilters.tsx';
 import { transactionsPath } from './transactions-request.ts';
 import {
@@ -19,6 +20,7 @@ type HistoryRequest = {
   account: Account;
   filters: FilterValues;
   page: number;
+  statementScope: AbortController;
 };
 type Request = { kind: 'accounts'; previous?: HistoryRequest } | HistoryRequest;
 type Result =
@@ -41,13 +43,33 @@ export function TransactionsPage() {
     result: null,
   });
 
-  useEffect(() => {
+  const latestRequest = useRef(request);
+  const [signOut] = useState(() => new AbortController());
+  const handleUnauthorized = useCallback(
+    (error: unknown): boolean => {
+      if (!(error instanceof ApiError) || error.status !== 401) return false;
+      // Invalidate downloads immediately, before React commits the redirect.
+      signOut.abort();
+      setLoad((current) => ({ ...current, result: { status: 'signedOut' } }));
+      return true;
+    },
+    [signOut],
+  );
+
+  function start(next: Request) {
+    if (signOut.signal.aborted) return;
+    latestRequest.current = next;
+    setLoad({ request: next, result: null });
+  }
+
+  useLayoutEffect(() => {
     let active = true;
+    const isCurrent = () => active && latestRequest.current === request && !signOut.signal.aborted;
 
     function complete(next: Load) {
-      if (!active) return;
-      // A new request can be queued before the previous effect has cleaned up.
-      setLoad((current) => (current.request === request ? next : current));
+      if (!isCurrent()) return;
+      latestRequest.current = next.request;
+      setLoad(next);
     }
 
     async function load() {
@@ -66,6 +88,7 @@ export function TransactionsPage() {
             request: {
               kind: 'transactions',
               account,
+              statementScope: new AbortController(),
               filters: previous?.filters ?? EMPTY_FILTERS,
               page: previous?.account.id === account.id ? previous.page : FIRST_TRANSACTION_PAGE,
             },
@@ -81,13 +104,9 @@ export function TransactionsPage() {
           result: { status: 'ready', data: parseTransactionPage(data, page, account.id) },
         });
       } catch (error: unknown) {
-        if (error instanceof ApiError && error.status === 401) {
-          complete({ request, result: { status: 'signedOut' } });
-        } else if (
-          request.kind === 'transactions' &&
-          error instanceof ApiError &&
-          error.status === 404
-        ) {
+        if (!isCurrent() || handleUnauthorized(error)) return;
+        if (request.kind === 'transactions' && error instanceof ApiError && error.status === 404) {
+          request.statementScope.abort();
           complete({ request, result: { status: 'accountUnavailable' } });
         } else {
           complete({
@@ -105,11 +124,11 @@ export function TransactionsPage() {
     return () => {
       active = false;
     };
-  }, [request]);
+  }, [handleUnauthorized, request, signOut]);
 
   function load(filters: FilterValues, page: number) {
     if (request.kind === 'transactions') {
-      setLoad({ request: { ...request, filters, page }, result: null });
+      start({ ...request, filters, page });
     }
   }
 
@@ -140,74 +159,80 @@ export function TransactionsPage() {
         <TransactionFilters onApply={(filters) => load(filters, FIRST_TRANSACTION_PAGE)} />
       </div>
 
-      <section className="transactions-card transactions-results" aria-label="Transaction results">
-        {data && data.items.length > 0 && <TransactionsTable items={data.items} />}
+      <div className="transactions-content">
+        <section
+          className="transactions-card transactions-results"
+          aria-label="Transaction results"
+        >
+          {data && data.items.length > 0 && <TransactionsTable items={data.items} />}
 
-        {result?.status === 'error' && (
-          <div className="transactions-retry">
-            <p className="transactions-error" role="alert">
-              Could not load {request.kind}. {result.message}
+          {result?.status === 'error' && (
+            <div className="transactions-retry">
+              <p className="transactions-error" role="alert">
+                Could not load {request.kind}. {result.message}
+              </p>
+              <button type="button" onClick={() => start({ ...request })}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {accountUnavailable && request.kind === 'transactions' && (
+            <div className="transactions-retry">
+              <p className="transactions-error" role="alert">
+                Your current account is no longer available. Reload accounts to check for changes.
+              </p>
+              <button type="button" onClick={() => start({ kind: 'accounts', previous: request })}>
+                Reload accounts
+              </button>
+            </div>
+          )}
+
+          <div className="transactions-footer">
+            <p role="status" aria-atomic="true">
+              {!result && `Loading ${request.kind}…`}
+              {result?.status === 'missing' && 'No current account is available.'}
+              {result?.status === 'ambiguous' &&
+                'More than one current account was found. Transaction history cannot be shown.'}
+              {data && resultSummary(data)}
             </p>
-            <button
-              type="button"
-              onClick={() => setLoad({ request: { ...request }, result: null })}
-            >
-              Retry
-            </button>
+            <nav aria-label="Transaction pages" hidden={!account || result?.status === 'error'}>
+              {/* Keep focus on the paging control while a new page loads. */}
+              <button
+                type="button"
+                aria-disabled={!canGoBack}
+                onClick={() => {
+                  if (canGoBack && request.kind === 'transactions') {
+                    load(request.filters, Math.min(data.page - 1, lastPage));
+                  }
+                }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                aria-disabled={!canGoNext}
+                onClick={() => {
+                  if (canGoNext && request.kind === 'transactions') {
+                    load(request.filters, data.page + 1);
+                  }
+                }}
+              >
+                Next
+              </button>
+            </nav>
           </div>
+        </section>
+        {account && request.kind === 'transactions' && (
+          <MonthlyStatements
+            key={account.id}
+            accountId={account.id}
+            accountSignal={request.statementScope.signal}
+            signOutSignal={signOut.signal}
+            handleUnauthorized={handleUnauthorized}
+          />
         )}
-
-        {accountUnavailable && request.kind === 'transactions' && (
-          <div className="transactions-retry">
-            <p className="transactions-error" role="alert">
-              Your current account is no longer available. Reload accounts to check for changes.
-            </p>
-            <button
-              type="button"
-              onClick={() =>
-                setLoad({ request: { kind: 'accounts', previous: request }, result: null })
-              }
-            >
-              Reload accounts
-            </button>
-          </div>
-        )}
-
-        <div className="transactions-footer">
-          <p role="status" aria-atomic="true">
-            {!result && `Loading ${request.kind}…`}
-            {result?.status === 'missing' && 'No current account is available.'}
-            {result?.status === 'ambiguous' &&
-              'More than one current account was found. Transaction history cannot be shown.'}
-            {data && resultSummary(data)}
-          </p>
-          <nav aria-label="Transaction pages" hidden={!account || result?.status === 'error'}>
-            {/* Keep focus on the paging control while a new page loads. */}
-            <button
-              type="button"
-              aria-disabled={!canGoBack}
-              onClick={() => {
-                if (canGoBack && request.kind === 'transactions') {
-                  load(request.filters, Math.min(data.page - 1, lastPage));
-                }
-              }}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              aria-disabled={!canGoNext}
-              onClick={() => {
-                if (canGoNext && request.kind === 'transactions') {
-                  load(request.filters, data.page + 1);
-                }
-              }}
-            >
-              Next
-            </button>
-          </nav>
-        </div>
-      </section>
+      </div>
     </main>
   );
 }
