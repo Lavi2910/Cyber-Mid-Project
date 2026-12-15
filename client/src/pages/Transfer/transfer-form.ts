@@ -5,7 +5,7 @@ import {
   BANK_CODE,
   TRANSFER_DESCRIPTION_MAX_LENGTH,
 } from '../../constants.ts';
-import type { Account } from '../../types.ts';
+import type { TransferAccount } from './transfer-types.ts';
 
 // What the user typed, exactly as typed.
 export type FormValues = {
@@ -20,7 +20,7 @@ export type FieldErrors = Partial<Record<'toAccountNumber' | 'amount' | 'descrip
 // The checked values, frozen when the user clicks "Review transfer". The review screen and
 // the request body are both built from this one object, so they can never differ.
 export type TransferDraft = {
-  account: Account;
+  account: TransferAccount;
   toAccountNumber: string;
   amountCents: number;
   description: string;
@@ -60,7 +60,7 @@ export function normalizeAccountNumber(input: string): string | null {
 }
 
 // "Current account ·· 0245", as on the Dashboard cards.
-export function accountLabel(account: Account): string {
+export function accountLabel(account: TransferAccount): string {
   return `${ACCOUNT_TYPE_LABELS[account.type] ?? account.type} ·· ${account.numberLast4}`;
 }
 
@@ -106,7 +106,7 @@ export function checkDescription(input: string): Result<string> {
 // Checks every field. Returns the frozen draft, or one message per wrong field.
 export function validateTransfer(
   values: FormValues,
-  account: Account,
+  account: TransferAccount,
 ): { draft: TransferDraft } | { errors: FieldErrors } {
   const errors: FieldErrors = {};
   const toAccountNumber = normalizeAccountNumber(values.toAccountNumber);
@@ -140,7 +140,7 @@ export function toTransferRequest(draft: TransferDraft): TransferRequest {
 }
 
 // The daily limit card's numbers. Safe for a 0 limit and for usage above the limit.
-export function dailyLimitSummary(account: Account) {
+export function dailyLimitSummary(account: TransferAccount) {
   const leftCents = Math.max(0, account.dailyLimitCents - account.dailyUsedCents);
   const usedPercent =
     account.dailyLimitCents <= 0

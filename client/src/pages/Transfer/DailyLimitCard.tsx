@@ -1,9 +1,9 @@
 import { formatUsd } from '../../lib/format.ts';
-import type { Account } from '../../types.ts';
+import type { TransferAccount } from './transfer-types.ts';
 import { dailyLimitSummary } from './transfer-form.ts';
 
 type DailyLimitCardProps = {
-  account: Account;
+  account: TransferAccount;
   // True when the last reload of the accounts failed and these values may be old.
   isOutdated: boolean;
 };

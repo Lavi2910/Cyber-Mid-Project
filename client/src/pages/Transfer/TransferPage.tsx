@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router';
 import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
-import type { Account } from '../../types.ts';
 import { DailyLimitCard } from './DailyLimitCard.tsx';
 import { DetailsForm } from './DetailsForm.tsx';
 import type { SubmitError } from './DetailsForm.tsx';
@@ -19,7 +18,7 @@ import {
   validateTransfer,
 } from './transfer-form.ts';
 import type { FieldErrors, FormValues, TransferDraft } from './transfer-form.ts';
-import type { Payee, Step, TransferResult } from './transfer-types.ts';
+import type { Payee, Step, TransferAccount, TransferResult } from './transfer-types.ts';
 import './transfer.css';
 
 // Accounts and payees load separately, so a payees error never blocks typing a number.
@@ -80,7 +79,7 @@ export function TransferPage() {
     const requestId = accountsRequests.start();
     setIsRefreshing(true);
     try {
-      const data = await api<Account[]>(API.accounts);
+      const data = await api<TransferAccount[]>(API.accounts);
       if (isMountedRef.current && accountsRequests.isLatest(requestId)) {
         setAccounts(accountsLoaded(data));
       }

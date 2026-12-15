@@ -1,14 +1,14 @@
 // The accounts state of the Transfer page: what each GET /api/accounts answer does to it,
 // and which answer is allowed to change it. Kept free of React so it can be tested alone.
-import type { Account } from '../../types.ts';
+import type { TransferAccount } from './transfer-types.ts';
 
 // isOutdated: the newest reload failed, so the balances and daily usage shown may be old.
 export type AccountsState =
   | { status: 'loading' }
-  | { status: 'ready'; data: Account[]; isOutdated: boolean }
+  | { status: 'ready'; data: TransferAccount[]; isOutdated: boolean }
   | { status: 'error'; message: string };
 
-export function accountsLoaded(data: Account[]): AccountsState {
+export function accountsLoaded(data: TransferAccount[]): AccountsState {
   return { status: 'ready', data, isOutdated: false };
 }
 

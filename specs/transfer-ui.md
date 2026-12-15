@@ -4,7 +4,7 @@
 - **Status:** Draft
 - **Jira:** CMP-12
 
-> **Review note (2026-12-13):** First written and built on `feat/cmp-12-transfer-ui` (`3dab6ef`, 2026-12-10), before real login existed. This version ports it onto `feat/cmp-11-transfer-integration` (`d664f22`, CMP-11 on the current `main`). The page and its rules are unchanged; it now runs with real sessions, next to the merged Transactions page (CMP-14) and Support page (CMP-20). The status stays **Draft** until the team approves it. Every choice marked "Decision", and the proposed `dailyUsedCents` field, are listed in "Decisions for team approval".
+> **Review note (2026-12-15):** First written and built on `feat/cmp-12-transfer-ui` (`3dab6ef`, 2026-12-10), before real login existed, then ported onto the CMP-11 branch. CMP-11 has since merged to `main` through PR #29 (`513994e`), and this version is rebased onto the current `main` (`a45a9a1`, which also includes CMP-15, CMP-21 and CMP-22). The page and its rules are unchanged; it runs with real sessions, next to the merged Transactions page (CMP-14) and Support page (CMP-20). The status stays **Draft** until the team approves it. Every choice marked "Decision", and the proposed `dailyUsedCents` field, are listed in "Decisions for team approval".
 
 ## Goal
 
@@ -16,7 +16,7 @@ A signed-in customer opens **Transfer money**, picks one of their accounts, pick
 - Scheduled or future-dated transfers. The design's "Date" field is read-only and always today: every transfer happens now (CMP-11).
 - A payee name for typed account numbers. The API has no such field; "Payee name" only shows the name of the saved payee whose number matches.
 - Checking on the client that the destination is not the source. `GET /api/accounts` returns only the last 4 digits, so the server decides (`400 Cannot transfer to the same account`).
-- Changes to the AppShell (CMP-8), Dashboard (CMP-10), Transactions (CMP-14) or Support (CMP-20) pages, other than the shared `Account` type gaining `dailyUsedCents`. The Transactions page's account check (`transactions-response.ts`, Leon) ignores extra keys, so it keeps working and is not changed.
+- Changes to the AppShell (CMP-8), Dashboard (CMP-10), Transactions (CMP-14) or Support (CMP-20) pages. The shared `Account` type stays as agreed in CMP-10; only the Transfer page reads `dailyUsedCents` (see Shared client pieces). The Transactions page's account check (`transactions-response.ts`, Leon) ignores extra keys, so it keeps working and is not changed.
 - Login itself (slice A) and persistent audit rows (CMP-23).
 - Schema, migration or seed changes. No new library.
 
@@ -24,7 +24,7 @@ A signed-in customer opens **Transfer money**, picks one of their accounts, pick
 
 - **CMP-8 AppShell:** the page is the `ROUTES.transfer` child route of the AppShell layout. It reads nothing from the outlet context.
 - **CMP-10 Accounts API:** `GET /api/accounts`, extended here with `dailyUsedCents`.
-- **CMP-11 Transfers and Payees API:** `GET /api/payees` and `POST /api/transfers`, used exactly as `specs/transfers-api.md` defines them. CMP-11 is a local commit (`d664f22`) that is **not yet approved or merged**; this branch is built on it, so CMP-12 can only be merged after CMP-11. If CMP-11's contract changes in review, this page must follow.
+- **CMP-11 Transfers and Payees API:** `GET /api/payees` and `POST /api/transfers`, used exactly as `specs/transfers-api.md` defines them. CMP-11 is merged to `main` (PR #29), and its spec is Agreed. If CMP-11's contract changes later, this page must follow.
 - **CMP-13/CMP-14 Transactions:** the "Check Transactions" link in the uncertain-outcome warning opens the real Transactions page, where a transfer shows up with its `ref`.
 - **Auth (slice A):** the real `sid` session and `requireAuth`. There is no `DEV_USER_ID`. A missing, expired or locked-out session gets `401`, and the page goes to Login.
 
@@ -145,7 +145,7 @@ After a transfer attempt the page reloads `GET /api/accounts`. When the server i
 
 ### Shared client pieces
 
-- `client/src/types.ts`: `Account` gains `dailyUsedCents`.
+- `client/src/pages/Transfer/transfer-types.ts`: `TransferAccount` = the shared `Account` plus `dailyUsedCents`. The shared `Account` in `client/src/types.ts` is unchanged, so the pending field stays inside CMP-12 and other pages' account checks still describe exactly what they verify.
 - `client/src/constants.ts`: `API.payees` (`/payees`), `API.transfers` (`/transfers`), `BANK_CODE` (`'099'`), `TRANSFER_DESCRIPTION_MAX_LENGTH` (`140`).
 - `formatUsd` from `client/src/lib/format.ts`, the `api` helper from `client/src/lib/api.ts`.
 
@@ -214,5 +214,4 @@ None of these are in the shared contracts. They are built as described and stay 
 ## Open questions
 
 1. **Saving payees:** needs a `POST /api/payees` endpoint and a spec. Until then the checkbox stays disabled.
-2. **Merge order:** CMP-11 (`d664f22`) must be approved and merged first; this PR is built on it.
-3. **Mobile layout:** the AppShell has no mobile layout (CMP-8), so at 375 px the page fits but is cramped.
+2. **Mobile layout:** the AppShell has no mobile layout (CMP-8), so at 375 px the page fits but is cramped.

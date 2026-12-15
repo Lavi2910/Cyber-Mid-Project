@@ -9,12 +9,12 @@ import {
   toTransferRequest,
   validateTransfer,
 } from '../src/pages/Transfer/transfer-form.ts';
-import type { Account } from '../src/types.ts';
+import type { TransferAccount } from '../src/pages/Transfer/transfer-types.ts';
 
 const ok = <T>(value: T) => ({ ok: true, value });
 const WRONG_FORMAT = 'Enter an amount like 250 or 250.50.';
 
-const account: Account = {
+const account: TransferAccount = {
   id: 7,
   type: 'current',
   numberLast4: '0245',

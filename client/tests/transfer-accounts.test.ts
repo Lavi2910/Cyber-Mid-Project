@@ -6,9 +6,9 @@ import {
   createRequestCounter,
 } from '../src/pages/Transfer/transfer-accounts.ts';
 import type { AccountsState } from '../src/pages/Transfer/transfer-accounts.ts';
-import type { Account } from '../src/types.ts';
+import type { TransferAccount } from '../src/pages/Transfer/transfer-types.ts';
 
-function account(balanceCents: number): Account {
+function account(balanceCents: number): TransferAccount {
   return {
     id: 1,
     type: 'current',
@@ -25,7 +25,7 @@ const after = [account(480220)];
 // Runs answers through the page's rules: only the newest request's answer is applied.
 function applyInOrder(
   start: AccountsState,
-  answers: { requestId: number; result: Account[] | Error }[],
+  answers: { requestId: number; result: TransferAccount[] | Error }[],
   isLatest: (requestId: number) => boolean,
 ): AccountsState {
   return answers.reduce((state, { requestId, result }) => {

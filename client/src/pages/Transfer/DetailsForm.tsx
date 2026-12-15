@@ -2,7 +2,7 @@ import type { FormEvent, Ref } from 'react';
 import { Link } from 'react-router';
 import { ROUTES, TRANSFER_DESCRIPTION_MAX_LENGTH } from '../../constants.ts';
 import { formatUsd } from '../../lib/format.ts';
-import type { Account } from '../../types.ts';
+import type { TransferAccount } from './transfer-types.ts';
 import {
   accountLabel,
   descriptionLength,
@@ -18,8 +18,8 @@ export type SubmitError = { message: string; isUncertain: boolean };
 type TextField = 'toAccountNumber' | 'amount' | 'description';
 
 type DetailsFormProps = {
-  accounts: Account[];
-  account: Account;
+  accounts: TransferAccount[];
+  account: TransferAccount;
   values: FormValues;
   errors: FieldErrors;
   payeeName: string | null;
