@@ -102,7 +102,8 @@ before(async () => {
   await db.query(`INSERT INTO tickets (id, user_id, subject, status, updated_at)
     VALUES (21, 2, 'Older open ticket', 'open', '2026-12-10T08:00:00Z'),
            (22, 3, 'Newest closed ticket', 'closed', '2026-12-11T08:00:00Z'),
-           (23, 2, 'Newest tie breaker', 'open', '2026-12-11T08:00:00Z')`);
+           (23, 2, 'Newest tie breaker', 'open', '2026-12-11T08:00:00Z'),
+           (24, 1, 'Admin-owned ticket', 'open', '2026-12-12T08:00:00Z')`);
   await db.query(`INSERT INTO accounts (user_id, type, account_number, number_last4, balance_cents, daily_limit_cents)
     VALUES (2, 'current', '099-000002', '0002', 12345, 50000),
            (2, 'credit_card', '099-000003', '0003', -2345, 50000),
@@ -243,6 +244,10 @@ test('support inbox requires an admin and lists every customer ticket by latest 
     ],
   );
   assert.ok(body.data.every((ticket) => !Number.isNaN(Date.parse(ticket.updatedAt))));
+  assert.ok(
+    body.data.every((ticket) => ticket.id !== 24),
+    'Admin-owned tickets stay out of the customer inbox',
+  );
 
   await db.query('DELETE FROM tickets');
   response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });

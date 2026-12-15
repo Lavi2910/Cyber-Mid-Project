@@ -55,6 +55,7 @@ export async function listSupportTickets(): Promise<AdminTicketSummary[]> {
             tickets.updated_at AS "updatedAt"
      FROM tickets
      JOIN users ON users.id = tickets.user_id
+     WHERE users.role = 'customer'
      ORDER BY tickets.updated_at DESC, tickets.id DESC`,
   );
   return rows;

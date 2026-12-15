@@ -80,7 +80,10 @@ export function AdminSupportPage() {
   }, [loadThread, selectedId]);
 
   function selectTicket(ticketId: number) {
+    if (sending || ticketId === selectedIdRef.current) return;
     selectedIdRef.current = ticketId;
+    setDraft('');
+    setReplyError('');
     setSelectedId(ticketId);
   }
 
@@ -138,6 +141,7 @@ export function AdminSupportPage() {
                     type="button"
                     className="admin-support-ticket"
                     aria-pressed={ticket.id === selectedId}
+                    disabled={sending}
                     onClick={() => selectTicket(ticket.id)}
                   >
                     <span>

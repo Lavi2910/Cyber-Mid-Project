@@ -162,6 +162,11 @@
   background: var(--color-primary-soft);
 }
 
+.admin-support-ticket:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .admin-support-ticket span,
 .admin-support-ticket small,
 .admin-support-thread-header small,
