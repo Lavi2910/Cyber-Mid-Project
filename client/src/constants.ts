@@ -9,6 +9,7 @@ export const ROUTES = {
   support: '/support',
   profile: '/profile',
   admin: '/admin',
+  adminSupport: '/admin/support',
 };
 
 // API paths the client calls, passed to api(). Each slice adds its own endpoints.
@@ -22,6 +23,7 @@ export const API = {
   ticket: (id: number) => `/tickets/${id}`,
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
   adminUsers: '/admin/users',
+  adminTickets: '/admin/tickets',
   statements: '/statements',
   statementDownload: (id: number) => `/statements/${id}/download`,
 };

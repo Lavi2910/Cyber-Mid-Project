@@ -111,6 +111,163 @@
   margin-inline: auto;
 }
 
+.admin-support {
+  max-inline-size: 78rem;
+  margin-inline: auto;
+}
+
+.admin-support-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 0.75fr) minmax(0, 1.5fr);
+  gap: var(--space-lg);
+}
+
+.admin-support-list,
+.admin-support-thread {
+  min-inline-size: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.admin-support-list ul,
+.admin-support-messages {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.admin-support-list li + li,
+.admin-support-messages li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-support-ticket {
+  display: grid;
+  gap: var(--space-xs);
+  inline-size: 100%;
+  padding: var(--space-md);
+  border: 0;
+  border-inline-start: 4px solid transparent;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.admin-support-ticket[aria-pressed='true'] {
+  border-inline-start-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+
+.admin-support-ticket:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.admin-support-ticket span,
+.admin-support-ticket small,
+.admin-support-thread-header small,
+.admin-support-messages time {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.admin-support-thread-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-support-thread-header h2 {
+  margin: var(--space-xs) 0 0;
+}
+
+.admin-support-messages {
+  max-block-size: 28rem;
+  overflow-y: auto;
+}
+
+.admin-support-messages li {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.admin-support-messages li[data-staff='true'] {
+  background: var(--color-surface-muted);
+}
+
+.admin-support-messages li > small {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+}
+
+.admin-support-messages p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-support-note {
+  margin: 0;
+  padding: var(--space-lg);
+  color: var(--color-text-muted);
+}
+
+.admin-support-reply,
+.admin-support-reply-error {
+  margin: 0;
+  padding: var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+
+.admin-support-reply {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.admin-support-reply label {
+  font-weight: 650;
+}
+
+.admin-support-reply textarea {
+  min-block-size: 7rem;
+  resize: vertical;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.admin-support-send {
+  justify-self: end;
+  padding: var(--space-sm) var(--space-lg);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-support-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.admin-support-reply-error {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
 .admin-page-header {
   display: grid;
   gap: var(--space-sm);
@@ -365,5 +522,9 @@
 
   .admin-directory-header {
     padding: var(--space-md);
+  }
+
+  .admin-support-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
