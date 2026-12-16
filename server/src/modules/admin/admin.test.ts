@@ -290,7 +290,9 @@ test('audit log persists named and anonymous events and is restricted to admins'
   );
   assert.ok(body.data.every((entry) => entry.createdAt === '2026-12-16T10:00:00.000Z'));
 
-  const logError = t.mock.method(console, 'error', () => undefined);
+  const logError = t.mock.method(console, 'error', () => {
+    throw new Error('Error logger unavailable in test');
+  });
   await db.query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
   try {
     await assert.doesNotReject(audit(1, 'logout'));
