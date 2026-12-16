@@ -267,7 +267,7 @@ async function createAccount(
   return rows[0].id;
 }
 
-// Counts transfer.created events. The shared audit() is still the console stub (CMP-23).
+// Counts transfer.created events emitted by the shared audit helper.
 function watchAudit(t: TestContext) {
   const info = t.mock.method(console, 'info', () => undefined);
   return () =>

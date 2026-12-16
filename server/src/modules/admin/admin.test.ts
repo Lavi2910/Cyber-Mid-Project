@@ -33,6 +33,7 @@ let db: pg.Pool;
 let appServer: Server;
 let origin: string;
 let ticketsOrigin: string;
+let auditOrigin: string;
 let apiOrigin: string;
 let currentCookie = '';
 
@@ -123,6 +124,7 @@ before(async () => {
   apiOrigin = `http://127.0.0.1:${address.port}/api`;
   origin = `${apiOrigin}/admin/users`;
   ticketsOrigin = `${apiOrigin}/admin/tickets`;
+  auditOrigin = `${apiOrigin}/admin/audit`;
 });
 
 after(async () => {
@@ -250,6 +252,52 @@ test('support inbox requires an admin and lists every customer ticket by latest 
     body.data.every((ticket) => ticket.id !== 24),
     'Admin-owned tickets stay out of the customer inbox',
   );
+});
+
+test('audit log persists named and anonymous events and is restricted to admins', async (t) => {
+  useActor(null);
+  let response = await fetch(auditOrigin);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'Not logged in' });
+
+  useActor(2);
+  response = await fetch(auditOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: 'Admins only' });
+
+  useActor(1);
+  response = await fetch(auditOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { data: [] });
+
+  const { audit } = await import('../../lib/audit.ts');
+  await audit(1, 'login.succeeded');
+  await audit(null, 'login.failed');
+  await db.query("UPDATE audit_log SET created_at = '2026-12-16T10:00:00Z'");
+
+  response = await fetch(auditOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = (await response.json()) as {
+    data: Array<{ id: number; actorUsername: string | null; event: string; createdAt: string }>;
+  };
+  assert.deepEqual(
+    body.data.map(({ actorUsername, event }) => ({ actorUsername, event })),
+    [
+      { actorUsername: null, event: 'login.failed' },
+      { actorUsername: 'staff', event: 'login.succeeded' },
+    ],
+  );
+  assert.ok(body.data.every((entry) => entry.createdAt === '2026-12-16T10:00:00.000Z'));
+
+  const logError = t.mock.method(console, 'error', () => undefined);
+  await db.query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
+  try {
+    await assert.doesNotReject(audit(1, 'logout'));
+    assert.equal(logError.mock.callCount(), 1);
+  } finally {
+    await db.query('ALTER TABLE unavailable_audit_log RENAME TO audit_log');
+  }
 });
 
 test('admin replies through the inbox and the customer sees the staff response', async () => {
