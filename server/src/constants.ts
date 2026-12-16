@@ -32,3 +32,10 @@ export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, a
 export const PROFILE_INVALID_CHARACTERS = /[\p{Cc}\p{Cs}\u2028\u2029]/u;
 export const PROFILE_HOSTNAME_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 export const PROFILE_PHONE = /^(?=.*[0-9])\+?[0-9 .()-]+$/;
+
+export const PROFILE_PASSWORD_PATH = '/password';
+export const NEW_PASSWORD_MIN_CODE_POINTS = 4;
+export const NEW_PASSWORD_MAX_UTF8_BYTES = 72;
+export const PASSWORD_BCRYPT_COST = 10;
+export const INVALID_PASSWORD_CHANGE = 'Invalid password change';
+export const INCORRECT_CURRENT_PASSWORD = 'Current password is incorrect';
