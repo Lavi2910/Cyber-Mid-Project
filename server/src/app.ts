@@ -1,13 +1,14 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { STATEMENTS_CACHE_CONTROL } from './constants.ts';
+import { PROFILE_CACHE_CONTROL, STATEMENTS_CACHE_CONTROL } from './constants.ts';
 import { cors } from './lib/cors.ts';
 import { accountsRouter } from './modules/accounts/accounts-routes.ts';
 import { adminRouter } from './modules/admin/admin-routes.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
 import { payeesRouter } from './modules/payees/payees-routes.ts';
+import { profileRouter } from './modules/profile/profile-routes.ts';
 import { statementsRouter } from './modules/statements/statements-routes.ts';
 import { ticketsRouter } from './modules/tickets/tickets-routes.ts';
 import { transactionsRouter } from './modules/transactions/transactions-routes.ts';
@@ -21,6 +22,12 @@ app.use('/api/statements', (_req, res, next) => {
   res.set('Cache-Control', STATEMENTS_CACHE_CONTROL);
   next();
 });
+app.use('/api/profile', (_req, res, next) => {
+  res.set('Cache-Control', PROFILE_CACHE_CONTROL);
+  next();
+});
+// Let Profile validation distinguish JSON scalars from malformed JSON.
+app.patch('/api/profile', express.json({ strict: false }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -34,6 +41,7 @@ app.use('/api/tickets', ticketsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/transactions', transactionsRouter);
 app.use('/api/statements', statementsRouter);
+app.use('/api/profile', profileRouter);
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' });
