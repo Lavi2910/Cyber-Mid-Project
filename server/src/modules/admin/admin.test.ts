@@ -14,6 +14,13 @@ type Customer = {
   status: string;
   balanceCents: number;
 };
+type AdminTicket = {
+  id: number;
+  subject: string;
+  status: string;
+  customerName: string;
+  updatedAt: string;
+};
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
 const testPassword = process.env.SEED_USER_PASSWORD;
@@ -25,6 +32,7 @@ let publicBefore: Record<string, string>;
 let db: pg.Pool;
 let appServer: Server;
 let origin: string;
+let ticketsOrigin: string;
 let apiOrigin: string;
 let currentCookie = '';
 
@@ -63,7 +71,7 @@ before(async () => {
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
   ({ db } = await import('../../lib/db.ts'));
   const { app } = await import('../../app.ts');
-  for (const name of ['001_auth.sql', '002_accounts.sql']) {
+  for (const name of ['001_auth.sql', '002_accounts.sql', '004_support.sql']) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
@@ -91,6 +99,13 @@ before(async () => {
      WHERE id IN (1, 2)`,
     [testPassword],
   );
+  await db.query(`INSERT INTO tickets (id, user_id, subject, status, updated_at)
+    VALUES (21, 2, 'Older open ticket', 'open', '2026-12-10T08:00:00Z'),
+           (22, 3, 'Newest closed ticket', 'closed', '2026-12-11T08:00:00Z'),
+           (23, 2, 'Newest tie breaker', 'open', '2026-12-11T08:00:00Z'),
+           (24, 1, 'Admin-owned ticket', 'open', '2026-12-12T08:00:00Z')`);
+  await db.query(`INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, created_at)
+    VALUES (21, 2, false, 'Original customer message', '2026-12-10T08:00:00Z')`);
   await db.query(`INSERT INTO accounts (user_id, type, account_number, number_last4, balance_cents, daily_limit_cents)
     VALUES (2, 'current', '099-000002', '0002', 12345, 50000),
            (2, 'credit_card', '099-000003', '0003', -2345, 50000),
@@ -107,6 +122,7 @@ before(async () => {
   assert.ok(address && typeof address !== 'string');
   apiOrigin = `http://127.0.0.1:${address.port}/api`;
   origin = `${apiOrigin}/admin/users`;
+  ticketsOrigin = `${apiOrigin}/admin/tickets`;
 });
 
 after(async () => {
@@ -183,6 +199,108 @@ test('directory lists customers only with aggregate, negative and zero balances'
     },
   ]);
   assert.deepEqual(await request('?q=%20%20'), response);
+});
+
+test('support inbox requires an admin and lists every customer ticket by latest activity', async () => {
+  useActor(null);
+  let response = await fetch(ticketsOrigin);
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: 'Not logged in' });
+
+  useActor(2);
+  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: 'Admins only' });
+
+  useActor(1);
+  response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = (await response.json()) as { data: AdminTicket[] };
+  assert.deepEqual(
+    body.data.map(({ id, subject, status, customerName }) => ({
+      id,
+      subject,
+      status,
+      customerName,
+    })),
+    [
+      {
+        id: 23,
+        subject: 'Newest tie breaker',
+        status: 'open',
+        customerName: 'Dana Katz',
+      },
+      {
+        id: 22,
+        subject: 'Newest closed ticket',
+        status: 'closed',
+        customerName: 'Yoav Levi',
+      },
+      {
+        id: 21,
+        subject: 'Older open ticket',
+        status: 'open',
+        customerName: 'Dana Katz',
+      },
+    ],
+  );
+  assert.ok(body.data.every((ticket) => !Number.isNaN(Date.parse(ticket.updatedAt))));
+  assert.ok(
+    body.data.every((ticket) => ticket.id !== 24),
+    'Admin-owned tickets stay out of the customer inbox',
+  );
+});
+
+test('admin replies through the inbox and the customer sees the staff response', async () => {
+  const adminLogin = await login('staff', 'admin');
+  assert.equal(adminLogin.response.status, 200);
+  const customerLogin = await login('dana.k', 'customer');
+  assert.equal(customerLogin.response.status, 200);
+
+  const inbox = await fetch(ticketsOrigin, { headers: { Cookie: adminLogin.cookie } });
+  assert.equal(inbox.status, 200);
+  const inboxJson = (await inbox.json()) as { data: AdminTicket[] };
+  assert.ok(inboxJson.data.some((ticket) => ticket.id === 21));
+
+  const adminThread = await fetch(`${apiOrigin}/tickets/21`, {
+    headers: { Cookie: adminLogin.cookie },
+  });
+  assert.equal(adminThread.status, 200);
+  assert.equal(adminThread.headers.get('cache-control'), 'private, no-store');
+
+  const reply = await fetch(`${apiOrigin}/tickets/21/messages`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminLogin.cookie },
+    body: JSON.stringify({ body: 'Reply from the admin inbox' }),
+  });
+  assert.equal(reply.status, 201);
+
+  const customerThread = await fetch(`${apiOrigin}/tickets/21`, {
+    headers: { Cookie: customerLogin.cookie },
+  });
+  assert.equal(customerThread.status, 200);
+  assert.equal(customerThread.headers.get('cache-control'), 'private, no-store');
+  const customerJson = (await customerThread.json()) as {
+    data: { messages: Array<{ body: string; isStaff: boolean }> };
+  };
+  const latestMessage = customerJson.data.messages.at(-1);
+  assert.deepEqual(
+    { body: latestMessage?.body, isStaff: latestMessage?.isStaff },
+    {
+      body: 'Reply from the admin inbox',
+      isStaff: true,
+    },
+  );
+});
+
+test('support inbox returns an empty array when no customer tickets remain', async () => {
+  useActor(1);
+  await db.query('DELETE FROM ticket_messages');
+  await db.query('DELETE FROM tickets');
+  const response = await fetch(ticketsOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { data: [] });
 });
 
 async function login(username: string, portal: 'customer' | 'admin') {
