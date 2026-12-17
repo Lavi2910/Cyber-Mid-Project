@@ -24,6 +24,7 @@ export const API = {
   ticketMessages: (id: number) => `/tickets/${id}/messages`,
   adminUsers: '/admin/users',
   adminTickets: '/admin/tickets',
+  profile: '/profile',
   statements: '/statements',
   statementDownload: (id: number) => `/statements/${id}/download`,
   payees: '/payees',
@@ -59,3 +60,9 @@ export const BANK_CODE = '099';
 
 // The longest transfer reference (description) the Transfers API accepts (specs/transfers-api.md).
 export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
+
+// Keep the editor's validation aligned with the Profile controller.
+export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, address: 500 };
+export const PROFILE_INVALID_CHARACTERS = /[\p{Cc}\p{Cs}\u2028\u2029]/u;
+export const PROFILE_HOSTNAME_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+export const PROFILE_PHONE = /^(?=.*[0-9])\+?[0-9 .()-]+$/;
