@@ -224,7 +224,11 @@ export function DetailsForm({
       </div>
 
       <div className="transfer__actions">
-        <button type="submit" className="transfer__button transfer__button--primary">
+        <button
+          type="submit"
+          className="transfer__button transfer__button--primary"
+          disabled={submitError?.isUncertain === true}
+        >
           Review transfer
         </button>
         <Link to={ROUTES.overview} className="transfer__button">

@@ -121,6 +121,19 @@ The page goes back to Details, keeps every value, reloads the accounts, and show
 - `401`: the Login page, as above.
 - **Decision:** no response at all (network error, status `0`) or a `5xx`: the message, plus "We could not confirm whether this transfer went through. Check Transactions before you try again." with a link to Transactions. A `500` from CMP-11 means the transfer was rolled back, but a failure between the server and the browser cannot be told apart from one before the commit, so the page always warns.
 
+### Transfer response validation
+
+- A transfer is confirmed only after HTTP 201 with a valid response body.
+- The reference must be TX- followed by a valid UUID v4.
+- balanceAfterCents must be a non-negative safe integer.
+- Unexpected success statuses, missing data and malformed
+  responses are treated as uncertain outcomes.
+- While the outcome is uncertain, the current form cannot
+  be submitted again. The user must check Transactions
+  before initiating another transfer.
+- Account refresh requests never resend a transfer.
+- No transfer request is retried automatically.
+
 ### Failed reload of the accounts
 
 After a transfer attempt the page reloads `GET /api/accounts`. When the server is down this reload fails too, and it must not hide what happened to the transfer.
@@ -180,6 +193,11 @@ Transfer page:
 - [ ] Keyboard only: every step can be completed with Tab, Enter and Space, with a visible focus ring.
 - [ ] No horizontal page scroll at 1440, 1200, 1024, 800 and 375 px wide.
 - [ ] Dashboard and AppShell still pass their checks.
+- [ ] Only HTTP 201 with a valid transfer response opens Done.
+- [ ] Unexpected 2xx responses show an uncertain-outcome warning.
+- [ ] Missing or malformed response data never opens Done.
+- [ ] An uncertain outcome blocks resubmission of the current form.
+- [ ] Refreshing account balances never sends another POST.
 
 Integration (real session, real PostgreSQL):
 
@@ -198,6 +216,13 @@ Integration (real session, real PostgreSQL):
 - **Browser (Playwright, outside the repo, real isolated stack with real logins):** account loading and selection, payee selection, manual internal and external numbers, real internal and external transfers with the new balance and usage, insufficient funds, daily limit, unknown destination, same account, validation messages, keyboard-only transfer, widths, Dashboard and AppShell regression; the transfer on the Dashboard's Recent activity and the Transactions page; `accountId` filtering and other customers' privacy; another customer's account as the source; a real customer with no accounts or payees; a session that expired before loading and one that expired during Review.
 - **Browser, mocked responses (marked as such):** loading and empty states, payees error, accounts error, network error, `500`, `502`, `401`, a slow response for the double-click check, a 0 limit and usage over the limit, very large values.
 - **Browser, failed reload (outside the repo):** the server container is stopped before Confirm, and stopped right after a real transfer commits; with mocked requests, a network failure on Confirm followed by a failed reload, a real transfer followed by a failed reload, a `401` on the reload, and a failed first load. Each checks the warning or Done, the out-of-date notes, that **Refresh balances** sends no transfer, and that exactly one `POST` was sent. Out-of-order answers: a slow refresh sent before a real transfer; an older successful refresh after a newer failed reload; a double click on Refresh balances while it is running.
+- **Transfer response validation:** valid UUID v4 references,
+  missing fields, incorrect types, invalid references,
+  negative balances, fractional balances and unsafe integers.
+- **Browser regression:** unexpected HTTP 200, 202 and 204,
+  malformed JSON and invalid HTTP 201 bodies.
+  Verify that Done is not displayed, the uncertainty warning
+  is visible and the current form cannot send a second POST.
 
 ## Decisions for team approval
 

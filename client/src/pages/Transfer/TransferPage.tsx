@@ -20,6 +20,7 @@ import {
 import type { FieldErrors, FormValues, TransferDraft } from './transfer-form.ts';
 import type { Payee, Step, TransferAccount, TransferResult } from './transfer-types.ts';
 import './transfer.css';
+import { parseTransferResponse } from './transfer-response.ts';
 
 // Accounts and payees load separately, so a payees error never blocks typing a number.
 type Loadable<T> =
@@ -42,7 +43,12 @@ function isSignedOut(error: unknown): boolean {
 
 // No answer, or a server failure: the transfer may or may not have happened.
 function isUncertain(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
+  return (
+    !(error instanceof ApiError) ||
+    error.status === 0 ||
+    (error.status >= 200 && error.status < 300) ||
+    error.status >= 500
+  );
 }
 
 export function TransferPage() {
@@ -143,7 +149,7 @@ export function TransferPage() {
   }
 
   function review() {
-    if (!account) return;
+    if (!account || submitError?.isUncertain) return;
     setSubmitError(null);
     const checked = validateTransfer(values, account);
     if ('errors' in checked) {
@@ -166,14 +172,16 @@ export function TransferPage() {
   }
 
   async function confirm() {
-    if (!draft || isSendingRef.current) return;
+    if (!draft || isSendingRef.current || submitError?.isUncertain) return;
     isSendingRef.current = true;
     setIsSending(true);
     try {
-      const data = await api<TransferResult>(API.transfers, {
+      const response = await api<unknown>(API.transfers, {
         method: 'POST',
         body: toTransferRequest(draft),
+        expectedStatus: 201,
       });
+      const data = parseTransferResponse(response);
       if (!isMountedRef.current) return;
       setResult(data);
       setStep('done');
