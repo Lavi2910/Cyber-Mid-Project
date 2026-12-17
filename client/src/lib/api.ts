@@ -20,6 +20,7 @@ type ApiOptions = {
   // Optional: the one success status this call accepts. Any other 2xx then throws
   // ApiError, for actions that must be confirmed exactly (logout needs 204).
   expectedStatus?: number;
+  rejectRedirects?: boolean;
 };
 
 async function request(path: string, options: ApiOptions = {}): Promise<Response> {
@@ -29,6 +30,8 @@ async function request(path: string, options: ApiOptions = {}): Promise<Response
       credentials: 'include',
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      // A method-preserving redirect must not replay a credential-bearing body.
+      ...(options.rejectRedirects ? { redirect: 'error' } : {}),
     });
   } catch {
     throw new ApiError('Cannot reach the server', 0);
