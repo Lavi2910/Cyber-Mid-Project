@@ -7,6 +7,7 @@ import { accountsRouter } from './modules/accounts/accounts-routes.ts';
 import { adminRouter } from './modules/admin/admin-routes.ts';
 import { authRouter } from './modules/auth/auth-routes.ts';
 import { healthRouter } from './modules/health/health-routes.ts';
+import { helpRouter } from './modules/help/help-routes.ts';
 import { payeesRouter } from './modules/payees/payees-routes.ts';
 import { profileRouter } from './modules/profile/profile-routes.ts';
 import { statementsRouter } from './modules/statements/statements-routes.ts';
@@ -34,6 +35,7 @@ app.use(cookieParser());
 // Each module mounts its router here, under /api.
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/help', helpRouter);
 app.use('/api/accounts', accountsRouter);
 app.use('/api/payees', payeesRouter);
 app.use('/api/transfers', transfersRouter);

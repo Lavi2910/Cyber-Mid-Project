@@ -17,6 +17,7 @@ export const API = {
   me: '/auth/me',
   login: '/auth/login',
   logout: '/auth/logout',
+  help: '/help',
   accounts: '/accounts',
   transactions: '/transactions',
   tickets: '/tickets',
