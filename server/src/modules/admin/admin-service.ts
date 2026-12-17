@@ -60,3 +60,23 @@ export async function listSupportTickets(): Promise<AdminTicketSummary[]> {
   );
   return rows;
 }
+
+type AuditEntry = {
+  id: number;
+  actorUsername: string | null;
+  event: string;
+  createdAt: Date;
+};
+
+export async function listAuditEntries(): Promise<AuditEntry[]> {
+  const { rows } = await db.query<AuditEntry>(
+    `SELECT audit_log.id,
+            users.username AS "actorUsername",
+            audit_log.event,
+            audit_log.created_at AS "createdAt"
+     FROM audit_log
+     LEFT JOIN users ON users.id = audit_log.actor_id
+     ORDER BY audit_log.created_at DESC, audit_log.id DESC`,
+  );
+  return rows;
+}

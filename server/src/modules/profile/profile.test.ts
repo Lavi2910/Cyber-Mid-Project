@@ -448,8 +448,9 @@ test('unchanged valid PATCH updates once and audits exactly once after the write
     auditOrder.push(completedUpdates.length);
   });
   await expectJson(await patch({ displayName: ' Dana Katz ' }), 200, { data: DANA_PROFILE });
-  assert.equal(spy.mock.callCount(), 2, 'one auth query and one profile UPDATE');
+  assert.equal(spy.mock.callCount(), 3, 'one auth query, one profile UPDATE and one audit INSERT');
   assert.match(String(spy.mock.calls[0].arguments[0]), /FROM sessions/);
+  assert.match(String(spy.mock.calls[2].arguments[0]), /^INSERT INTO audit_log /);
   assert.equal(completedUpdates.length, 1);
   assert.match(
     completedUpdates[0],

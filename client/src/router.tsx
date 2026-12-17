@@ -4,6 +4,7 @@ import { RequireAuth } from './components/RequireAuth/RequireAuth.tsx';
 import { ROUTES } from './constants.ts';
 import { AdminCustomersPage } from './pages/Admin/AdminCustomersPage.tsx';
 import { AdminLayout } from './pages/Admin/AdminLayout.tsx';
+import { AdminAuditPage } from './pages/Admin/AdminAuditPage.tsx';
 import { AdminSupportPage } from './pages/Admin/AdminSupportPage.tsx';
 import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
@@ -42,6 +43,7 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <AdminCustomersPage /> },
           { path: 'support', element: <AdminSupportPage /> },
+          { path: 'audit', element: <AdminAuditPage /> },
         ],
       },
     ],
