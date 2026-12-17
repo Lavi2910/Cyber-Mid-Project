@@ -1,10 +1,10 @@
 # Spec: Transfer money page (and daily usage on the Accounts API)
 
 - **Owner:** Adi (slice B)
-- **Status:** Draft
+- **Status:** Agreed
 - **Jira:** CMP-12
 
-> **Review note (2026-12-15):** First written and built on `feat/cmp-12-transfer-ui` (`3dab6ef`, 2026-12-10), before real login existed, then ported onto the CMP-11 branch. CMP-11 has since merged to `main` through PR #29 (`513994e`), and this version is rebased onto the current `main` (`a45a9a1`, which also includes CMP-15, CMP-21 and CMP-22). The page and its rules are unchanged; it runs with real sessions, next to the merged Transactions page (CMP-14) and Support page (CMP-20). The status stays **Draft** until the team approves it. Every choice marked "Decision", and the proposed `dailyUsedCents` field, are listed in "Decisions for team approval".
+> **Review note (2026-12-15):** First written and built on `feat/cmp-12-transfer-ui` (`3dab6ef`, 2026-12-10), before real login existed, then ported onto the CMP-11 branch. CMP-11 has since merged to `main` through PR #29 (`513994e`), and this version is rebased onto the current `main` (`a45a9a1`, which also includes CMP-15, CMP-21 and CMP-22). The page and its rules are unchanged; it runs with real sessions, next to the merged Transactions page (CMP-14) and Support page (CMP-20). The specification has been approved by the team and its status is **Agreed**. Every choice marked "Decision", and the agreed `dailyUsedCents` field, are listed in "Agreed decisions".
 
 ## Goal
 
@@ -158,7 +158,7 @@ After a transfer attempt the page reloads `GET /api/accounts`. When the server i
 
 ### Shared client pieces
 
-- `client/src/pages/Transfer/transfer-types.ts`: `TransferAccount` = the shared `Account` plus `dailyUsedCents`. The shared `Account` in `client/src/types.ts` is unchanged, so the pending field stays inside CMP-12 and other pages' account checks still describe exactly what they verify.
+- `client/src/pages/Transfer/transfer-types.ts`: `TransferAccount` = the shared `Account` plus `dailyUsedCents`. The shared `Account` in `client/src/types.ts` is unchanged, so the agreed field stays inside CMP-12 and other pages' account checks still describe exactly what they verify.
 - `client/src/constants.ts`: `API.payees` (`/payees`), `API.transfers` (`/transfers`), `BANK_CODE` (`'099'`), `TRANSFER_DESCRIPTION_MAX_LENGTH` (`140`).
 - `formatUsd` from `client/src/lib/format.ts`, the `api` helper from `client/src/lib/api.ts`.
 
@@ -224,14 +224,14 @@ Integration (real session, real PostgreSQL):
   Verify that Done is not displayed, the uncertainty warning
   is visible and the current form cannot send a second POST.
 
-## Decisions for team approval
+## Agreed decisions
 
-None of these are in the shared contracts. They are built as described and stay open until the team approves this spec.
+The following CMP-12 decisions have been agreed and implemented as described.
 
-1. **`dailyUsedCents` on `GET /api/accounts`** (contract change): an additive field, computed on the server by the same function and the same UTC day as the CMP-11 limit check. It changes `specs/api.md` and `specs/dashboard.md`, where it is marked as pending.
+1. **`dailyUsedCents` on `GET /api/accounts`** (contract change): an additive field, computed on the server by the same function and the same UTC day as the CMP-11 limit check. The agreed contract change is documented in `specs/api.md` and `specs/dashboard.md`.
 2. **Shared daily-limit function:** `currentTime()` and `sentOnDayCents()` move from CMP-11's `transfers-service.ts` to `server/src/lib/daily-limit.ts`, so the page and the limit check can never disagree.
 3. **6-digit shortcut:** 6 digits mean a Bastion account and are sent as `099-NNNNNN`. Any full `BBB-NNNNNN` number is sent as typed.
-4. **Uncertain outcome:** for no response, or a `5xx`, the page warns "We could not confirm whether this transfer went through" and links to Transactions. It never retries the request. If the accounts reload after it also fails, the warning stays and the old balances are marked as possibly out of date.
+4. **Uncertain outcome:** for no response, a `5xx`, an unexpected successful HTTP status, or an invalid HTTP 201 response body, the page warns "We could not confirm whether this transfer went through" and links to Transactions. It never retries the request and blocks further submission from the current form. If the accounts reload after it also fails, the warning stays and the old balances are marked as possibly out of date.
 5. **Save as payee:** shown disabled, with "Saving payees is not available yet." Nothing is saved or sent.
 6. **Money display:** always with cents (`$5,000.00`), using the shared `formatUsd`.
 7. **The CMP-11 decisions** (UTC day, daily limit counting, no overdraft, 140-character reference, `TX-` reference, internal/external, locked destination) apply as listed in `specs/transfers-api.md`.

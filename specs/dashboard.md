@@ -48,7 +48,7 @@ As in `specs/api.md`.
 - Auth: `user` (`requireAuth`).
 - Returns only the accounts whose `user_id` is the authenticated user's id, which comes from `authenticatedUser(req).id`, i.e. from the `sid` session. The request has no user or account id input; any query string or header is ignored.
 - `200 { data: [{ id, type, numberLast4, balanceCents, dailyLimitCents, dailyUsedCents }] }`, ordered by `id`. Money is a JSON number in cents.
-- `dailyUsedCents` is proposed by CMP-12 for the Transfer page's Daily limit card (additive, **pending team approval**; the Dashboard does not show it). It is defined in `specs/transfer-ui.md` and computed by the same function as the transfer daily limit (`server/src/lib/daily-limit.ts`).
+- `dailyUsedCents` was agreed in CMP-12 for the Transfer page's Daily limit card (additive; the Dashboard does not show it). It is defined in `specs/transfer-ui.md` and computed by the same function as the transfer daily limit (`server/src/lib/daily-limit.ts`).
 - A user with no accounts (for example admin) gets `200 { data: [] }`.
 - `401 { error: "Not logged in" }` without a valid session: no cookie, an unknown or forged `sid`, or a session that was logged out or expired. A locked user cannot log in, so never gets a session.
 - `pg` returns `BIGINT` as a string. The service turns it into a number only if it is a safe integer; otherwise it throws and the central handler returns `500 { error: "Something went wrong" }`. A rounded value is never sent.

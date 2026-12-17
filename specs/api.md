@@ -56,7 +56,7 @@ Full detail in `specs/auth-login.md`.
 ## Slice B: Accounts and transfers (Adi)
 
 - `GET /api/accounts` → `200 { data: [{ id, type, numberLast4, balanceCents, dailyLimitCents, dailyUsedCents }] }`.
-  - `dailyUsedCents` (proposed by CMP-12, additive, **pending team approval**): money that left the account during the current UTC day, counted exactly like the transfer daily limit. See `specs/transfer-ui.md`.
+  - `dailyUsedCents` (agreed in CMP-12, additive): money that left the account during the current UTC day, counted exactly like the transfer daily limit. See `specs/transfer-ui.md`.
 - Dashboard "Recent activity" uses C's `GET /api/transactions?page=1` and shows the first 5 across all owned accounts. It does not send `accountId`. No extra endpoint.
 - `GET /api/payees` → `200 { data: [{ id, name, accountNumber }] }`.
 - `POST /api/transfers` body `{ fromAccountId, toAccountNumber, amountCents, description }`
