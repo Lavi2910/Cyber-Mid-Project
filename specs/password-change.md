@@ -79,7 +79,7 @@ In the Profile service, execute one parameterized, autocommitted `UPDATE` at Pos
 
 When competing requests try to change the same row, PostgreSQL waits on the row and rechecks the predicate against the committed version. After the winning change invalidates the old password, the other request cannot apply a conflicting update using that password. An accepted same-password change deliberately leaves that password valid. Wrong current password and definite SQL write failures leave the hash unchanged. A lost response or connection after a possible commit is unconfirmed, not proof that the old hash remains; do not automatically resubmit.
 
-After the committed update is confirmed to affect one row, call the existing best-effort [`audit(actorId, 'password.changed')`](../server/src/lib/audit.ts) once, with no other data. On this base the sink writes actor ID and event to the console, not `audit_log`. This is one helper invocation per confirmed write, not a guarantee of durable delivery. No event on rejected or unsuccessful writes. Use the helper’s failure isolation: an audit sink failure does not undo the hash update or change the `204`. Do not modify sessions or users’ other columns.
+After the committed update is confirmed to affect one row, call the existing best-effort [`audit(actorId, 'password.changed')`](../server/src/lib/audit.ts) once, with no other data. The sink persists the actor ID and event in `audit_log`. This is one helper invocation per confirmed write, not a guarantee of durable delivery. No event on rejected or unsuccessful writes. Use the helper’s failure isolation: an audit sink failure does not undo the hash update or change the `204`. Do not modify sessions or users’ other columns.
 
 ## UI
 

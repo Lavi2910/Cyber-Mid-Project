@@ -73,7 +73,12 @@ before(async () => {
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
   ({ db } = await import('../../lib/db.ts'));
   const { app } = await import('../../app.ts');
-  for (const name of ['001_auth.sql', '002_accounts.sql', '004_support.sql']) {
+  for (const name of [
+    '001_auth.sql',
+    '002_accounts.sql',
+    '004_support.sql',
+    '006_audit_log_order_index.sql',
+  ]) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
     );
@@ -256,6 +261,13 @@ test('support inbox requires an admin and lists every customer ticket by latest 
 });
 
 test('audit log persists named and anonymous events and is restricted to admins', async (t) => {
+  const index = await db.query<{ indexdef: string }>(
+    `SELECT indexdef FROM pg_indexes
+     WHERE schemaname = current_schema() AND indexname = 'audit_log_created_at_id_desc_idx'`,
+  );
+  assert.equal(index.rows.length, 1);
+  assert.match(index.rows[0]?.indexdef ?? '', /\(created_at DESC, id DESC\)$/);
+
   useActor(null);
   let response = await fetch(auditOrigin);
   assert.equal(response.status, 401);

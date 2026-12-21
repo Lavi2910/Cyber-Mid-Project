@@ -45,7 +45,7 @@ Follow the existing [API](./api.md), [shared contracts](./shared-contracts.md) a
 
 ### No-op and audit behavior
 
-A valid nonempty PATCH whose values already match storage still runs the update, returns the full profile and emits one `user.updated` event. This avoids a separate read to detect no-ops. After a successful database update, call `audit(actorId, 'user.updated')` once with no profile values. The current helper logs to the console and suppresses sink failures; it does not write an `audit_log` row. A sink failure must not undo the write or turn a successful update into an error. GETs, rejected requests and unsuccessful updates do not emit `user.updated`.
+A valid nonempty PATCH whose values already match storage still runs the update, returns the full profile and emits one `user.updated` event. This avoids a separate read to detect no-ops. After a successful database update, call `audit(actorId, 'user.updated')` once with no profile values. The helper writes an `audit_log` row and suppresses persistence failures. A sink failure must not undo the write or turn a successful update into an error. GETs, rejected requests and unsuccessful updates do not emit `user.updated`.
 
 ### Browser write protection
 

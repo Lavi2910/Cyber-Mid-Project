@@ -32,7 +32,9 @@ The shared `audit()` helper persists application events in PostgreSQL without br
 
 ## Database
 
-Use the existing `audit_log` table from migration `004_support.sql`; CMP-23 adds no migration.
+Use the existing `audit_log` table from migration `004_support.sql`. Migration
+`006_audit_log_order_index.sql` adds an index on `(created_at DESC, id DESC)` so reading the newest
+entries remains bounded as the table grows.
 
 Keep the shared signature unchanged:
 
@@ -46,6 +48,8 @@ export async function audit(actorId: number | null, event: string): Promise<void
 - Catch insert failures inside `audit()`, report the error with the server's existing error logging convention and resolve. An audit failure must never change the HTTP response or transaction outcome of the action being audited.
 - Do not place audit writes inside a feature's business transaction. Call `audit()` only after that transaction commits, as the existing ticket service does.
 - For the Admin read, left join `audit_log.actor_id` to `users.id` so anonymous entries remain visible.
+- Use the audit ordering index for the newest-first query; the response limit must not require sorting
+  the entire table.
 
 ## UI
 
@@ -68,6 +72,7 @@ The page lives at `/admin/audit` and the Admin navigation label is **Audit log**
 - [ ] Only an admin can list the audit log. A caller without a session gets `401`, and an authenticated customer gets `403`.
 - [ ] The endpoint returns named and anonymous entries together in `createdAt DESC, id DESC` order and returns an empty array when appropriate.
 - [ ] The endpoint returns no more than the newest 200 entries when the table is larger.
+- [ ] A migration adds the `(created_at DESC, id DESC)` audit ordering index.
 - [ ] The Admin page shows event, actor and time, renders `Anonymous` for a null actor, and provides loading, empty, error and retry states.
 - [ ] Tests cover successful named and anonymous inserts, a failed insert that does not reject, authorization, deterministic ordering and the empty response.
 
