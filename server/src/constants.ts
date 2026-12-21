@@ -25,6 +25,7 @@ export const MS_PER_HOUR = 60 * 60 * 1000;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export const PRIVATE_CACHE_CONTROL = 'private, no-store';
+export const AUDIT_LOG_ENTRY_LIMIT = 200;
 
 export const PROFILE_CACHE_CONTROL = 'private, no-store';
 export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, address: 500 };

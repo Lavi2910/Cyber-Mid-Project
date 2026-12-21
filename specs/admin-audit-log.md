@@ -12,7 +12,8 @@ The shared `audit()` helper persists application events in PostgreSQL without br
 
 - Adding new audit event names or adding audit calls to features owned by other slices.
 - Editing, deleting, exporting or filtering audit records.
-- Pagination and retention rules for the first version.
+- Pagination and retention rules for the first version. The endpoint still applies a fixed safety
+  limit to its single newest-first page.
 - Admin customers, KPIs and Support Inbox pages (CMP-21 and CMP-22).
 
 ## API
@@ -23,6 +24,8 @@ The shared `audit()` helper persists application events in PostgreSQL without br
 - `actorUsername` is the matching `users.username`, or `null` when `actor_id` is null or the actor is unavailable.
 - `createdAt` is an ISO 8601 timestamp.
 - Order by `created_at DESC, id DESC`.
+- Return at most the newest 200 entries so public events such as failed logins cannot create an
+  unbounded admin response.
 - Return `200 { data: [] }` when the log is empty.
 - Return `401` without a valid session and `403` for an authenticated customer.
 - Unexpected read failures reach the central error handler and use the shared `{ error }` response.
@@ -64,6 +67,7 @@ The page lives at `/admin/audit` and the Admin navigation label is **Audit log**
 - [ ] If the insert fails, `audit()` resolves and the action being audited keeps its original success or failure outcome.
 - [ ] Only an admin can list the audit log. A caller without a session gets `401`, and an authenticated customer gets `403`.
 - [ ] The endpoint returns named and anonymous entries together in `createdAt DESC, id DESC` order and returns an empty array when appropriate.
+- [ ] The endpoint returns no more than the newest 200 entries when the table is larger.
 - [ ] The Admin page shows event, actor and time, renders `Anonymous` for a null actor, and provides loading, empty, error and retry states.
 - [ ] Tests cover successful named and anonymous inserts, a failed insert that does not reject, authorization, deterministic ordering and the empty response.
 

@@ -1,4 +1,5 @@
 import { db } from '../../lib/db.ts';
+import { AUDIT_LOG_ENTRY_LIMIT } from '../../constants.ts';
 
 type CustomerRow = {
   id: number;
@@ -76,7 +77,9 @@ export async function listAuditEntries(): Promise<AuditEntry[]> {
             audit_log.created_at AS "createdAt"
      FROM audit_log
      LEFT JOIN users ON users.id = audit_log.actor_id
-     ORDER BY audit_log.created_at DESC, audit_log.id DESC`,
+     ORDER BY audit_log.created_at DESC, audit_log.id DESC
+     LIMIT $1`,
+    [AUDIT_LOG_ENTRY_LIMIT],
   );
   return rows;
 }

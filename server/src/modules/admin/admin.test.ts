@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
+import { AUDIT_LOG_ENTRY_LIMIT } from '../../constants.ts';
 
 type Customer = {
   id: number;
@@ -295,6 +296,19 @@ test('audit log persists named and anonymous events and is restricted to admins'
     ],
   );
   assert.ok(body.data.every((entry) => entry.createdAt === '2026-12-16T10:00:00.000Z'));
+
+  await db.query(
+    `INSERT INTO audit_log (actor_id, event, created_at)
+     SELECT NULL, 'flood-' || value, '2026-12-17T00:00:00Z'::timestamptz + value * interval '1 second'
+     FROM generate_series(1, $1) AS value`,
+    [AUDIT_LOG_ENTRY_LIMIT + 2],
+  );
+  response = await fetch(auditOrigin, { headers: { Cookie: currentCookie } });
+  assert.equal(response.status, 200);
+  const limited = (await response.json()) as { data: Array<{ event: string }> };
+  assert.equal(limited.data.length, AUDIT_LOG_ENTRY_LIMIT);
+  assert.equal(limited.data[0]?.event, `flood-${AUDIT_LOG_ENTRY_LIMIT + 2}`);
+  assert.equal(limited.data.at(-1)?.event, 'flood-3');
 
   const logError = t.mock.method(console, 'error', () => {
     throw new Error('Error logger unavailable in test');
