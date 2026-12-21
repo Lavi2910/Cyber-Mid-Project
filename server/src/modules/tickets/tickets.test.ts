@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { after, before, test } from 'node:test';
+import type { TestContext } from 'node:test';
 import pg from 'pg';
 
 type Actor = 'owner' | 'other' | 'admin';
@@ -118,6 +119,20 @@ async function openTicket(subject: string, body: string) {
   return response.json.data;
 }
 
+function watchAudit(t: TestContext) {
+  const db = appDb!;
+  const query = db.query.bind(db);
+  const entries: Array<{ actorId: number | null; event: string }> = [];
+  t.mock.method(db, 'query', async (text: string, values?: unknown[]) => {
+    const result = await query(text, values);
+    if (text.startsWith('INSERT INTO audit_log') && values) {
+      entries.push({ actorId: values[0] as number | null, event: values[1] as string });
+    }
+    return result;
+  });
+  return () => entries;
+}
+
 test('all ticket endpoints reject unsigned requests and validate signed-in input', async () => {
   useActor(null);
   for (const response of [
@@ -152,7 +167,7 @@ test('all ticket endpoints reject unsigned requests and validate signed-in input
 });
 
 test('owners and admins can open and reply, with server-derived staff flags and activity order', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   useActor('owner');
   const first = await openTicket('First ticket', 'Original message');
   const second = await openTicket('Second ticket', 'Second message');
@@ -221,28 +236,25 @@ test('owners and admins can open and reply, with server-derived staff flags and 
     [first.id, second.id],
   );
   assert.equal(latest[0].updatedAt, final.messages.at(-1)?.createdAt);
-  assert.deepEqual(
-    audit.mock.calls.map(({ arguments: [, entry] }) => entry),
-    [
-      { actorId: actorIds.owner, event: 'ticket.created' },
-      { actorId: actorIds.owner, event: 'ticket.created' },
-      { actorId: actorIds.other, event: 'ticket.created' },
-      { actorId: actorIds.admin, event: 'ticket.replied' },
-      { actorId: actorIds.owner, event: 'ticket.replied' },
-      { actorId: actorIds.owner, event: 'ticket.replied' },
-    ],
-  );
+  assert.deepEqual(audited(), [
+    { actorId: actorIds.owner, event: 'ticket.created' },
+    { actorId: actorIds.owner, event: 'ticket.created' },
+    { actorId: actorIds.other, event: 'ticket.created' },
+    { actorId: actorIds.admin, event: 'ticket.replied' },
+    { actorId: actorIds.owner, event: 'ticket.replied' },
+    { actorId: actorIds.owner, event: 'ticket.replied' },
+  ]);
 });
 
 test('closed tickets reject owner and admin replies without writes or audit events', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   useActor('owner');
   const ticket = await openTicket('Closed ticket fixture', 'Original message');
   assert.equal((await request<Thread>(`/${ticket.id}`)).json.data.status, 'open');
   await appDb!.query("UPDATE tickets SET status = 'closed' WHERE id = $1", [ticket.id]);
   const beforeThread = await request<Thread>(`/${ticket.id}`);
   const beforeRows = await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id]);
-  const auditCount = audit.mock.callCount();
+  const auditCount = audited().length;
 
   for (const actor of ['owner', 'admin'] as const) {
     useActor(actor);
@@ -260,14 +272,14 @@ test('closed tickets reject owner and admin replies without writes or audit even
     (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
     beforeRows.rows,
   );
-  assert.equal(audit.mock.callCount(), auditCount);
+  assert.equal(audited().length, auditCount);
 });
 
 test('a reply waiting for a closure sees the closed status after the closure commits', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   useActor('owner');
   const ticket = await openTicket('Concurrent closure fixture', 'Original message');
-  const auditCount = audit.mock.callCount();
+  const auditCount = audited().length;
   const closer = await appDb!.connect();
   let committed = false;
   try {
@@ -305,7 +317,7 @@ test('a reply waiting for a closure sees the closed status after the closure com
       (await appDb!.query('SELECT * FROM tickets WHERE id = $1', [ticket.id])).rows,
       beforeRows.rows,
     );
-    assert.equal(audit.mock.callCount(), auditCount);
+    assert.equal(audited().length, auditCount);
   } finally {
     if (!committed) await closer.query('ROLLBACK');
     closer.release();
@@ -315,13 +327,17 @@ test('a reply waiting for a closure sees the closed status after the closure com
 test('failed database writes roll back, while a failed audit leaves the ticket committed', async (t) => {
   useActor('owner');
   const db = appDb!;
-  const audit = t.mock.method(console, 'info', () => {
-    throw new Error('Audit sink unavailable in test');
-  });
-  t.mock.method(console, 'error', () => undefined);
-  const created = await openTicket('Audit failure fixture', 'Stored despite audit failure');
-  assert.equal(audit.mock.callCount(), 1);
+  const logError = t.mock.method(console, 'error', () => undefined);
+  await db.query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
+  let created: Ticket;
+  try {
+    created = await openTicket('Audit failure fixture', 'Stored despite audit failure');
+    assert.equal(logError.mock.callCount(), 1);
+  } finally {
+    await db.query('ALTER TABLE unavailable_audit_log RENAME TO audit_log');
+  }
   assert.equal((await request(`/${created.id}`)).status, 200);
+  const audited = watchAudit(t);
 
   await db.query("ALTER TABLE ticket_messages ADD CHECK (body <> 'reject first message')");
   const failedCreate = await request('', {
@@ -347,11 +363,10 @@ test('failed database writes roll back, while a failed audit leaves the ticket c
   const failedReply = await request(`/${fixture.id}/messages`, { body: 'Roll back this message' });
   assert.equal(failedReply.status, 500);
   assert.equal((await request<Thread>(`/${fixture.id}`)).json.data.messages.length, 0);
-  assert.equal(audit.mock.callCount(), 1);
+  assert.equal(audited().length, 0);
 });
 
-test('tickets and messages require timestamps', async (t) => {
-  t.mock.method(console, 'info', () => undefined);
+test('tickets and messages require timestamps', async () => {
   useActor('owner');
   const { id } = await openTicket('Required timestamps fixture', 'Original message');
   const db = appDb!;

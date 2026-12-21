@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { after, before, beforeEach, test } from 'node:test';
+import type { TestContext } from 'node:test';
 import pg from 'pg';
 import { SESSION_COOKIE_NAME, SESSION_ID_BYTES } from '../../constants.ts';
 
@@ -64,8 +65,10 @@ before(async () => {
   process.env.PORT = '0';
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
   ({ db: appDb } = await import('../../lib/db.ts'));
-  const migration = new URL('../../../../db/migrations/001_auth.sql', import.meta.url);
-  await appDb.query(await readFile(migration, 'utf8'));
+  for (const name of ['001_auth.sql', '004_support.sql']) {
+    const migration = new URL(`../../../../db/migrations/${name}`, import.meta.url);
+    await appDb.query(await readFile(migration, 'utf8'));
+  }
 
   const { app } = await import('../../app.ts');
   appServer = app.listen(0, '127.0.0.1');
@@ -77,6 +80,7 @@ before(async () => {
 
 beforeEach(async () => {
   cookies.clear();
+  await pool().query('DELETE FROM audit_log');
   await pool().query('DELETE FROM users');
   await pool().query(
     `INSERT INTO users (id, username, display_name, password_hash, role)
@@ -132,6 +136,20 @@ function pool(): pg.Pool {
   return appDb;
 }
 
+function watchAudit(t: TestContext) {
+  const db = pool();
+  const query = db.query.bind(db);
+  const entries: Array<{ actorId: number | null; event: string }> = [];
+  t.mock.method(db, 'query', async (text: string, values?: unknown[]) => {
+    const result = await query(text, values);
+    if (text.startsWith('INSERT INTO audit_log') && values) {
+      entries.push({ actorId: values[0] as number | null, event: values[1] as string });
+    }
+    return result;
+  });
+  return () => entries;
+}
+
 function request(query = '', init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (cookie) headers.set('Cookie', cookie);
@@ -174,9 +192,9 @@ async function expectSaved(response: Response, expected: object): Promise<void> 
 }
 
 test('GET returns exactly the five public fields, with null for unset contacts', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   await expectJson(await request(), 200, { data: DANA_PROFILE });
-  assert.equal(audit.mock.callCount(), 0);
+  assert.equal(audited().length, 0);
 });
 
 test('full and partial saves normalize only supplied fields and match subsequent GETs', async () => {
@@ -318,14 +336,14 @@ test('rejects invalid body shapes, field types, unknown properties and invalid f
 });
 
 test('rejects the whole PATCH when one field is invalid and preserves omitted legacy values', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   const original = { ...DANA_PROFILE, email: 'legacy email' };
   await pool().query('UPDATE users SET email = $2 WHERE id = $1', [DANA, original.email]);
   await expectJson(await patch({ displayName: 'Do not save', phone: 'no digits' }), 400, {
     error: INVALID_UPDATE,
   });
   await expectJson(await request(), 200, { data: original });
-  assert.equal(audit.mock.callCount(), 0);
+  assert.equal(audited().length, 0);
   await expectSaved(await patch({ address: CONTACTS.address }), {
     ...original,
     address: CONTACTS.address,
@@ -335,7 +353,7 @@ test('rejects the whole PATCH when one field is invalid and preserves omitted le
 test('query selectors cannot override ownership even for an admin, and privileged keys are rejected', async (t) => {
   await login(YOAV, YOAV_PROFILE.username, 'customer');
   await login(ADMIN, ADMIN_PROFILE.username, 'admin');
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   const immutable = 'SELECT id, username, role, status, password_hash FROM users ORDER BY id';
   const { rows: before } = await pool().query(immutable);
   for (const [actor, target, profile] of [
@@ -367,8 +385,8 @@ test('query selectors cannot override ownership even for an admin, and privilege
   await expectJson(await request(), 200, { data: { ...DANA_PROFILE, address: `Actor ${DANA}` } });
   assert.deepEqual((await pool().query(immutable)).rows, before);
   assert.deepEqual(
-    audit.mock.calls.map(({ arguments: args }) => args),
-    [DANA, YOAV, ADMIN].map((actorId) => ['[audit]', { actorId, event: 'user.updated' }]),
+    audited(),
+    [DANA, YOAV, ADMIN].map((actorId) => ({ actorId, event: 'user.updated' })),
   );
 });
 
@@ -406,24 +424,28 @@ test('expired, revoked and locked-user sessions fail both methods without writin
   await pool().query("UPDATE users SET status = 'locked' WHERE id = $1", [LOCKED]);
   const snapshot = 'SELECT id, phone FROM users ORDER BY id';
   const { rows: before } = await pool().query(snapshot);
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   for (const invalidCookie of [expired, revoked, locked]) {
     cookie = invalidCookie;
     await expectJson(await request(), 401, { error: 'Not logged in' });
     await expectJson(await patch({ phone: '123' }), 401, { error: 'Not logged in' });
   }
   assert.deepEqual((await pool().query(snapshot)).rows, before);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.equal(audited().length, 0);
 });
 
 test('a profile removed after authentication returns private 404s and does not audit', async (t) => {
   await login(YOAV, YOAV_PROFILE.username, 'customer');
-  const audit = t.mock.method(console, 'info', () => undefined);
   const db = pool();
   const query = db.query.bind(db);
+  const auditEntries: Array<{ actorId: number | null; event: string }> = [];
   t.mock.method(db, 'query', async (text: string, values: unknown[]) => {
     const result = await query(text, values);
+    if (text.startsWith('INSERT INTO audit_log')) {
+      auditEntries.push({ actorId: values[0] as number | null, event: values[1] as string });
+    }
     if (text.includes('FROM sessions') && result.rows[0]) {
+      await query('DELETE FROM audit_log WHERE actor_id = $1', [result.rows[0].id]);
       await query('DELETE FROM users WHERE id = $1', [result.rows[0].id]);
     }
     return result;
@@ -431,21 +453,23 @@ test('a profile removed after authentication returns private 404s and does not a
   await expectJson(await request(), 404, { error: 'Profile not found' });
   setActor(YOAV);
   await expectJson(await patch({ phone: '123' }), 404, { error: 'Profile not found' });
-  assert.equal(audit.mock.callCount(), 0);
+  assert.equal(auditEntries.length, 0);
 });
 
 test('unchanged valid PATCH updates once and audits exactly once after the write', async (t) => {
   const db = pool();
   const query = db.query.bind(db);
   const completedUpdates: string[] = [];
+  const auditOrder: number[] = [];
+  const auditEntries: Array<{ actorId: number | null; event: string }> = [];
   const spy = t.mock.method(db, 'query', async (text: string, values: unknown[]) => {
     const result = await query(text, values);
     if (text.startsWith('UPDATE users')) completedUpdates.push(text);
+    if (text.startsWith('INSERT INTO audit_log')) {
+      auditOrder.push(completedUpdates.length);
+      auditEntries.push({ actorId: values[0] as number | null, event: values[1] as string });
+    }
     return result;
-  });
-  const auditOrder: number[] = [];
-  const audit = t.mock.method(console, 'info', () => {
-    auditOrder.push(completedUpdates.length);
   });
   await expectJson(await patch({ displayName: ' Dana Katz ' }), 200, { data: DANA_PROFILE });
   assert.equal(spy.mock.callCount(), 3, 'one auth query, one profile UPDATE and one audit INSERT');
@@ -457,29 +481,29 @@ test('unchanged valid PATCH updates once and audits exactly once after the write
     /^UPDATE users SET display_name = \$2 WHERE id = \$1 RETURNING /,
   );
   assert.deepEqual(auditOrder, [1]);
-  assert.deepEqual(audit.mock.calls[0].arguments, [
-    '[audit]',
-    { actorId: DANA, event: 'user.updated' },
-  ]);
+  assert.deepEqual(auditEntries, [{ actorId: DANA, event: 'user.updated' }]);
 });
 
 test('an unavailable audit sink does not change a successful response or undo a save', async (t) => {
-  const audit = t.mock.method(console, 'info', () => {
-    throw new Error('Audit sink unavailable in test');
-  });
-  await expectSaved(await patch({ phone: '123' }), { ...DANA_PROFILE, phone: '123' });
-  assert.equal(audit.mock.callCount(), 1);
+  const logError = t.mock.method(console, 'error', () => undefined);
+  await pool().query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
+  try {
+    await expectSaved(await patch({ phone: '123' }), { ...DANA_PROFILE, phone: '123' });
+    assert.equal(logError.mock.callCount(), 1);
+  } finally {
+    await pool().query('ALTER TABLE unavailable_audit_log RENAME TO audit_log');
+  }
 });
 
 test('database failures return generic private errors without auditing or saving', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   t.mock.method(console, 'error', () => undefined);
   await pool().query('ALTER TABLE users RENAME COLUMN email TO hidden_email');
   try {
     const error = { error: 'Something went wrong' };
     await expectJson(await request(), 500, error);
     await expectJson(await patch({ phone: '123' }), 500, error);
-    assert.equal(audit.mock.callCount(), 0);
+    assert.equal(audited().length, 0);
   } finally {
     await pool().query('ALTER TABLE users RENAME COLUMN hidden_email TO email');
   }
@@ -487,12 +511,12 @@ test('database failures return generic private errors without auditing or saving
 });
 
 test('malformed JSON retains the shared parser error and no-store header', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+  const audited = watchAudit(t);
   for (const actor of [DANA, null]) {
     setActor(actor);
     await expectJson(await patchJson('{"phone":'), 400, { error: 'Invalid JSON' });
   }
-  assert.equal(audit.mock.callCount(), 0);
+  assert.equal(audited().length, 0);
 });
 
 test('only profile PATCH accepts JSON scalars at the parsing stage', async () => {

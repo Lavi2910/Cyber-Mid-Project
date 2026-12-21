@@ -271,8 +271,14 @@ test('audit log persists named and anonymous events and is restricted to admins'
   assert.deepEqual(await response.json(), { data: [] });
 
   const { audit } = await import('../../lib/audit.ts');
+  const logInfo = t.mock.method(console, 'info', () => undefined);
   await audit(1, 'login.succeeded');
   await audit(null, 'login.failed');
+  assert.equal(
+    logInfo.mock.callCount(),
+    0,
+    'Persisted audit events do not use the old console sink',
+  );
   await db.query("UPDATE audit_log SET created_at = '2026-12-16T10:00:00Z'");
 
   response = await fetch(auditOrigin, { headers: { Cookie: currentCookie } });

@@ -11,10 +11,4 @@ export async function audit(actorId: number | null, event: string): Promise<void
       // A broken fallback logger must not leak the persistence failure either.
     }
   }
-  try {
-    // Keep one structured server log entry as a fallback when persistence is unavailable.
-    console.info('[audit]', { actorId, event });
-  } catch {
-    // Logging failures are isolated for the same reason as database failures.
-  }
 }

@@ -9,6 +9,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString() === value;
+}
+
 function isAuditEntry(value: unknown): value is AuditEntry {
   return (
     isRecord(value) &&
@@ -16,8 +22,7 @@ function isAuditEntry(value: unknown): value is AuditEntry {
     Number(value.id) > 0 &&
     (typeof value.actorUsername === 'string' || value.actorUsername === null) &&
     typeof value.event === 'string' &&
-    typeof value.createdAt === 'string' &&
-    Number.isFinite(Date.parse(value.createdAt))
+    isIsoTimestamp(value.createdAt)
   );
 }
 

@@ -23,6 +23,8 @@ test('rejects malformed audit responses before rendering', () => {
     [{ ...validEntry, actorUsername: 1 }],
     [{ ...validEntry, event: null }],
     [{ ...validEntry, createdAt: 'not-a-date' }],
+    [{ ...validEntry, createdAt: '1' }],
+    [{ ...validEntry, createdAt: '2026-02-30T10:00:00.000Z' }],
   ]) {
     assert.throws(() => parseAuditEntries(value), /invalid audit log/);
   }
