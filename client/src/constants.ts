@@ -27,11 +27,21 @@ export const API = {
   adminTickets: '/admin/tickets',
   profile: '/profile',
   adminAudit: '/admin/audit',
+  profilePassword: '/profile/password',
   statements: '/statements',
   statementDownload: (id: number) => `/statements/${id}/download`,
   payees: '/payees',
   transfers: '/transfers',
 };
+
+export const NEW_PASSWORD_MIN_CODE_POINTS = 4;
+export const NEW_PASSWORD_MAX_UTF8_BYTES = 72;
+export const PASSWORD_CHANGE_ERRORS = {
+  invalidChange: 'Invalid password change',
+  invalidJson: 'Invalid JSON',
+  incorrectCurrentPassword: 'Current password is incorrect',
+  notLoggedIn: 'Not logged in',
+} as const;
 
 // Names of the account types shown on the Dashboard cards (specs/db-schema.md).
 export const ACCOUNT_TYPE_LABELS: Record<string, string> = {
