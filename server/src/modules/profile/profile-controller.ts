@@ -1,12 +1,17 @@
-import type { Request, Response } from 'express';
+import type { ErrorRequestHandler, Request, Response } from 'express';
 import {
+  INCORRECT_CURRENT_PASSWORD,
+  INVALID_PASSWORD_CHANGE,
+  NEW_PASSWORD_MAX_UTF8_BYTES,
+  NEW_PASSWORD_MIN_CODE_POINTS,
   PROFILE_FIELD_LIMITS,
   PROFILE_HOSTNAME_LABEL,
   PROFILE_INVALID_CHARACTERS,
   PROFILE_PHONE,
 } from '../../constants.ts';
 import { authenticatedUser } from '../../lib/auth.ts';
-import { getProfile, updateProfile } from './profile-service.ts';
+import { requiredText } from '../../lib/validate.ts';
+import { getProfile, updatePassword, updateProfile } from './profile-service.ts';
 import type { ProfileUpdate } from './profile-service.ts';
 
 function isValidEmail(value: string): boolean {
@@ -68,3 +73,65 @@ export async function saveProfile(req: Request, res: Response): Promise<void> {
   }
   res.status(200).json({ data });
 }
+
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  const body: unknown = req.body;
+  if (
+    !req.is('application/json') ||
+    typeof body !== 'object' ||
+    body === null ||
+    Array.isArray(body) ||
+    Object.keys(body).length !== 2
+  ) {
+    res.status(400).json({ error: INVALID_PASSWORD_CHANGE });
+    return;
+  }
+
+  const currentPassword = requiredText(body, 'currentPassword');
+  const newPassword = requiredText(body, 'newPassword');
+  // UTF-8 encoding would replace lone surrogates rather than preserve them.
+  if (
+    currentPassword === null ||
+    newPassword === null ||
+    /\p{Cs}/u.test(currentPassword) ||
+    /\p{Cs}/u.test(newPassword) ||
+    Buffer.byteLength(newPassword, 'utf8') > NEW_PASSWORD_MAX_UTF8_BYTES ||
+    [...newPassword].length < NEW_PASSWORD_MIN_CODE_POINTS
+  ) {
+    res.status(400).json({ error: INVALID_PASSWORD_CHANGE });
+    return;
+  }
+
+  if (!(await updatePassword(authenticatedUser(req).id, currentPassword, newPassword))) {
+    res.status(401).json({ error: INCORRECT_CURRENT_PASSWORD });
+    return;
+  }
+  res.status(204).end();
+}
+
+const PASSWORD_PARSER_INPUT_ERRORS = new Set([
+  'charset.unsupported',
+  'encoding.unsupported',
+  'entity.too.large',
+  'request.aborted',
+  'request.size.invalid',
+]);
+
+export const handlePasswordParserError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  if (error instanceof SyntaxError && 'type' in error && error.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid JSON' });
+    return;
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    (('type' in error &&
+      typeof error.type === 'string' &&
+      PASSWORD_PARSER_INPUT_ERRORS.has(error.type)) ||
+      ('code' in error && (error.code === 'Z_DATA_ERROR' || error.code === 'Z_BUF_ERROR')))
+  ) {
+    res.status(400).json({ error: INVALID_PASSWORD_CHANGE });
+    return;
+  }
+  next(error);
+};
