@@ -20,7 +20,7 @@ A signed-in customer can list their saved payees and send money from one of thei
 - A real connection to other banks. An external transfer is only the debit row.
 - Fees, currency conversion and overdraft. Nothing is charged, all amounts are USD cents.
 - Schema or seed changes. CMP-11 uses `accounts`, `payees` and `transactions` from CMP-9, with migration `005` (`transactions.created_at NOT NULL`), as they are on `main`.
-- Returning "used today" for the design's Daily limit card ("daily used"). Not built here: it belongs to CMP-12, after its API contract is agreed (see Open questions).
+- Returning "used today" for the design's Daily limit card ("daily used"). Not part of CMP-11: CMP-12 proposes it as `dailyUsedCents` on `GET /api/accounts` (see Open questions).
 - The persistent audit log (CMP-23, Noam). CMP-11 only calls the shared `audit()`.
 
 ## API
@@ -136,6 +136,7 @@ Compatible with migration `005` (`transactions.created_at` is `NOT NULL`): every
 - `server/src/modules/payees/`: `payees-routes.ts`, `payees-controller.ts`, `payees-service.ts`, `payees.test.ts`.
 - `server/src/modules/transfers/`: `transfers-routes.ts`, `transfers-controller.ts` (body checks), `transfers-service.ts` (locking, checks, writes), `transfers.test.ts`.
 - `server/src/constants.ts`: adds `BANK_CODE`, `TRANSFER_DESCRIPTION_MAX_LENGTH`, `DEFAULT_TRANSFER_DESCRIPTION`, `TRANSFER_CATEGORY`. It reuses the existing `MAX_ACCOUNT_ID` (added by CMP-13) instead of defining it again.
+- `server/src/lib/daily-limit.ts` (moved there by CMP-12, behavior unchanged): `currentTime()` (`clock_timestamp()`) and `sentOnDayCents()`, the daily limit's "money out on this UTC day" query. CMP-12's `dailyUsedCents` uses the same function, so the page and the limit check never disagree.
 - `server/src/lib/db.ts`: adds an exported `inTransaction` helper (one connection, `BEGIN`/`COMMIT`/`ROLLBACK`) other modules can reuse. `tickets-service.ts` has its own private copy of the same helper; it is not changed here.
 - `server/src/app.ts`: adds `/api/payees` and `/api/transfers` next to the existing routers.
 - Tests run in their own schema with `search_path` set to that schema only (no fallback to `public`), as in the CMP-10 and CMP-13 tests. They apply migrations `001`, `002` and `005`, the real seeds, and reach pgcrypto's `crypt`/`gen_salt` through two wrapper functions. Every request uses a real session from `POST /api/auth/login`. At the end they check that the schema was dropped and `public` data is unchanged.
@@ -220,6 +221,6 @@ None of these are in the shared contracts. They are implemented as described in 
 
 ## Open questions
 
-1. **Daily limit card (CMP-12):** the design shows "$1,450 used today". No endpoint returns money out today, and CMP-11 does not add one. It will be handled in CMP-12 once that API contract is agreed; it should count exactly as this spec's daily limit does.
+1. **Daily limit card (CMP-12):** the design shows "$1,450 used today". CMP-11 does not return it. CMP-12 proposes `dailyUsedCents` on `GET /api/accounts`, computed by the same function as this spec's limit check (`specs/transfer-ui.md`); the field needs team approval.
 2. **Account number entry (CMP-12):** the design's field shows `100317` without the bank code. This API requires the full `BBB-NNNNNN`; CMP-12 can add `099-` when the user types 6 digits.
 3. **Shared `inTransaction`:** `lib/db.ts` now exports it; Noam may switch `tickets-service.ts` to it later. Not changed here.

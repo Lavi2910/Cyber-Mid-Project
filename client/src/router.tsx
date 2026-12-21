@@ -1,6 +1,5 @@
 import type { RouteObject } from 'react-router';
 import { AppShell } from './components/AppShell/AppShell.tsx';
-import { ComingSoon } from './components/ComingSoon/ComingSoon.tsx';
 import { RequireAuth } from './components/RequireAuth/RequireAuth.tsx';
 import { ROUTES } from './constants.ts';
 import { AdminCustomersPage } from './pages/Admin/AdminCustomersPage.tsx';
@@ -14,6 +13,7 @@ import { LoginPage } from './pages/Login/LoginPage.tsx';
 import { ProfilePage } from './pages/Profile/ProfilePage.tsx';
 import { SupportPage } from './pages/Support/SupportPage.tsx';
 import { TransactionsPage } from './pages/Transactions/TransactionsPage.tsx';
+import { TransferPage } from './pages/Transfer/TransferPage.tsx';
 
 export const appRoutes: RouteObject[] = [
   { path: ROUTES.home, element: <HomePage /> },
@@ -26,7 +26,7 @@ export const appRoutes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { path: ROUTES.overview, element: <DashboardPage /> },
-          { path: ROUTES.transfer, element: <ComingSoon pageName="Transfer money" /> },
+          { path: ROUTES.transfer, element: <TransferPage /> },
           { path: ROUTES.transactions, element: <TransactionsPage /> },
           { path: ROUTES.support, element: <SupportPage /> },
           { path: ROUTES.profile, element: <ProfilePage /> },

@@ -29,6 +29,8 @@ export const API = {
   adminAudit: '/admin/audit',
   statements: '/statements',
   statementDownload: (id: number) => `/statements/${id}/download`,
+  payees: '/payees',
+  transfers: '/transfers',
 };
 
 // Names of the account types shown on the Dashboard cards (specs/db-schema.md).
@@ -54,6 +56,12 @@ export const AFTERNOON_START_HOUR = 12;
 export const EVENING_START_HOUR = 18;
 
 export const ADMIN_SEARCH_DELAY_MS = 250;
+
+// Our bank's code: account numbers starting with "099-" are Bastion accounts (specs/db-schema.md).
+export const BANK_CODE = '099';
+
+// The longest transfer reference (description) the Transfers API accepts (specs/transfers-api.md).
+export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
 
 // Keep the editor's validation aligned with the Profile controller.
 export const PROFILE_FIELD_LIMITS = { displayName: 100, email: 254, phone: 32, address: 500 };
