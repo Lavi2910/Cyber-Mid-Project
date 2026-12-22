@@ -13,6 +13,9 @@ export const BANK_CODE = '099';
 export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
 export const DEFAULT_TRANSFER_DESCRIPTION = 'Transfer';
 export const TRANSFER_CATEGORY = 'Transfer';
+export const TRANSFER_REF_PREFIX = 'TX-';
+export const TRANSFER_REF_DIGITS = 6;
+export const MAX_TRANSFER_REF_NUMBER = 999_999;
 
 export const DEFAULT_TRANSACTION_PAGE = 1;
 export const TRANSACTION_PAGE_SIZE = 9;

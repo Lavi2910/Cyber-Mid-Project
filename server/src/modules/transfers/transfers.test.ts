@@ -7,9 +7,6 @@ import { after, before, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import pg from 'pg';
 
-// "TX-" and a version 4 UUID from crypto.randomUUID().
-const REF = /^TX-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 type TransferResponse = { data?: { ref: string; balanceAfterCents: number }; error?: string };
 type Row = {
   account_number: string;
@@ -38,7 +35,13 @@ const LOGINS: Record<number, { username: string; portal: string }> = {
   [USERS.tester]: { username: 'tester', portal: 'customer' },
 };
 // Tables the API would read if search_path ever fell back to public. Fixed names, not input.
-const PUBLIC_TABLES = ['users', 'accounts', 'payees', 'transactions'];
+const PUBLIC_TABLES = [
+  'users',
+  'accounts',
+  'payees',
+  'transactions',
+  'transfer_reference_counters',
+];
 
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
@@ -142,6 +145,7 @@ before(async () => {
     '006_transactions.sql',
     '008_tickets.sql',
     '009_audit_log.sql',
+    '010_transfer_reference_counter.sql',
   ]) {
     await db.query(await readSql(`migrations/${name}`));
   }
@@ -256,13 +260,27 @@ async function rowsWithRef(ref: string): Promise<Row[]> {
   return rows;
 }
 
-// Every balance and the number of history rows: a refused transfer must leave both alone.
+// A refused transfer must leave balances, history and the reference counter alone.
 async function snapshot() {
   const { rows: balances } = await appDb.query(
     'SELECT id, balance_cents FROM accounts ORDER BY id',
   );
   const { rows: history } = await appDb.query('SELECT count(*)::int AS count FROM transactions');
-  return { balances, rows: history[0].count as number };
+  const {
+    rows: [counter],
+  } = await appDb.query<{ last_value: number }>(
+    'SELECT last_value FROM transfer_reference_counters',
+  );
+  return { balances, rows: history[0].count as number, lastRefNumber: counter.last_value };
+}
+
+async function insertHistoryRef(accountId: number, ref: string): Promise<number> {
+  const { rows } = await appDb.query<{ id: number }>(
+    `INSERT INTO transactions (account_id, ref, description, amount_cents, balance_after_cents)
+     VALUES ($1, $2, 'Existing reference', 1, 1) RETURNING id`,
+    [accountId, ref],
+  );
+  return rows[0].id;
 }
 
 // Test-only account for a test-only customer, so tests can set balances and limits freely.
@@ -320,6 +338,40 @@ test('rejects requests without a signed-in user, changing nothing', async (t) =>
   assert.deepEqual(response, { status: 401, json: { error: 'Not logged in' } });
   assert.deepEqual(await snapshot(), before);
   assert.equal(audited().length, 0);
+});
+
+test('allocates one sequential reference per transfer, not per history row', async () => {
+  actAs(USERS.tester);
+  const fromAccountId = await createAccount('099-900012', 1000, 1000);
+  await createAccount('099-900013', 0, 1000);
+  for (const [toAccountNumber, ref, rowCount] of [
+    ['099-900013', 'TX-000001', 2],
+    ['010-123456', 'TX-000002', 1],
+    ['099-900013', 'TX-000003', 2],
+  ] as const) {
+    const response = await transfer({ fromAccountId, toAccountNumber, amountCents: 1 });
+    assert.equal(response.status, 201);
+    assert.equal(response.json.data!.ref, ref);
+    assert.equal((await rowsWithRef(ref)).length, rowCount);
+  }
+});
+
+test('skips occupied references globally without changing their history rows', async () => {
+  actAs(USERS.tester);
+  const fromAccountId = await accountId('099-900012');
+  const otherAccountId = await accountId('099-100245');
+  const existing = [
+    { id: await insertHistoryRef(otherAccountId, 'TX-000004'), ref: 'TX-000004' },
+    { id: await insertHistoryRef(otherAccountId, 'TX-000005'), ref: 'TX-000005' },
+  ];
+  const response = await transfer({ fromAccountId, toAccountNumber: '010-123456', amountCents: 1 });
+  assert.equal(response.status, 201);
+  assert.equal(response.json.data!.ref, 'TX-000006');
+  const { rows } = await appDb.query(
+    'SELECT id, ref FROM transactions WHERE ref = ANY($1) ORDER BY id',
+    [existing.map((row) => row.ref)],
+  );
+  assert.deepEqual(rows, existing);
 });
 
 test('rejects every invalid field with its 400 message and changes nothing', async (t) => {
@@ -486,7 +538,6 @@ test('internal transfer between the caller’s own accounts moves money and writ
   });
   assert.equal(response.status, 201);
   const { ref, balanceAfterCents } = response.json.data!;
-  assert.match(ref, REF);
   assert.deepEqual(Object.keys(response.json.data!).sort(), ['balanceAfterCents', 'ref']);
 
   assert.equal(await balance('099-100245'), currentBefore - 2500n);
@@ -661,15 +712,15 @@ test('a failure part-way through rolls everything back, with a 500 and no audit'
   await appDb.query(
     "ALTER TABLE transactions ADD CONSTRAINT test_fail_credit CHECK (amount_cents < 0 OR description <> 'fail credit')",
   );
+  actAs(USERS.dana);
+  const before = await snapshot();
+  const body = {
+    fromAccountId: await accountId('099-100245'),
+    toAccountNumber: '099-100317',
+    amountCents: 500,
+  };
   try {
-    actAs(USERS.dana);
-    const before = await snapshot();
-    const response = await transfer({
-      fromAccountId: await accountId('099-100245'),
-      toAccountNumber: '099-100317',
-      amountCents: 500,
-      description: 'fail credit',
-    });
+    const response = await transfer({ ...body, description: 'fail credit' });
     assert.deepEqual(response, { status: 500, json: { error: 'Something went wrong' } });
     // The debit and its row had already been written inside the transaction: both are gone.
     assert.deepEqual(await snapshot(), before);
@@ -677,6 +728,9 @@ test('a failure part-way through rolls everything back, with a 500 and no audit'
   } finally {
     await appDb.query('ALTER TABLE transactions DROP CONSTRAINT test_fail_credit');
   }
+  const retry = await transfer(body);
+  assert.equal(retry.status, 201);
+  assert.equal(Number(retry.json.data!.ref.slice(3)), before.lastRefNumber + 1);
 });
 
 test('an audit failure does not undo a committed transfer', async (t) => {
@@ -731,6 +785,29 @@ test('concurrent transfers cannot overspend an account', async (t) => {
   assert.equal(audited().length, 3);
 });
 
+test('concurrent transfers on different accounts allocate distinct consecutive references', async () => {
+  actAs(USERS.tester);
+  const sources = await Promise.all(
+    ['099-900014', '099-900015', '099-900016', '099-900017'].map((number) =>
+      createAccount(number, 1000, 1000),
+    ),
+  );
+  const { lastRefNumber } = await snapshot();
+  const responses = await Promise.all(
+    sources.map((fromAccountId) =>
+      transfer({ fromAccountId, toAccountNumber: '010-123456', amountCents: 1 }),
+    ),
+  );
+  assert.deepEqual(
+    responses.map((response) => response.status),
+    [201, 201, 201, 201],
+  );
+  assert.deepEqual(
+    responses.map((response) => Number(response.json.data!.ref.slice(3))).sort((a, b) => a - b),
+    sources.map((_, i) => lastRefNumber + i + 1),
+  );
+});
+
 test('concurrent transfers cannot pass the daily limit', async (t) => {
   const audited = watchAudit(t);
   actAs(USERS.tester);
@@ -776,7 +853,6 @@ test('opposite-direction transfers between two accounts all finish and keep the 
   assert.equal(await balance('099-900005'), 100_000n + 8n * 100n - 8n * 70n);
   assert.equal((await snapshot()).rows, rowsBefore + 32);
   const refs = responses.map((r) => r.json.data!.ref);
-  assert.ok(refs.every((ref) => REF.test(ref)));
   assert.equal(new Set(refs).size, 16);
 
   // Every row's balance_after_cents matches its account's balance at that point.
@@ -895,4 +971,31 @@ test('a transfer shows up in GET /api/accounts and GET /api/transactions, only f
   assert.equal(rows.length, 2);
   assert.ok(rows.every((row) => row.created_at !== null));
   assert.equal(danaPage.json.data!.items[0].createdAt, rows[0].created_at!.toISOString());
+});
+
+test('rejects exhausted references, whether the last value is in history or was allocated', async (t) => {
+  const audited = watchAudit(t);
+  t.mock.method(console, 'error', () => undefined);
+  actAs(USERS.tester);
+  const fromAccountId = await createAccount('099-900018', 1000, 1000);
+  const body = { fromAccountId, toAccountNumber: '010-123456', amountCents: 1 };
+  const lastRef = 'TX-999999';
+  const unavailable = { status: 500, json: { error: 'Something went wrong' } };
+  await appDb.query('UPDATE transfer_reference_counters SET last_value = $1', [999998]);
+
+  const existingId = await insertHistoryRef(fromAccountId, lastRef);
+  const before = await snapshot();
+  assert.deepEqual(await transfer(body), unavailable);
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(audited().length, 0);
+
+  await appDb.query('DELETE FROM transactions WHERE id = $1', [existingId]);
+  const last = await transfer(body);
+  assert.equal(last.status, 201);
+  assert.equal(last.json.data!.ref, lastRef);
+  const atLimit = await snapshot();
+  assert.equal(atLimit.lastRefNumber, 999999);
+  assert.deepEqual(await transfer(body), unavailable);
+  assert.deepEqual(await snapshot(), atLimit);
+  assert.equal(audited().length, 1);
 });
