@@ -189,17 +189,6 @@ export function TicketThread({
       ) : (
         <form className="support-reply" onSubmit={sendReply} aria-busy={sending}>
           <label htmlFor="ticket-reply">Reply</label>
-          <div className="support-formatting" role="group" aria-label="Message formatting">
-            <button type="button" disabled aria-label="Bold">
-              <strong>B</strong>
-            </button>
-            <button type="button" disabled aria-label="Italic">
-              <i>I</i>
-            </button>
-            <button type="button" disabled aria-label="Insert link">
-              ↗
-            </button>
-          </div>
           <textarea
             id="ticket-reply"
             rows={3}
@@ -210,9 +199,6 @@ export function TicketThread({
             required
           />
           <div className="support-actions">
-            <button className="support-attachment" type="button" disabled>
-              Attach file
-            </button>
             <button className="support-primary" type="submit" disabled={sending || !reply.trim()}>
               {sending ? 'Sending…' : 'Send'}
             </button>
