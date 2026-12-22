@@ -9,6 +9,8 @@ import {
   EARLY_REDEMPTION_PERCENT,
   parseCurrentAccounts,
   parseSavings,
+  verifyOpening,
+  verifyMovement,
   type CurrentAccount,
   type SavingsEntry,
   type SavingsPlan,
@@ -34,6 +36,7 @@ function tomorrow(): string {
 }
 
 export function SavingsPage() {
+  const openingDialog = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<{
     entry: SavingsEntry;
@@ -94,10 +97,15 @@ export function SavingsPage() {
     }
   }
 
+  const openingCents = dollarsToCents(openingAmount, plan === 'flexible');
+
   function openSavings(event: FormEvent) {
     event.preventDefault();
-    const amountCents = dollarsToCents(openingAmount, true);
-    if (!name.trim() || amountCents === null || accountId === 0) {
+    if (plan === 'fixed' && openingCents === null) {
+      setActionError('Enter at least $0.01 for fixed savings.');
+      return;
+    }
+    if (!name.trim() || openingCents === null || accountId === 0) {
       setActionError('Enter a name, current account and valid amount.');
       return;
     }
@@ -105,8 +113,15 @@ export function SavingsPage() {
       setActionError('Fixed savings require a maturity date.');
       return;
     }
+    setActionError('');
+    openingDialog.current?.showModal();
+  }
+
+  function confirmOpening() {
+    if (openingCents === null || pending) return;
+    openingDialog.current?.close();
     void run(async () => {
-      await api(API.savings, {
+      const result = await api(API.savings, {
         method: 'POST',
         expectedStatus: 201,
         body: {
@@ -114,9 +129,10 @@ export function SavingsPage() {
           name: name.trim(),
           plan,
           maturityDate: maturityDate || null,
-          initialAmountCents: amountCents,
+          initialAmountCents: openingCents,
         },
       });
+      verifyOpening(result, openingCents, plan, name.trim(), maturityDate || null);
       setName('');
       setPlan('flexible');
       setMaturityDate('');
@@ -130,13 +146,15 @@ export function SavingsPage() {
       setActionError('Enter a valid deposit amount.');
       return;
     }
-    void run(() =>
-      api(API.savingsDeposit(entry.id), {
+    void run(async () => {
+      const result = await api(API.savingsDeposit(entry.id), {
         method: 'POST',
         expectedStatus: 201,
         body: { fromAccountId: accountId, amountCents },
-      }),
-    );
+      });
+      verifyMovement(result);
+      setDraftAmounts((current) => ({ ...current, [entry.id]: '' }));
+    });
   }
 
   function redeem(entry: SavingsEntry) {
@@ -162,16 +180,18 @@ export function SavingsPage() {
   }
 
   function submitRedemption(entry: SavingsEntry, amountCents?: number) {
-    void run(() =>
-      api(API.savingsRedemption(entry.id), {
+    void run(async () => {
+      const result = await api(API.savingsRedemption(entry.id), {
         method: 'POST',
         expectedStatus: 201,
         body:
           amountCents === undefined
             ? { toAccountId: accountId }
             : { toAccountId: accountId, amountCents },
-      }),
-    );
+      });
+      verifyMovement(result, { amount: amountCents ?? entry.balanceCents, plan: entry.plan });
+      setDraftAmounts((current) => ({ ...current, [entry.id]: '' }));
+    });
   }
 
   const accounts = resource.status === 'ready' ? resource.accounts : [];
@@ -291,6 +311,7 @@ export function SavingsPage() {
                       Amount (USD)
                       <input
                         inputMode="decimal"
+                        disabled={pending}
                         value={draftAmounts[entry.id] ?? ''}
                         onChange={(event) =>
                           setDraftAmounts((current) => ({
@@ -330,6 +351,35 @@ export function SavingsPage() {
           )}
         </>
       )}
+      <dialog ref={openingDialog} className="savings-review" aria-labelledby="opening-title">
+        <h2 id="opening-title">Open savings?</h2>
+        <dl>
+          <dt>Name</dt>
+          <dd>{name.trim()}</dd>
+          <dt>Fund from</dt>
+          <dd>Current ·· {accounts.find((account) => account.id === accountId)?.numberLast4}</dd>
+          <dt>Plan</dt>
+          <dd>{plan === 'fixed' ? 'Fixed' : 'Flexible'}</dd>
+          <dt>Maturity date</dt>
+          <dd>{maturityDate || 'None'}</dd>
+          {plan === 'fixed' && (
+            <>
+              <dt>Early redemption fee</dt>
+              <dd>{EARLY_REDEMPTION_PERCENT}%</dd>
+            </>
+          )}
+          <dt>Opening deposit</dt>
+          <dd>{formatUsd(openingCents ?? 0)}</dd>
+        </dl>
+        <div className="savings-actions">
+          <button type="button" onClick={() => openingDialog.current?.close()}>
+            Cancel
+          </button>
+          <button type="button" disabled={pending} onClick={confirmOpening}>
+            Confirm opening
+          </button>
+        </div>
+      </dialog>
       <dialog
         className="savings-review"
         ref={dialog}

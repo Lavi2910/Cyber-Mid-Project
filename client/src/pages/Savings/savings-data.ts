@@ -99,3 +99,61 @@ export function dollarsToCents(value: string, allowZero = false): number | null 
 export function earlyPenaltyCents(balanceCents: number): number {
   return Number((BigInt(balanceCents) * BigInt(EARLY_REDEMPTION_PERCENT) + 99n) / 100n);
 }
+
+const invalidResult = 'Could not confirm the operation. Check your balances before trying again.';
+
+function reference(value: unknown) {
+  return (
+    typeof value === 'string' && /^TX-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
+  );
+}
+
+export function verifyOpening(
+  value: unknown,
+  amount: number,
+  plan: SavingsPlan,
+  name: string,
+  maturity: string | null,
+) {
+  const result = record(value);
+  if (!result || (amount === 0 ? result.ref !== null : !reference(result.ref)))
+    throw new Error(invalidResult);
+  const [entry] = parseSavings([result.savings]);
+  if (
+    entry.status !== 'active' ||
+    entry.redeemedAt !== null ||
+    entry.balanceCents !== amount ||
+    entry.plan !== plan ||
+    entry.name !== name ||
+    entry.maturityDate !== maturity
+  )
+    throw new Error(invalidResult);
+}
+
+function validCents(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function verifyMovement(value: unknown, redemption?: { amount: number; plan: SavingsPlan }) {
+  const data = record(value);
+  if (
+    !data ||
+    !validCents(data.currentBalanceCents) ||
+    !validCents(data.savingsBalanceCents) ||
+    (redemption?.amount === 0 ? data.ref !== null : !reference(data.ref))
+  )
+    throw new Error(invalidResult);
+  if (!redemption) return;
+  const { amount, plan } = redemption;
+  if (
+    data.redeemedCents !== amount ||
+    !validCents(data.penaltyCents) ||
+    !validCents(data.creditedCents) ||
+    data.creditedCents !== amount - data.penaltyCents ||
+    (data.penaltyCents !== 0 &&
+      (plan !== 'fixed' || data.penaltyCents !== earlyPenaltyCents(amount))) ||
+    (plan === 'fixed' && data.savingsBalanceCents !== 0) ||
+    data.status !== (data.savingsBalanceCents === 0 ? 'redeemed' : 'active')
+  )
+    throw new Error(invalidResult);
+}

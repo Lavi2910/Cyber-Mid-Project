@@ -13,7 +13,7 @@ money transfer.
 ## Out of scope
 
 - Interest, changing rates, projected earnings or interest payments.
-- A minimum opening balance or minimum later deposit.
+- Minimums above one cent for Fixed or any minimum opening balance for Flexible.
 - Joint savings, beneficiaries, standing orders or scheduled deposits.
 - Editing a savings name, plan or maturity date after opening.
 - Reopening a redeemed savings account.
@@ -110,7 +110,7 @@ Request:
 - `name`: valid savings name as defined above.
 - `plan`: exactly `flexible` or `fixed`.
 - `maturityDate`: null for Flexible and a valid future YYYY-MM-DD date for Fixed.
-- `initialAmountCents`: a safe non-negative integer. `0` is allowed because there is no minimum.
+- `initialAmountCents`: a safe non-negative integer. Only Flexible allows zero. Fixed requires at least one cent.
 
 Return `201 { data: { savings, ref } }`, where `savings` has the same shape as a list item and `ref`
 is the transaction reference. When the opening amount is zero, no transaction rows are written and
@@ -264,8 +264,8 @@ The page includes:
   - show a required future date for Fixed and clear and hide it for Flexible;
   - use a themed calendar dialog with month navigation, year selection, selected day highlighting and disabled dates through today (UTC);
   - funding current-account selector;
-  - "Savings amount (USD)" for Fixed and "Opening amount (USD)" for Flexible, both allowing `$0.00`;
-  - review and confirmation before submission.
+  - "Savings amount (USD)" for Fixed and "Opening amount (USD)" for Flexible, with zero allowed only for Flexible;
+  - confirm the name, funding account, plan, amount, maturity and applicable early penalty in a dialog before opening.
 - Flexible active savings actions: **Add money** and **Redeem**.
 - Fixed active savings action: **Redeem in full** without an amount input.
 - Before early Fixed redemption, show the exact balance, 5% penalty and net amount and require an
@@ -273,6 +273,8 @@ The page includes:
 - Disable repeated submission while a money operation is pending. Preserve entered values after a
   confirmed failure. Treat an uncertain network result as uncertain and require reloading balances
   before another submission.
+- Validate the returned savings and reference on opening, and the reference, balances and redemption breakdown on money movements. Clear only the affected amount after verified success.
+- Test mature redemption, concurrent redemption, deposits by another customer and operations after closure.
 - Refresh accounts and savings after every confirmed operation.
 
 The ordinary Transfer page source selector shows only active current accounts. It never shows
@@ -297,7 +299,7 @@ savings or credit-card accounts as a source.
 
 - [ ] A customer can open multiple Flexible and Fixed savings accounts, including duplicate names.
 - [ ] Names accept a valid custom or suggested value and reject empty, over-limit or unsafe text.
-- [ ] Opening accepts zero cents and correctly moves a positive opening amount from the caller's
+- [ ] Only Flexible accepts zero cents and correctly moves a positive opening amount from the caller's
       current account in one transaction.
 - [ ] Fixed requires a future maturity date. Flexible rejects any date.
 - [ ] Flexible accepts later deposits and partial or full redemption.

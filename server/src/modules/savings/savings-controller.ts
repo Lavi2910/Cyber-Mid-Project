@@ -73,7 +73,7 @@ export async function open(req: Request, res: Response): Promise<void> {
   const savingsName = name(body?.name);
   const savingsPlan = plan(body?.plan);
   const maturityDate = date(body?.maturityDate);
-  const initialAmountCents = cents(body?.initialAmountCents, true);
+  const initialAmountCents = cents(body?.initialAmountCents, savingsPlan === 'flexible');
   if (
     !body ||
     fromAccountId === null ||

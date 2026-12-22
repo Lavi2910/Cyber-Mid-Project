@@ -69,6 +69,10 @@
   background: var(--color-surface);
 }
 
+.dashboard__account-name {
+  overflow-wrap: anywhere;
+}
+
 .dashboard__account-name,
 .dashboard__account-note {
   margin: 0;

@@ -9,6 +9,7 @@ import {
 } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import type { Account, User } from '../../types.ts';
+import { parseSavings } from '../Savings/savings-data.ts';
 import { AccountCards } from './AccountCards.tsx';
 import { RecentActivity } from './RecentActivity.tsx';
 import type { RecentTransaction, TransactionsPage } from './dashboard-types.ts';
@@ -47,10 +48,27 @@ export function DashboardPage() {
   const [accounts, setAccounts] = useState<AccountsState>({ status: 'loading' });
   const [activity, setActivity] = useState<ActivityState>({ status: 'loading' });
 
-  // Both requests start at once and each fills in its own section.
+  const [names, setNames] = useState(new Map<number, string>());
   useEffect(() => {
     // Ignore answers that arrive after the page has been left.
     let isCurrent = true;
+
+    // Keep balance cards available even if the optional names fail to load.
+    api<unknown>(API.savings)
+      .then(parseSavings)
+      .then((entries) => {
+        if (isCurrent)
+          setNames(
+            new Map(
+              entries
+                .filter((entry) => entry.status === 'active')
+                .map((entry) => [entry.accountId, entry.name]),
+            ),
+          );
+      })
+      .catch((error) => {
+        if (isCurrent && isSignedOut(error)) setAccounts({ status: 'signedOut' });
+      });
 
     api<Account[]>(API.accounts)
       .then((data) => isCurrent && setAccounts({ status: 'ready', accounts: data }))
@@ -117,7 +135,7 @@ export function DashboardPage() {
             {accounts.message}
           </p>
         )}
-        {accounts.status === 'ready' && <AccountCards accounts={accounts.accounts} />}
+        {accounts.status === 'ready' && <AccountCards names={names} accounts={accounts.accounts} />}
       </section>
 
       <div className="dashboard__columns">

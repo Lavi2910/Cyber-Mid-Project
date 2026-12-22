@@ -241,3 +241,101 @@ test('ordinary transfers reject savings and credit cards as sources', async () =
     assert.deepEqual(await response.json(), { error: 'Invalid source account type' });
   }
 });
+
+async function fixture(plan = 'flexible', initialAmountCents = 1000) {
+  const {
+    rows: [current],
+  } = await appDb.query<{ id: number }>(
+    "SELECT id FROM accounts WHERE user_id=100245 AND type='current'",
+  );
+  const response = await request('/savings', 'POST', {
+    fromAccountId: current.id,
+    name: 'Test',
+    plan,
+    initialAmountCents,
+    maturityDate: plan === 'fixed' ? '2999-12-31' : null,
+  });
+  assert.equal(response.status, 201);
+  const {
+    data: { savings },
+  } = (await response.json()) as { data: { savings: { id: number; accountId: number } } };
+  return { currentId: current.id, ...savings };
+}
+
+async function balance(id: number) {
+  const {
+    rows: [account],
+  } = await appDb.query<{ balance_cents: string }>(
+    'SELECT balance_cents FROM accounts WHERE id=$1',
+    [id],
+  );
+  return Number(account.balance_cents);
+}
+
+test('only flexible savings allow a zero opening deposit', async () => {
+  const { currentId } = await fixture('flexible', 0);
+  const body = {
+    fromAccountId: currentId,
+    name: 'Test',
+    plan: 'fixed',
+    maturityDate: '2999-12-31',
+    initialAmountCents: 0,
+  };
+  assert.equal((await request('/savings', 'POST', body)).status, 400);
+  assert.equal((await request('/savings', 'POST', { ...body, initialAmountCents: 1 })).status, 201);
+});
+
+test('mature fixed savings return the entire balance without penalty', async () => {
+  const { id, currentId } = await fixture('fixed');
+  await appDb.query(
+    "UPDATE savings SET maturity_date=(now() AT TIME ZONE 'UTC')::date WHERE id=$1",
+    [id],
+  );
+  const before = await balance(currentId);
+  const response = await request(`/savings/${id}/redemptions`, 'POST', { toAccountId: currentId });
+  assert.equal(response.status, 201);
+  const { data } = (await response.json()) as { data: { penaltyCents: number } };
+  assert.equal(data.penaltyCents, 0);
+  assert.equal(await balance(currentId), before + 1000);
+});
+
+test('two concurrent full redemptions credit the current account once', async () => {
+  const { id, currentId, accountId } = await fixture();
+  const before = await balance(currentId);
+  const redeem = () =>
+    request(`/savings/${id}/redemptions`, 'POST', { toAccountId: currentId, amountCents: 1000 });
+  const results = await Promise.all([redeem(), redeem()]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+  assert.equal(await balance(currentId), before + 1000);
+  assert.equal(await balance(accountId), 0);
+});
+
+test('cannot deposit into another customer’s savings', async () => {
+  const { id, currentId, accountId } = await fixture();
+  await appDb.query('UPDATE accounts SET user_id=$1 WHERE id=$2', [100317, accountId]);
+  const before = await balance(currentId);
+  const result = await request(`/savings/${id}/deposits`, 'POST', {
+    fromAccountId: currentId,
+    amountCents: 50,
+  });
+  assert.equal(result.status, 404);
+  assert.equal(await balance(currentId), before);
+  assert.equal(await balance(accountId), 1000);
+});
+
+test('closed savings reject deposits and redemptions', async () => {
+  const { id, currentId, accountId } = await fixture();
+  const path = `/savings/${id}`;
+  const redeem = () =>
+    request(path + '/redemptions', 'POST', { toAccountId: currentId, amountCents: 1000 });
+  assert.equal((await redeem()).status, 201);
+  const before = await balance(currentId);
+  assert.equal(
+    (await request(path + '/deposits', 'POST', { fromAccountId: currentId, amountCents: 50 }))
+      .status,
+    409,
+  );
+  assert.equal((await redeem()).status, 409);
+  assert.equal(await balance(currentId), before);
+  assert.equal(await balance(accountId), 0);
+});

@@ -5,6 +5,8 @@ import {
   earlyPenaltyCents,
   parseCurrentAccounts,
   parseSavings,
+  verifyOpening,
+  verifyMovement,
 } from '../src/pages/Savings/savings-data.ts';
 
 const entry = {
@@ -43,4 +45,29 @@ test('parses exact cents and rounds a five percent penalty up', () => {
   assert.equal(dollarsToCents('0.001'), null);
   assert.equal(earlyPenaltyCents(1), 1);
   assert.equal(earlyPenaltyCents(250000), 12500);
+});
+
+test('savings writes require valid data before clearing inputs', () => {
+  const ref = 'TX-12345678-1234-4123-8123-123456789abc';
+  const opening = (value: unknown) =>
+    verifyOpening(value, entry.balanceCents, 'fixed', entry.name, entry.maturityDate);
+  for (const value of [undefined, null, {}, { ref }]) {
+    assert.throws(() => opening(value));
+    assert.throws(() => verifyMovement(value));
+  }
+  opening({ ref, savings: entry });
+  assert.throws(() => opening({ ref: null, savings: entry }));
+  const movement = { ref, currentBalanceCents: 500, savingsBalanceCents: 0 };
+  verifyMovement(movement);
+  const terms = { amount: 100, plan: 'fixed' } as const;
+  const result = {
+    ...movement,
+    redeemedCents: 100,
+    creditedCents: 95,
+    penaltyCents: 5,
+    status: 'redeemed',
+  };
+  verifyMovement(result, terms);
+  assert.throws(() => verifyMovement(movement, terms));
+  assert.throws(() => verifyMovement({ ...result, creditedCents: 100 }, terms));
 });

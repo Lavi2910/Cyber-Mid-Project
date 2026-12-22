@@ -177,7 +177,8 @@
 
 .savings-review dl {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   row-gap: var(--space-sm);
   padding: var(--space-md);
   margin: var(--space-lg) 0;
