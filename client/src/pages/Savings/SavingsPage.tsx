@@ -5,7 +5,6 @@ import { api, ApiError } from '../../lib/api.ts';
 import { formatUsd } from '../../lib/format.ts';
 import {
   dollarsToCents,
-  earlyPenaltyCents,
   EARLY_REDEMPTION_PERCENT,
   parseCurrentAccounts,
   parseSavings,
@@ -38,11 +37,7 @@ function tomorrow(): string {
 export function SavingsPage() {
   const openingDialog = useRef<HTMLDialogElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [review, setReview] = useState<{
-    entry: SavingsEntry;
-    penalty: number;
-    isEarly: boolean;
-  } | null>(null);
+  const [review, setReview] = useState<SavingsEntry | null>(null);
   useEffect(() => {
     if (review) dialog.current?.showModal();
   }, [review]);
@@ -91,7 +86,10 @@ export function SavingsPage() {
       await load();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setSignedOut(true);
-      else setActionError(message(error));
+      else {
+        setActionError(message(error));
+        if (error instanceof ApiError && error.status === 409) await load();
+      }
     } finally {
       setPending(false);
     }
@@ -163,7 +161,7 @@ export function SavingsPage() {
       return;
     }
     let amountCents: number | undefined;
-    if (entry.plan === 'flexible') {
+    if (entry.plan === 'flexible' && entry.balanceCents > 0) {
       const parsed = dollarsToCents(draftAmounts[entry.id] ?? '');
       if (parsed === null) {
         setActionError('Enter a valid redemption amount.');
@@ -171,9 +169,7 @@ export function SavingsPage() {
       }
       amountCents = parsed;
     } else {
-      const isEarly = entry.maturityDate !== null && tomorrow() <= entry.maturityDate;
-      const penalty = isEarly ? earlyPenaltyCents(entry.balanceCents) : 0;
-      setReview({ entry, penalty, isEarly });
+      setReview(entry);
       return;
     }
     submitRedemption(entry, amountCents);
@@ -185,15 +181,22 @@ export function SavingsPage() {
         method: 'POST',
         expectedStatus: 201,
         body:
-          amountCents === undefined
-            ? { toAccountId: accountId }
-            : { toAccountId: accountId, amountCents },
+          entry.plan === 'fixed'
+            ? { toAccountId: accountId, expectedPenaltyCents: entry.penaltyCents }
+            : entry.balanceCents === 0
+              ? { toAccountId: accountId, closeEmpty: true }
+              : { toAccountId: accountId, amountCents },
       });
-      verifyMovement(result, { amount: amountCents ?? entry.balanceCents, plan: entry.plan });
+      verifyMovement(result, {
+        amount: amountCents ?? entry.balanceCents,
+        plan: entry.plan,
+        penaltyCents: entry.penaltyCents,
+      });
       setDraftAmounts((current) => ({ ...current, [entry.id]: '' }));
     });
   }
 
+  const closingEmpty = review?.plan === 'flexible' && review.balanceCents === 0;
   const accounts = resource.status === 'ready' ? resource.accounts : [];
   const active =
     resource.status === 'ready' ? resource.savings.filter((item) => item.status === 'active') : [];
@@ -329,7 +332,11 @@ export function SavingsPage() {
                       </button>
                     )}
                     <button type="button" disabled={pending} onClick={() => redeem(entry)}>
-                      {entry.plan === 'fixed' ? 'Redeem in full' : 'Redeem'}
+                      {entry.plan === 'fixed'
+                        ? 'Redeem in full'
+                        : entry.balanceCents === 0
+                          ? 'Close savings'
+                          : 'Redeem'}
                     </button>
                   </div>
                 </article>
@@ -388,23 +395,37 @@ export function SavingsPage() {
       >
         {review && (
           <>
-            <h2 id="redeem-title">{review.isEarly ? 'Redeem early?' : 'Redeem in full?'}</h2>
-            <p>
-              Redeeming <strong>{review.entry.name}</strong> will close this savings plan and return
-              the proceeds to your current account.
-            </p>
-            <dl>
-              <dt>Balance</dt>
-              <dd>{formatUsd(review.entry.balanceCents)}</dd>
-              {review.isEarly && (
-                <>
-                  <dt>Early redemption fee ({EARLY_REDEMPTION_PERCENT}%)</dt>
-                  <dd>-{formatUsd(review.penalty)}</dd>
-                </>
-              )}
-              <dt>You receive</dt>
-              <dd>{formatUsd(review.entry.balanceCents - review.penalty)}</dd>
-            </dl>
+            <h2 id="redeem-title">
+              {closingEmpty
+                ? 'Close savings?'
+                : review.penaltyCents > 0
+                  ? 'Redeem early?'
+                  : 'Redeem in full?'}
+            </h2>
+            {closingEmpty ? (
+              <p>
+                Close <strong>{review.name}</strong>? The balance is zero. No money will move.
+              </p>
+            ) : (
+              <>
+                <p>
+                  Redeeming <strong>{review.name}</strong> will close this savings plan and return
+                  the proceeds to your current account.
+                </p>
+                <dl>
+                  <dt>Balance</dt>
+                  <dd>{formatUsd(review.balanceCents)}</dd>
+                  {review.penaltyCents > 0 && (
+                    <>
+                      <dt>Early redemption fee ({EARLY_REDEMPTION_PERCENT}%)</dt>
+                      <dd>-{formatUsd(review.penaltyCents)}</dd>
+                    </>
+                  )}
+                  <dt>You receive</dt>
+                  <dd>{formatUsd(review.balanceCents - review.penaltyCents)}</dd>
+                </dl>
+              </>
+            )}
             <div className="savings-actions">
               <button type="button" onClick={() => dialog.current?.close()}>
                 Cancel
@@ -414,10 +435,10 @@ export function SavingsPage() {
                 disabled={pending}
                 onClick={() => {
                   dialog.current?.close();
-                  submitRedemption(review.entry);
+                  submitRedemption(review);
                 }}
               >
-                Redeem in full
+                {closingEmpty ? 'Close savings' : 'Redeem in full'}
               </button>
             </div>
           </>

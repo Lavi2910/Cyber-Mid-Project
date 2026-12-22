@@ -215,6 +215,7 @@ test('fixed savings reject deposits and charge five percent for early full redem
 
   response = await request(`/savings/${opened.data.savings.id}/redemptions`, 'POST', {
     toAccountId: currentId,
+    expectedPenaltyCents: 500,
   });
   assert.equal(response.status, 201);
   const result = (await response.json()) as {
@@ -292,7 +293,10 @@ test('mature fixed savings return the entire balance without penalty', async () 
     [id],
   );
   const before = await balance(currentId);
-  const response = await request(`/savings/${id}/redemptions`, 'POST', { toAccountId: currentId });
+  const response = await request(`/savings/${id}/redemptions`, 'POST', {
+    toAccountId: currentId,
+    expectedPenaltyCents: 0,
+  });
   assert.equal(response.status, 201);
   const { data } = (await response.json()) as { data: { penaltyCents: number } };
   assert.equal(data.penaltyCents, 0);
@@ -338,4 +342,81 @@ test('closed savings reject deposits and redemptions', async () => {
   assert.equal((await redeem()).status, 409);
   assert.equal(await balance(currentId), before);
   assert.equal(await balance(accountId), 0);
+});
+
+async function preview(id: number) {
+  const response = await request('/savings');
+  const { data } = (await response.json()) as {
+    data: { id: number; penaltyCents: number; status: string }[];
+  };
+  const item = data.find((entry) => entry.id === id);
+  assert.ok(item);
+  return item;
+}
+
+test('closing empty flexible savings is explicit and creates no transactions', async () => {
+  const { id, currentId, accountId } = await fixture('flexible', 0);
+  const before = await balance(currentId);
+  const path = `/savings/${id}/redemptions`;
+  const body = { toAccountId: currentId, closeEmpty: true };
+  assert.equal((await request(path, 'POST', { toAccountId: currentId })).status, 400);
+  const result = await request(path, 'POST', body);
+  assert.equal(result.status, 201);
+  const { data } = (await result.json()) as { data: { ref: string | null; creditedCents: number } };
+  assert.equal(data.ref, null);
+  assert.equal(data.creditedCents, 0);
+  assert.equal((await preview(id)).status, 'redeemed');
+  assert.equal((await request(path, 'POST', body)).status, 409);
+  assert.equal(await balance(currentId), before);
+  assert.equal(
+    (await appDb.query('SELECT id FROM transactions WHERE account_id=$1', [accountId])).rowCount,
+    0,
+  );
+});
+
+test('an intervening deposit prevents empty closure', async () => {
+  const { id, currentId, accountId } = await fixture('flexible', 0);
+  assert.equal(
+    (
+      await request(`/savings/${id}/deposits`, 'POST', {
+        fromAccountId: currentId,
+        amountCents: 10,
+      })
+    ).status,
+    201,
+  );
+  const before = await balance(currentId);
+  const result = await request(`/savings/${id}/redemptions`, 'POST', {
+    toAccountId: currentId,
+    closeEmpty: true,
+  });
+  assert.equal(result.status, 409);
+  assert.equal((await preview(id)).status, 'active');
+  assert.equal(await balance(accountId), 10);
+  assert.equal(await balance(currentId), before);
+});
+
+test('fixed redemption requires the current server fee even across maturity', async () => {
+  const { id, currentId, accountId } = await fixture('fixed', 101);
+  const before = await balance(currentId);
+  const path = `/savings/${id}/redemptions`;
+  const body = { toAccountId: currentId };
+  const fee = (await preview(id)).penaltyCents;
+  assert.equal(fee, 6);
+  assert.equal((await request(path, 'POST', body)).status, 400);
+  assert.equal((await request(path, 'POST', { ...body, closeEmpty: true })).status, 400);
+  const redeem = (expectedPenaltyCents: number) =>
+    request(path, 'POST', { ...body, expectedPenaltyCents });
+  assert.equal((await redeem(0)).status, 409);
+  await appDb.query(
+    "UPDATE savings SET maturity_date=(now() AT TIME ZONE 'UTC')::date WHERE id=$1",
+    [id],
+  );
+  assert.equal((await redeem(fee)).status, 409);
+  assert.equal(await balance(currentId), before);
+  assert.equal(await balance(accountId), 101);
+  const updated = await preview(id);
+  assert.equal(updated.penaltyCents, 0);
+  assert.equal((await redeem(updated.penaltyCents)).status, 201);
+  assert.equal(await balance(currentId), before + 101);
 });

@@ -78,6 +78,7 @@ Return the caller's active and redeemed savings, newest first by `created_at DES
       "plan": "fixed",
       "maturityDate": "2027-12-31",
       "balanceCents": 250000,
+      "penaltyCents": 12500,
       "status": "active",
       "createdAt": "2026-12-22T10:00:00.000Z",
       "redeemedAt": null
@@ -147,14 +148,17 @@ Flexible request:
 { "toAccountId": 1, "amountCents": 10000 }
 ```
 
+Empty Flexible closure uses `{ "toAccountId": 1, "closeEmpty": true }` after confirmation. Under lock, require an active Flexible plan with zero balance and no amount. Return 409 for a changed balance. Record closure as redeemed with null ref and no money movements.
+
 Fixed request:
 
 ```json
-{ "toAccountId": 1 }
+{ "toAccountId": 1, "expectedPenaltyCents": 12500 }
 ```
 
 - `toAccountId` must identify an active `current` account owned by the caller.
 - Flexible requires a positive safe `amountCents` no greater than the savings balance.
+- Savings list and opening responses include server-calculated `penaltyCents` (zero unless active and early). Use UTC on the server for both preview and execution. Fixed requires the confirmed `expectedPenaltyCents`. Recalculate after locking. On mismatch return 409 without writes, refresh and require new confirmation.
 - Fixed rejects `amountCents` and always redeems the full balance.
 - A full redemption marks the savings as `redeemed` and sets `redeemed_at`.
 - A partial Flexible redemption keeps it active.
@@ -266,7 +270,7 @@ The page includes:
   - funding current-account selector;
   - "Savings amount (USD)" for Fixed and "Opening amount (USD)" for Flexible, with zero allowed only for Flexible;
   - confirm the name, funding account, plan, amount, maturity and applicable early penalty in a dialog before opening.
-- Flexible active savings actions: **Add money** and **Redeem**.
+- Flexible active savings actions: **Add money** and **Redeem**. Replace Redeem with **Close savings** at zero balance.
 - Fixed active savings action: **Redeem in full** without an amount input.
 - Before early Fixed redemption, show the exact balance, 5% penalty and net amount and require an
   explicit confirmation in a modal dialog styled like Support, with Cancel and Redeem actions.
@@ -318,6 +322,7 @@ savings or credit-card accounts as a source.
 - [ ] Each successful committed action writes exactly one matching audit event; rejected actions do
       not.
 - [ ] The Savings page handles loading, empty, error, retry, pending and uncertain-result states.
+- [ ] Test empty closure without transfers, stale closure after funding, missing or changed penalty and renewed confirmation at maturity.
 - [ ] Early Fixed redemption displays the exact penalty and requires confirmation.
 - [ ] Server integration tests, client tests, typechecks, build, lint and format checks pass.
 

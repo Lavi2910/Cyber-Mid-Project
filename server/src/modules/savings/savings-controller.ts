@@ -55,7 +55,11 @@ function reject(res: Response, outcome: SavingsRejection): void {
     savingsRedeemed: { status: 409, error: 'Savings is redeemed' },
     depositsNotAllowed: { status: 409, error: 'Savings does not accept deposits' },
     fixedMustRedeemFully: { status: 400, error: 'Fixed savings must be redeemed in full' },
-    missingRedemptionAmount: { status: 400, error: 'Invalid savings redemption' },
+    termsChanged: {
+      status: 409,
+      error: 'Savings details changed. Review the updated balance and fee before confirming again.',
+    },
+    invalidRedemption: { status: 400, error: 'Invalid savings redemption' },
     amountExceedsBalance: { status: 400, error: 'Amount exceeds savings balance' },
     insufficientFunds: { status: 400, error: 'Insufficient funds' },
   };
@@ -124,7 +128,16 @@ export async function redeem(req: Request<{ id: string }>, res: Response): Promi
   const toAccountId = accountId(body?.toAccountId);
   const amountCents =
     body && body.amountCents === undefined ? undefined : cents(body?.amountCents, false);
-  if (savingsId === null || !body || toAccountId === null || amountCents === null) {
+  const expectedPenaltyCents =
+    body?.expectedPenaltyCents === undefined ? undefined : cents(body.expectedPenaltyCents, true);
+  if (
+    expectedPenaltyCents === null ||
+    (body?.closeEmpty !== undefined && body.closeEmpty !== true) ||
+    savingsId === null ||
+    !body ||
+    toAccountId === null ||
+    amountCents === null
+  ) {
     res.status(400).json({ error: 'Invalid savings redemption' });
     return;
   }
@@ -132,7 +145,7 @@ export async function redeem(req: Request<{ id: string }>, res: Response): Promi
     authenticatedUser(req).id,
     savingsId,
     toAccountId,
-    amountCents,
+    { amountCents, expectedPenaltyCents, closeEmpty: body.closeEmpty === true },
   );
   if (typeof outcome === 'string') return reject(res, outcome);
   res.status(201).json({ data: outcome });

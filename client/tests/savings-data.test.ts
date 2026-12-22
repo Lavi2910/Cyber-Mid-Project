@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   dollarsToCents,
-  earlyPenaltyCents,
   parseCurrentAccounts,
   parseSavings,
   verifyOpening,
@@ -16,6 +15,7 @@ const entry = {
   plan: 'fixed',
   maturityDate: '2027-12-31',
   balanceCents: 250000,
+  penaltyCents: 12500,
   status: 'active',
   createdAt: '2026-12-22T10:00:00.000Z',
   redeemedAt: null,
@@ -39,12 +39,10 @@ test('rejects malformed savings payloads', () => {
   }
 });
 
-test('parses exact cents and rounds a five percent penalty up', () => {
+test('parses exact cents', () => {
   assert.equal(dollarsToCents('0.00', true), 0);
   assert.equal(dollarsToCents('12.34'), 1234);
   assert.equal(dollarsToCents('0.001'), null);
-  assert.equal(earlyPenaltyCents(1), 1);
-  assert.equal(earlyPenaltyCents(250000), 12500);
 });
 
 test('savings writes require valid data before clearing inputs', () => {
@@ -59,7 +57,7 @@ test('savings writes require valid data before clearing inputs', () => {
   assert.throws(() => opening({ ref: null, savings: entry }));
   const movement = { ref, currentBalanceCents: 500, savingsBalanceCents: 0 };
   verifyMovement(movement);
-  const terms = { amount: 100, plan: 'fixed' } as const;
+  const terms = { amount: 100, plan: 'fixed', penaltyCents: 5 } as const;
   const result = {
     ...movement,
     redeemedCents: 100,
@@ -70,4 +68,30 @@ test('savings writes require valid data before clearing inputs', () => {
   verifyMovement(result, terms);
   assert.throws(() => verifyMovement(movement, terms));
   assert.throws(() => verifyMovement({ ...result, creditedCents: 100 }, terms));
+});
+
+test('accepts server fee without consulting the browser clock and rejects a changed fee', () => {
+  const [preview] = parseSavings([{ ...entry, maturityDate: '2000-01-01' }]);
+  assert.equal(preview.penaltyCents, 12500);
+  assert.throws(() => parseSavings([{ ...entry, penaltyCents: undefined }]));
+  const receipt = {
+    ref: 'TX-12345678-1234-4123-8123-123456789abc',
+    currentBalanceCents: 250000,
+    savingsBalanceCents: 0,
+    redeemedCents: 250000,
+    creditedCents: 250000,
+    penaltyCents: 0,
+    status: 'redeemed',
+  };
+  assert.throws(() =>
+    verifyMovement(receipt, {
+      amount: preview.balanceCents,
+      plan: preview.plan,
+      penaltyCents: preview.penaltyCents,
+    }),
+  );
+  verifyMovement(
+    { ...receipt, ref: null, redeemedCents: 0, creditedCents: 0 },
+    { amount: 0, plan: 'flexible', penaltyCents: 0 },
+  );
 });

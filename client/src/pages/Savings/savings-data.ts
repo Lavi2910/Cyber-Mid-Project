@@ -10,6 +10,7 @@ export type SavingsEntry = {
   plan: SavingsPlan;
   maturityDate: string | null;
   balanceCents: number;
+  penaltyCents: number;
   status: SavingsStatus;
   createdAt: string;
   redeemedAt: string | null;
@@ -54,6 +55,9 @@ export function parseSavings(value: unknown): SavingsEntry[] {
       (entry.maturityDate !== null && !date(entry.maturityDate)) ||
       !Number.isSafeInteger(entry.balanceCents) ||
       Number(entry.balanceCents) < 0 ||
+      !validCents(entry.penaltyCents) ||
+      entry.penaltyCents > Number(entry.balanceCents) ||
+      ((entry.plan === 'flexible' || entry.status === 'redeemed') && entry.penaltyCents !== 0) ||
       (entry.status !== 'active' && entry.status !== 'redeemed') ||
       !iso(entry.createdAt) ||
       (entry.redeemedAt !== null && !iso(entry.redeemedAt))
@@ -96,10 +100,6 @@ export function dollarsToCents(value: string, allowZero = false): number | null 
   return cents;
 }
 
-export function earlyPenaltyCents(balanceCents: number): number {
-  return Number((BigInt(balanceCents) * BigInt(EARLY_REDEMPTION_PERCENT) + 99n) / 100n);
-}
-
 const invalidResult = 'Could not confirm the operation. Check your balances before trying again.';
 
 function reference(value: unknown) {
@@ -134,7 +134,10 @@ function validCents(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-export function verifyMovement(value: unknown, redemption?: { amount: number; plan: SavingsPlan }) {
+export function verifyMovement(
+  value: unknown,
+  redemption?: { amount: number; plan: SavingsPlan; penaltyCents: number },
+) {
   const data = record(value);
   if (
     !data ||
@@ -150,8 +153,7 @@ export function verifyMovement(value: unknown, redemption?: { amount: number; pl
     !validCents(data.penaltyCents) ||
     !validCents(data.creditedCents) ||
     data.creditedCents !== amount - data.penaltyCents ||
-    (data.penaltyCents !== 0 &&
-      (plan !== 'fixed' || data.penaltyCents !== earlyPenaltyCents(amount))) ||
+    data.penaltyCents !== redemption.penaltyCents ||
     (plan === 'fixed' && data.savingsBalanceCents !== 0) ||
     data.status !== (data.savingsBalanceCents === 0 ? 'redeemed' : 'active')
   )

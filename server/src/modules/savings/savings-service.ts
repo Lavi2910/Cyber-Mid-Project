@@ -14,6 +14,7 @@ export type SavingsEntry = {
   plan: SavingsPlan;
   maturityDate: string | null;
   balanceCents: number;
+  penaltyCents: number;
   status: SavingsStatus;
   createdAt: Date;
   redeemedAt: Date | null;
@@ -33,7 +34,8 @@ export type SavingsRejection =
   | 'savingsRedeemed'
   | 'depositsNotAllowed'
   | 'fixedMustRedeemFully'
-  | 'missingRedemptionAmount'
+  | 'invalidRedemption'
+  | 'termsChanged'
   | 'amountExceedsBalance'
   | 'insufficientFunds';
 
@@ -62,6 +64,18 @@ function toSafeInteger(value: string | bigint): number {
   return number;
 }
 
+function redemptionPenalty(row: SavingsRow, balance: bigint): bigint {
+  const today = new Date().toISOString().slice(0, 10);
+  if (
+    row.status !== 'active' ||
+    row.plan !== 'fixed' ||
+    !row.maturity_date ||
+    today >= row.maturity_date
+  )
+    return 0n;
+  return (balance * BigInt(EARLY_REDEMPTION_PERCENT) + 99n) / 100n;
+}
+
 function toEntry(row: SavingsRow): SavingsEntry {
   return {
     id: row.id,
@@ -70,6 +84,7 @@ function toEntry(row: SavingsRow): SavingsEntry {
     plan: row.plan,
     maturityDate: row.maturity_date,
     balanceCents: toSafeInteger(row.balance_cents),
+    penaltyCents: toSafeInteger(redemptionPenalty(row, BigInt(row.balance_cents))),
     status: row.status,
     createdAt: row.created_at,
     redeemedAt: row.redeemed_at,
@@ -275,7 +290,7 @@ export async function redeemSavings(
   userId: number,
   savingsId: number,
   toAccountId: number,
-  amountCents: number | undefined,
+  terms: { amountCents?: number; expectedPenaltyCents?: number; closeEmpty: boolean },
 ): Promise<
   | {
       ref: string | null;
@@ -312,15 +327,21 @@ export async function redeemSavings(
     if (savings.status === 'redeemed') return 'savingsRedeemed';
 
     const balance = BigInt(savingsAccount.balance_cents);
-    if (savings.plan === 'fixed' && amountCents !== undefined) return 'fixedMustRedeemFully';
-    if (savings.plan === 'flexible' && amountCents === undefined) return 'missingRedemptionAmount';
+    const { amountCents, expectedPenaltyCents, closeEmpty } = terms;
+    const penalty = redemptionPenalty(savings, balance);
+    if (savings.plan === 'fixed') {
+      if (amountCents !== undefined) return 'fixedMustRedeemFully';
+      if (closeEmpty || expectedPenaltyCents === undefined) return 'invalidRedemption';
+      if (BigInt(expectedPenaltyCents) !== penalty) return 'termsChanged';
+    } else {
+      if (expectedPenaltyCents !== undefined) return 'invalidRedemption';
+      if (closeEmpty) {
+        if (amountCents !== undefined) return 'invalidRedemption';
+        if (balance !== 0n) return 'termsChanged';
+      } else if (amountCents === undefined) return 'invalidRedemption';
+    }
     const redeemed = amountCents === undefined ? balance : BigInt(amountCents);
     if (redeemed > balance) return 'amountExceedsBalance';
-
-    const today = new Date().toISOString().slice(0, 10);
-    const isEarly =
-      savings.plan === 'fixed' && savings.maturity_date !== null && today < savings.maturity_date;
-    const penalty = isEarly ? (redeemed * BigInt(EARLY_REDEMPTION_PERCENT) + 99n) / 100n : 0n;
     const credited = redeemed - penalty;
     const isFull = redeemed === balance;
     let ref: string | null = null;
@@ -342,7 +363,7 @@ export async function redeemSavings(
         destination.id,
         credited,
         ref,
-        isEarly
+        penalty > 0n
           ? `Early savings redemption: ${savings.name}`
           : `Savings redemption: ${savings.name}`,
         now,
