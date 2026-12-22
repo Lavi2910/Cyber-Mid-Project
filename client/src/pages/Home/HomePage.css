@@ -1,0 +1,420 @@
+/* Home page. Sizes are from the Home screen of the design; colors come from theme.css. */
+
+/* The "#..." links glide to their section instead of jumping, unless the user's
+   system asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.home {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+}
+
+.home a {
+  color: var(--color-primary);
+}
+
+.home__container {
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding-left: var(--space-lg);
+  padding-right: var(--space-lg);
+}
+
+.home__section {
+  padding-top: 72px;
+  padding-bottom: 72px;
+}
+
+.home__section h2 {
+  margin: 0 0 32px;
+  font-size: 36px;
+}
+
+/* Buttons: links and <button>s that look the same. */
+.home__button {
+  display: inline-block;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home .home__button--primary {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.home .home__button--primary:hover {
+  background: var(--color-primary-dark);
+}
+
+.home .home__button--outline {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.home .home__button--light {
+  color: var(--color-sidebar);
+  background: var(--color-surface);
+}
+
+.home .home__button--ghost {
+  color: var(--color-on-primary);
+  border-color: var(--color-sidebar-text);
+}
+
+/* Header */
+.home__header {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.home__header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+  padding-top: var(--space-md);
+  padding-bottom: var(--space-md);
+}
+
+.home .home__logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-sidebar);
+  text-decoration: none;
+}
+
+.home__logo-shield {
+  fill: var(--color-primary);
+}
+
+.home__logo-check {
+  fill: none;
+  stroke: var(--color-on-primary);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.home .home__nav a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+/* margin-left: auto pushes the buttons to the right end of the header. */
+.home__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+/* Hero */
+.home__hero {
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar);
+}
+
+.home__hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 56px;
+  padding-top: 88px;
+  padding-bottom: 88px;
+}
+
+.home__hero-text {
+  flex: 1 1 480px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.home__hero-text h1 {
+  margin: 0;
+  font-size: 60px;
+  line-height: 1.05;
+  color: var(--color-on-primary);
+}
+
+.home__hero-text p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 19px;
+  line-height: 1.6;
+}
+
+.home__hero-text .home__eyebrow {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary-soft);
+}
+
+.home__hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* The drawn bank card. 1.586 is the width / height of a real bank card. */
+.home__card {
+  flex: 0 1 380px;
+  aspect-ratio: 1.586;
+  margin: 0 auto;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 20px;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  box-shadow: var(--shadow-raised);
+  font-family: var(--font-heading);
+}
+
+.home__card-brand {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.home__card-number {
+  font-size: 22px;
+  letter-spacing: 0.12em;
+}
+
+.home__card-footer {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+/* Features */
+.home__features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-lg);
+}
+
+.home__feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.home__feature svg {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home__feature h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.home__feature p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+/* Help centre */
+.home__help {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.help-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* Input and button always share one row; the input takes the space that is left.
+   min-width: 0 lets the input shrink below its default width on narrow phones. */
+.help-search__form {
+  display: flex;
+  gap: var(--space-sm);
+  max-width: 720px;
+}
+
+.help-search__form input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+}
+
+/* Hidden on screen but still read by screen readers. */
+.help-search__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.help-search p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.help-search__summary strong {
+  color: var(--color-text);
+}
+
+.help-search .help-search__error {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius);
+  color: var(--color-error-text);
+  background: var(--color-error-bg);
+}
+
+.help-search__results {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.help-search__article + .help-search__article {
+  border-top: 1px solid var(--color-border);
+}
+
+.help-search__article summary {
+  padding: 18px 20px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.help-search .help-search__article p {
+  padding: 0 20px 18px;
+  line-height: 1.6;
+}
+
+/* Already a customer? */
+.home__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.home__cta h2 {
+  font-size: 32px;
+}
+
+.home__section.home__cta h2 {
+  margin-bottom: var(--space-xs);
+}
+
+.home__cta p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Footer: margin-top auto keeps it at the bottom on tall screens. */
+.home__footer {
+  margin-top: auto;
+  font-size: 14px;
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar);
+}
+
+.home__footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding-top: var(--space-xl);
+  padding-bottom: var(--space-xl);
+}
+
+.home__footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.home .home__footer-nav a {
+  color: var(--color-sidebar-text);
+}
+
+/* Phone width: the header is one row with just the logo icon and the two buttons.
+   The nav links are dropped, and the headings get smaller so the hero fits. */
+@media (max-width: 600px) {
+  .home__header-row {
+    flex-wrap: nowrap;
+    gap: var(--space-sm);
+  }
+
+  /* Hidden on screen, but screen readers still read the link as "Bastion Bank". */
+  .home__logo-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .home__nav {
+    display: none;
+  }
+
+  .home__header-actions {
+    flex-wrap: nowrap;
+  }
+
+  .home__header-actions .home__button {
+    white-space: nowrap;
+    padding: 10px var(--space-sm);
+    font-size: 14px;
+  }
+
+  .home__hero-text h1 {
+    font-size: 40px;
+  }
+
+  .home__section h2 {
+    font-size: 28px;
+  }
+}

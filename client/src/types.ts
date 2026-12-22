@@ -15,3 +15,10 @@ export type Account = {
   balanceCents: number;
   dailyLimitCents: number;
 };
+
+// One Help centre article, as returned by GET /api/help (specs/home-help-search.md).
+export type HelpArticle = {
+  id: number;
+  title: string;
+  body: string;
+};
