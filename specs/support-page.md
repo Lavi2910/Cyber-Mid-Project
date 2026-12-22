@@ -20,7 +20,8 @@ Register the page as a child of the shared AppShell under `RequireAuth`. If any 
 - For open tickets, show a reply box and Send. Lock submission while sending and keep the draft if the request fails. For closed tickets, display the conversation without a reply form.
 - After a failed reply, refresh the conversation and ticket list to pick up server-side status changes. Keep the draft and original submission error if the refresh also fails. If the refreshed ticket is closed, hide the reply form and keep the submission error visible. The CMP-19 API rejects owner and admin replies to closed tickets with `409`.
 - New ticket opens a dialog with Subject, Message, Cancel, and Create ticket. On success, close the dialog and open the new ticket. Keep the fields on errors so the customer can try again.
-- Formatting and Attach file controls are static. File uploads and admin support are separate tasks.
+- The reply form contains only the plain-text message field and Send button. Formatting, link and
+  file-attachment controls are not shown; rich text and file uploads are out of scope.
 
 ## Acceptance criteria
 

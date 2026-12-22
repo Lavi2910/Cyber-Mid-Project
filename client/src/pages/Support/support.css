@@ -185,19 +185,6 @@
 .support textarea {
   resize: vertical;
 }
-.support-formatting {
-  display: flex;
-  gap: 0.5rem;
-}
-.support-formatting button {
-  inline-size: 2.2rem;
-  block-size: 2.2rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-}
 .support-primary,
 .support-secondary {
   min-block-size: 2.5rem;
@@ -221,15 +208,6 @@
 .support-secondary:disabled {
   opacity: 0.65;
   cursor: default;
-}
-.support-attachment {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--color-primary-dark);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 650;
 }
 .support-error {
   color: var(--color-danger);
