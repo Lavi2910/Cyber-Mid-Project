@@ -1,7 +1,7 @@
 # Spec: Public home page and Help centre search
 
 - **Owner:** Almog (slice A)
-- **Status:** Draft
+- **Status:** Agreed
 
 ## Goal
 
@@ -28,6 +28,8 @@ Query:
   - Otherwise returns the articles whose `title` or `body` contains `q`, ignoring upper and lower case.
 
 The search is one parameterized query: `title ILIKE $1 OR body ILIKE $1`, with `$1 = '%' + q + '%'`. Results are ordered by `id`.
+
+`%` and `_` in `q` are searched as plain characters, not as `ILIKE` wildcards: before wrapping `q`, the service escapes `\`, `%` and `_` with a `\` (the default `ILIKE` escape character).
 
 Responses:
 
@@ -65,6 +67,7 @@ The search form can be its own component in the same folder (`HelpSearch.tsx`) s
 - [ ] `GET /api/help?q=PASSWORD` returns the same as `q=password`.
 - [ ] `GET /api/help?q=%20%20` (only spaces) returns all articles.
 - [ ] `GET /api/help?q=zzzz` returns `200` with `{ "data": [] }`.
+- [ ] `GET /api/help?q=%25` (`%`) and `GET /api/help?q=_` return only articles that contain that character, not all articles.
 - [ ] `GET /api/help?q=a&q=b` returns `400`.
 - [ ] `GET /api/help?q=` followed by 101 characters returns `400`.
 - [ ] `GET /api/help?q=' OR 1=1 --` returns `200` with `[]` (no SQL error: the query is parameterized).
