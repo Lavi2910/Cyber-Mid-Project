@@ -39,6 +39,10 @@
   padding: clamp(var(--space-md), 2vw, 20px);
 }
 
+.transactions-filters .date-picker .date-trigger {
+  min-height: 46px;
+}
+.transactions-filters .date-picker,
 .transactions-filters label {
   display: grid;
   flex: 1 1 160px;

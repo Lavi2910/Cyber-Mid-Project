@@ -9,6 +9,7 @@ import './app-shell.css';
 const NAV_LINKS = [
   { to: ROUTES.overview, label: 'Overview' },
   { to: ROUTES.transfer, label: 'Transfer money' },
+  { to: ROUTES.savings, label: 'Savings' },
   { to: ROUTES.transactions, label: 'Transactions' },
   { to: ROUTES.support, label: 'Support' },
   { to: ROUTES.profile, label: 'Profile & security' },

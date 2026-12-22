@@ -13,6 +13,9 @@ export const BANK_CODE = '099';
 export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
 export const DEFAULT_TRANSFER_DESCRIPTION = 'Transfer';
 export const TRANSFER_CATEGORY = 'Transfer';
+export const SAVINGS_CATEGORY = 'Savings';
+export const SAVINGS_NAME_MAX_CODE_POINTS = 60;
+export const EARLY_REDEMPTION_PERCENT = 5;
 
 export const DEFAULT_TRANSACTION_PAGE = 1;
 export const TRANSACTION_PAGE_SIZE = 9;

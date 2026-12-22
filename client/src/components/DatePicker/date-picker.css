@@ -1,0 +1,138 @@
+.date-dialog {
+  font-weight: 400;
+  width: min(30rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: var(--space-lg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  line-height: 1.5;
+}
+
+.date-dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+.date-picker {
+  display: grid;
+  gap: var(--space-xs);
+  font-weight: 600;
+}
+
+.date-picker .date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  background: var(--color-surface);
+  border-color: var(--color-control-border);
+  color: var(--color-text);
+  font-weight: 400;
+}
+
+.date-trigger svg {
+  color: var(--color-primary);
+}
+
+.date-picker .date-dialog {
+  width: min(25rem, calc(100% - 2rem));
+  padding: clamp(var(--space-sm), 4vw, var(--space-lg));
+}
+
+.month-controls,
+.calendar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.date-picker .month-controls select {
+  width: auto;
+  min-height: 2.5rem;
+  padding: var(--space-xs);
+  border-color: var(--color-border);
+}
+
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.2rem;
+  margin-block: var(--space-md);
+  text-align: center;
+}
+
+.month-days span {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  padding-block: var(--space-xs);
+}
+
+.month-days button,
+.month-controls button {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.month-controls button {
+  width: 2.5rem;
+  font-size: 1.5rem;
+  color: var(--color-primary-dark);
+  background: var(--color-surface-muted);
+}
+
+.date-dialog button:disabled {
+  opacity: 0.3;
+}
+.month-days button:enabled:hover,
+.month-controls button:enabled:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+}
+.month-days button[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.calendar-footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-md);
+}
+
+.date-dialog h2 {
+  margin: 0 0 var(--space-md);
+}
+.date-picker button {
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.date-picker .date-trigger {
+  border: 1px solid var(--color-control-border);
+  padding: var(--space-sm);
+  gap: var(--space-xs);
+  min-width: 0;
+  font-size: 1rem;
+}
+.date-picker .date-trigger[aria-invalid='true'] {
+  border-color: var(--color-error-text);
+}
+.date-dialog .calendar-footer button {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+  border: 1px solid var(--color-primary);
+  font-weight: 600;
+}
+.date-dialog .calendar-footer button:last-child {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.date-dialog button {
+  min-height: 2.5rem;
+}
+.date-dialog button:disabled {
+  cursor: default;
+}

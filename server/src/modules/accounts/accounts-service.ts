@@ -33,7 +33,7 @@ export async function listAccounts(userId: number): Promise<Account[]> {
   const result = await db.query<AccountRow>(
     `SELECT id, type, number_last4, balance_cents, daily_limit_cents
      FROM accounts
-     WHERE user_id = $1
+     WHERE user_id = $1 AND type <> 'redeemed_savings'
      ORDER BY id`,
     [userId],
   );
