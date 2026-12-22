@@ -92,7 +92,7 @@ Full detail in `specs/auth-login.md`.
 - `GET /api/admin/users?q=` → `200 { data: [{ id, displayName, username, role, status, balanceCents }] }` (the table columns in the design; `balanceCents` is the sum of the customer's accounts). `q` searches username, name and email.
 - `GET /api/admin/stats` → `200 { data: { customers, openTickets, lockedAccounts, transfersToday } }`, matching the design's cards: Customers, Open tickets, Locked accounts, Transfers today.
 - `GET /api/admin/tickets` → `200 { data: [{ id, subject, status, customerName, updatedAt }] }`.
-- `GET /api/admin/audit` → `200 { data: [{ id, actorUsername, event, createdAt }] }` newest first.
+- `GET /api/admin/audit` → `200 { data: [{ id, actorUsername, event, createdAt }] }`, up to the newest 200 entries. `actorUsername` is `null` for an anonymous event.
 
 ## Acceptance criteria
 

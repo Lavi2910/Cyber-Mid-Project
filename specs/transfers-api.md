@@ -115,7 +115,7 @@ Money is never a JS float: amounts are validated as safe integers, the arithmeti
 ### Audit
 
 - After `COMMIT`, call the shared `audit(userId, 'transfer.created')`, with the event name from the list in `specs/shared-contracts.md`. It is never called for a rejected or failed transfer.
-- On `main`, `audit()` is still the console stub; CMP-23 (Noam) replaces its inside with the `audit_log` insert without changing the signature, so this call needs no change then.
+- `audit()` persists the event in `audit_log` without changing the shared signature.
 - `audit()` never throws (shared contract), so an audit problem cannot undo or fail a committed transfer.
 
 ## Database

@@ -94,6 +94,7 @@ before(async () => {
   for (const name of [
     '001_auth.sql',
     '002_accounts.sql',
+    '004_support.sql',
     '005_transactions_created_at_not_null.sql',
   ]) {
     await db.query(

@@ -16,7 +16,6 @@ const INVALID = 'Invalid password change';
 const WRONG = 'Current password is incorrect';
 const LOOPBACK = '127.0.0.1';
 const CLIENT_ORIGIN = `http://${LOOPBACK}`;
-const AUDIT_CALL = ['[audit]', { actorId: CUSTOMER, event: 'password.changed' }];
 const CREDENTIAL_MARKER = 'fictional-credential-marker';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -53,8 +52,10 @@ before(async () => {
   process.env.CLIENT_ORIGIN = CLIENT_ORIGIN;
   ({ db: appDb } = await import('../../lib/db.ts'));
 
-  const migration = new URL('../../../../db/migrations/001_auth.sql', import.meta.url);
-  await appDb.query(await readFile(migration, 'utf8'));
+  for (const name of ['001_auth.sql', '004_support.sql']) {
+    const migration = new URL(`../../../../db/migrations/${name}`, import.meta.url);
+    await appDb.query(await readFile(migration, 'utf8'));
+  }
   // Quote the catalog namespace on the server, without adding it to the fixture search path.
   await appDb.query(`
     CREATE FUNCTION crypt(text, text) RETURNS text
@@ -109,6 +110,7 @@ before(async () => {
 });
 
 beforeEach(async () => {
+  await pool().query('DELETE FROM audit_log');
   await pool().query('DELETE FROM users');
   await pool().query(
     `INSERT INTO users (id, username, display_name, password_hash, role)
@@ -118,6 +120,7 @@ beforeEach(async () => {
     [CUSTOMER, ADMIN, OTHER_CUSTOMER, ORIGINAL],
   );
   cookie = await session();
+  await pool().query('DELETE FROM audit_log');
 });
 
 after(async () => {
@@ -233,7 +236,14 @@ async function matches(password: string, actor = CUSTOMER): Promise<boolean> {
   return result.rows[0].matches;
 }
 
-test('changes a short current password to four lowercase characters and audits the committed write', async (t) => {
+async function auditEvents(): Promise<{ actorId: number | null; event: string }[]> {
+  const result = await pool().query<{ actor_id: number | null; event: string }>(
+    "SELECT actor_id, event FROM audit_log WHERE event = 'password.changed' ORDER BY id",
+  );
+  return result.rows.map(({ actor_id: actorId, event }) => ({ actorId, event }));
+}
+
+test('changes a short current password to four lowercase characters and audits the committed write', async () => {
   assert.ok(cookie);
   const submitting = cookie;
   const otherSession = await session();
@@ -243,11 +253,6 @@ test('changes a short current password to four lowercase characters and audits t
     "SELECT to_jsonb(users) - 'password_hash' AS public_row FROM users ORDER BY id";
   const beforeUsers = (await pool().query(usersSnapshot)).rows;
   const beforeHash = await hash();
-  let seenAtAudit: Promise<boolean> | undefined;
-  const audit = t.mock.method(console, 'info', () => {
-    seenAtAudit = matches(REPLACEMENT);
-  });
-
   await expectSuccess(
     await postRaw(JSON.stringify({ currentPassword: ORIGINAL, newPassword: REPLACEMENT }), {
       'Content-Type': 'application/json; charset=utf-8',
@@ -257,11 +262,7 @@ test('changes a short current password to four lowercase characters and audits t
   assert.match(await hash(), /^\$2a\$10\$/);
   assert.equal(await matches(REPLACEMENT), true);
   assert.equal(await matches(ORIGINAL), false);
-  assert.deepEqual(
-    audit.mock.calls.map(({ arguments: args }) => args),
-    [AUDIT_CALL],
-  );
-  assert.equal(await seenAtAudit, true);
+  assert.deepEqual(await auditEvents(), [{ actorId: CUSTOMER, event: 'password.changed' }]);
   const afterSessions = (await pool().query(snapshot)).rows;
   assert.ok(
     JSON.stringify(afterSessions) === JSON.stringify(beforeSessions),
@@ -274,33 +275,33 @@ test('changes a short current password to four lowercase characters and audits t
   assert.equal((await login(ORIGINAL)).status, 401);
 });
 
-test('same-password reuse changes the bcrypt salt each time', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+test('same-password reuse changes the bcrypt salt each time', async () => {
   await expectSuccess(await post(ORIGINAL, REPLACEMENT));
   const first = await hash();
   await expectSuccess(await post(REPLACEMENT, REPLACEMENT));
   const second = await hash();
   assert.notEqual(first.slice(0, 29), second.slice(0, 29));
   assert.equal(await matches(REPLACEMENT), true);
-  assert.equal(audit.mock.callCount(), 2);
+  assert.deepEqual(await auditEvents(), [
+    { actorId: CUSTOMER, event: 'password.changed' },
+    { actorId: CUSTOMER, event: 'password.changed' },
+  ]);
 });
 
-test('validates Unicode by code points and enforces the 72-byte limit only on the new password', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+test('validates Unicode by code points and enforces the 72-byte limit only on the new password', async () => {
   const beforeHash = await hash();
   const exactLimit = '😀'.repeat(18);
   await expectError(await post(ORIGINAL, '😀'.repeat(3)), 400, INVALID);
   await expectError(await post(ORIGINAL, exactLimit + 'a'), 400, INVALID);
   assert.equal(await hash(), beforeHash);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
 
   await expectSuccess(await post(ORIGINAL, '😀'.repeat(4)));
   await expectSuccess(await post('😀'.repeat(4), exactLimit));
   assert.equal(await matches(exactLimit), true);
 });
 
-test('preserves spaces, case, controls allowed by login, and Unicode representation', async (t) => {
-  t.mock.method(console, 'info', () => undefined);
+test('preserves spaces, case, controls allowed by login, and Unicode representation', async () => {
   const originalSpelling = '  \tÉaa\n ';
   await expectSuccess(await post(ORIGINAL, originalSpelling));
   for (const variant of [
@@ -315,8 +316,7 @@ test('preserves spaces, case, controls allowed by login, and Unicode representat
   await expectSuccess(await post(originalSpelling, REPLACEMENT));
 });
 
-test('retains the login verifier semantics for legacy current passwords beyond 72 bytes', async (t) => {
-  t.mock.method(console, 'info', () => undefined);
+test('retains the login verifier semantics for legacy current passwords beyond 72 bytes', async () => {
   const legacy = 'é'.repeat(36) + 'legacy tail';
   await pool().query(
     "UPDATE users SET password_hash = crypt($2, gen_salt('bf', 10)) WHERE id = $1",
@@ -332,8 +332,7 @@ test('retains the login verifier semantics for legacy current passwords beyond 7
   assert.equal((await login(legacy)).status, 401);
 });
 
-test('rejects invalid body shapes, fields, and unsupported media without writing or auditing', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+test('rejects invalid body shapes, fields, and unsupported media without writing or auditing', async () => {
   const beforeHash = await hash();
   const valid = { currentPassword: ORIGINAL, newPassword: REPLACEMENT };
   for (const body of [
@@ -372,11 +371,10 @@ test('rejects invalid body shapes, fields, and unsupported media without writing
     INVALID,
   );
   assert.equal(await hash(), beforeHash);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
 });
 
 test('scopes JSON parser responses and the original body limit to the password POST', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
   const errors = t.mock.method(console, 'error', () => undefined);
   await expectError(
     await postRaw(`{"currentPassword":"${CREDENTIAL_MARKER}"`),
@@ -402,11 +400,11 @@ test('scopes JSON parser responses and the original body limit to the password P
   cookie = undefined;
   await expectError(await postRaw('{'), 400, 'Invalid JSON');
   assert.equal(await matches(ORIGINAL), true);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
   assert.equal(errors.mock.callCount(), 0);
 });
 
-test('distinguishes invalid authentication from an authenticated password mismatch', async (t) => {
+test('distinguishes invalid authentication from an authenticated password mismatch', async () => {
   assert.ok(cookie);
   const expired = cookie;
   const revoked = await session();
@@ -415,7 +413,6 @@ test('distinguishes invalid authentication from an authenticated password mismat
   assert.equal((await sessionRequest('/logout', revoked)).status, 204);
   await pool().query("UPDATE users SET status = 'locked' WHERE id = $1", [OTHER_CUSTOMER]);
   cookie = await session();
-  const audit = t.mock.method(console, 'info', () => undefined);
   const beforeHash = await hash();
   await expectError(await post('wrong', REPLACEMENT), 401, WRONG);
   cookie = undefined;
@@ -425,7 +422,7 @@ test('distinguishes invalid authentication from an authenticated password mismat
     await expectError(await post(ORIGINAL, REPLACEMENT), 401, 'Not logged in');
   }
   assert.equal(await hash(), beforeHash);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
 });
 
 test('the password parser and intervening shared middleware both run before authentication', async (t) => {
@@ -462,9 +459,8 @@ test('the password parser and intervening shared middleware both run before auth
   assert.deepEqual(order, ['shared middleware', 'authentication']);
 });
 
-test('ignores query selectors for both customer and admin actors', async (t) => {
+test('ignores query selectors for both customer and admin actors', async () => {
   const adminSession = await session(ORIGINAL, 'fixture-admin', 'admin');
-  const audit = t.mock.method(console, 'info', () => undefined);
   const otherHash = await hash(OTHER_CUSTOMER);
   const adminHash = await hash(ADMIN);
   await expectSuccess(await post(ORIGINAL, REPLACEMENT, `?userId=${ADMIN}`));
@@ -474,14 +470,13 @@ test('ignores query selectors for both customer and admin actors', async (t) => 
   assert.equal(await hash(OTHER_CUSTOMER), otherHash);
   assert.equal(await matches(REPLACEMENT), true);
   assert.equal(await matches('admin-fixture-new', ADMIN), true);
-  assert.deepEqual(
-    audit.mock.calls.map(({ arguments: args }) => args),
-    [AUDIT_CALL, ['[audit]', { actorId: ADMIN, event: 'password.changed' }]],
-  );
+  assert.deepEqual(await auditEvents(), [
+    { actorId: CUSTOMER, event: 'password.changed' },
+    { actorId: ADMIN, event: 'password.changed' },
+  ]);
 });
 
 test('does not disclose that the actor row disappeared after authentication', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
   const db = pool();
   const query = db.query.bind(db);
   t.mock.method(db, 'query', async (sql: string, values: unknown[]) => {
@@ -492,7 +487,7 @@ test('does not disclose that the actor row disappeared after authentication', as
     return result;
   });
   await expectError(await post(ORIGINAL, REPLACEMENT), 401, WRONG);
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
 });
 
 async function waitForBlockedUpdates(count: number): Promise<void> {
@@ -510,8 +505,7 @@ async function waitForBlockedUpdates(count: number): Promise<void> {
   assert.fail(`Expected ${count} password updates waiting on the fixture row lock`);
 }
 
-test('overlapping updates recheck the old password after the winner commits', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
+test('overlapping updates recheck the old password after the winner commits', async () => {
   const lock = await pool().connect();
   const candidates = ['fictional-first', 'fictional-second'];
   let pending: Promise<PromiseSettledResult<Response>[]> | undefined;
@@ -520,7 +514,7 @@ test('overlapping updates recheck the old password after the winner commits', as
     await lock.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [CUSTOMER]);
     pending = Promise.allSettled(candidates.map((candidate) => post(ORIGINAL, candidate)));
     await waitForBlockedUpdates(2);
-    assert.equal(audit.mock.callCount(), 0);
+    assert.deepEqual(await auditEvents(), []);
   } finally {
     try {
       await lock.query('ROLLBACK');
@@ -542,26 +536,22 @@ test('overlapping updates recheck the old password after the winner commits', as
   }
   assert.deepEqual(statuses.sort(), [204, 401]);
   assert.equal(await matches(ORIGINAL), false);
-  assert.deepEqual(
-    audit.mock.calls.map(({ arguments: args }) => args),
-    [AUDIT_CALL],
-  );
+  assert.deepEqual(await auditEvents(), [{ actorId: CUSTOMER, event: 'password.changed' }]);
 });
 
 test('a failed audit sink does not undo or fail a committed write', async (t) => {
-  const audit = t.mock.method(console, 'info', () => {
-    throw new Error('Fictional audit sink failure');
-  });
-  await expectSuccess(await post(ORIGINAL, REPLACEMENT));
-  assert.equal(await matches(REPLACEMENT), true);
-  assert.deepEqual(
-    audit.mock.calls.map(({ arguments: args }) => args),
-    [AUDIT_CALL],
-  );
+  const errors = t.mock.method(console, 'error', () => undefined);
+  await pool().query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
+  try {
+    await expectSuccess(await post(ORIGINAL, REPLACEMENT));
+    assert.equal(await matches(REPLACEMENT), true);
+    assert.equal(errors.mock.callCount(), 1);
+  } finally {
+    await pool().query('ALTER TABLE unavailable_audit_log RENAME TO audit_log');
+  }
 });
 
 test('unexpected parser, cookie, auth and write errors reach shared logging only as fresh errors', async (t) => {
-  const audit = t.mock.method(console, 'info', () => undefined);
   const errors = t.mock.method(console, 'error', () => undefined);
   const beforeHash = await hash();
   await expectError(
@@ -610,7 +600,7 @@ test('unexpected parser, cookie, auth and write errors reach shared logging only
     await pool().query('DROP TRIGGER reject_fixture_password ON users');
   }
 
-  assert.equal(audit.mock.callCount(), 0);
+  assert.deepEqual(await auditEvents(), []);
   assert.equal(errors.mock.callCount(), 4);
   for (const { arguments: args } of errors.mock.calls) {
     assert.equal(args.length, 1);

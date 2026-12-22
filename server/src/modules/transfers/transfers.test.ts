@@ -136,6 +136,7 @@ before(async () => {
 
   await db.query(await readSql('migrations/001_auth.sql'));
   await db.query(await readSql('migrations/002_accounts.sql'));
+  await db.query(await readSql('migrations/004_support.sql'));
   await db.query(await readSql('migrations/005_transactions_created_at_not_null.sql'));
   // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
   // functions in the test schema, as in the CMP-10 and CMP-13 tests.
@@ -267,13 +268,18 @@ async function createAccount(
   return rows[0].id;
 }
 
-// Counts transfer.created events. The shared audit() is still the console stub (CMP-23).
+// Observe successful audit inserts while still executing them against the fixture database.
 function watchAudit(t: TestContext) {
-  const info = t.mock.method(console, 'info', () => undefined);
-  return () =>
-    info.mock.calls
-      .map((call) => call.arguments[1] as { actorId: number; event: string })
-      .filter((entry) => entry?.event === 'transfer.created');
+  const query = appDb.query.bind(appDb);
+  const entries: Array<{ actorId: number | null; event: string }> = [];
+  t.mock.method(appDb, 'query', async (text: string, values?: unknown[]) => {
+    const result = await query(text, values);
+    if (text.startsWith('INSERT INTO audit_log') && values) {
+      entries.push({ actorId: values[0] as number | null, event: values[1] as string });
+    }
+    return result;
+  });
+  return () => entries.filter((entry) => entry.event === 'transfer.created');
 }
 
 // Holds a row lock on an account so that requests sent meanwhile all queue behind it and
@@ -661,19 +667,23 @@ test('a failure part-way through rolls everything back, with a 500 and no audit'
 
 test('an audit failure does not undo a committed transfer', async (t) => {
   // The shared audit() catches its own errors (shared contract), so the transfer stays done.
-  t.mock.method(console, 'info', () => {
-    throw new Error('audit sink down');
-  });
+  const logError = t.mock.method(console, 'error', () => undefined);
+  await appDb.query('ALTER TABLE audit_log RENAME TO unavailable_audit_log');
   actAs(USERS.dana);
   const danaBefore = await balance('099-100245');
-  const response = await transfer({
-    fromAccountId: await accountId('099-100245'),
-    toAccountNumber: '010-109001',
-    amountCents: 100,
-  });
-  assert.equal(response.status, 201);
-  assert.equal(await balance('099-100245'), danaBefore - 100n);
-  assert.equal((await rowsWithRef(response.json.data!.ref)).length, 1);
+  try {
+    const response = await transfer({
+      fromAccountId: await accountId('099-100245'),
+      toAccountNumber: '010-109001',
+      amountCents: 100,
+    });
+    assert.equal(response.status, 201);
+    assert.equal(await balance('099-100245'), danaBefore - 100n);
+    assert.equal((await rowsWithRef(response.json.data!.ref)).length, 1);
+    assert.equal(logError.mock.callCount(), 1);
+  } finally {
+    await appDb.query('ALTER TABLE unavailable_audit_log RENAME TO audit_log');
+  }
 });
 
 test('concurrent transfers cannot overspend an account', async (t) => {

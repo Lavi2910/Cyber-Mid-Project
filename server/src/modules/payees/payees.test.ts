@@ -115,6 +115,7 @@ before(async () => {
 
   await db.query(await readSql('migrations/001_auth.sql'));
   await db.query(await readSql('migrations/002_accounts.sql'));
+  await db.query(await readSql('migrations/004_support.sql'));
   await db.query(await readSql('migrations/005_transactions_created_at_not_null.sql'));
   // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
   // functions in the test schema, as in the CMP-10 and CMP-13 tests.

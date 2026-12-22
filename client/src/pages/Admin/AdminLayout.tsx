@@ -54,6 +54,7 @@ export function AdminLayout() {
             Customers
           </NavLink>
           <NavLink to={ROUTES.adminSupport}>Support</NavLink>
+          <NavLink to={ROUTES.adminAudit}>Audit log</NavLink>
         </nav>
         <div className="admin-session">
           <strong>{user.displayName}</strong>

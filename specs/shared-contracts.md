@@ -39,8 +39,7 @@ Runs after `requireAuth`. `403 { error: "Admins only" }` unless `req.user.role =
 export async function audit(actorId: number | null, event: string): Promise<void>;
 ```
 
-- **Day 0 stub:** `console.log` the event.
-- **Real version:** insert a row into `audit_log`.
+- The implemented version inserts a row into `audit_log`.
 - Never throws: an audit failure must not break the request.
 - Event names follow the design's audit log: `<thing>.<what happened>`. The list: `login.succeeded`, `login.failed`, `logout`, `transfer.created`, `user.updated`, `password.changed`, `ticket.created`, `ticket.replied`.
 

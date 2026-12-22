@@ -35,11 +35,13 @@ before(async () => {
   appDb = db;
   const { app } = await import('../../app.ts');
 
-  const migration = await readFile(
-    new URL('../../../../db/migrations/001_auth.sql', import.meta.url),
-    'utf8',
-  );
-  await db.query(migration);
+  for (const name of ['001_auth.sql', '004_support.sql']) {
+    const migration = await readFile(
+      new URL(`../../../../db/migrations/${name}`, import.meta.url),
+      'utf8',
+    );
+    await db.query(migration);
+  }
   await db.query(
     `INSERT INTO users (id, username, password_hash, display_name, role)
      VALUES ($1, 'dana', crypt($3, gen_salt('bf')), 'Dana Test', 'customer'),

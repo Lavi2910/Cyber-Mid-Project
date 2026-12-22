@@ -59,6 +59,9 @@ referenced by these tables.
 | `event`      | `TEXT`        | Not null                                      |
 | `created_at` | `TIMESTAMPTZ` | Defaults to `now()`                           |
 
+Migration `006_audit_log_order_index.sql` adds an index on
+`(created_at DESC, id DESC)` for the bounded newest-first Admin query.
+
 The seed is `db/seeds/004_support.sql`. It inserts tickets `4417`, `4390`,
 `4312` and `4421`, together with their design messages. Ticket `4421` belongs to
 Omer Shapiro (`users.id = 100688`). Explicit ticket IDs are allowed because the
@@ -80,6 +83,7 @@ No UI is added by this change.
 - [ ] `ticket_messages.is_staff` defaults to `false`.
 - [ ] Ticket and message timestamps reject explicit `NULL` values.
 - [ ] `audit_log.actor_id` accepts `NULL` for anonymous events.
+- [ ] The audit ordering index exists on `(created_at DESC, id DESC)`.
 - [ ] The seed runs successfully after the migration.
 - [ ] The seed creates tickets `4417`, `4390`, `4312` and `4421` with the subjects, owners, statuses, timestamps and messages from the approved design.
 - [ ] Ticket `4421` belongs to user `100688`.

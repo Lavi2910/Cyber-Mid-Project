@@ -26,6 +26,7 @@ db/
     003_history.sql    (C) statements
     004_support.sql    (D) tickets, ticket_messages, audit_log
     005_transactions_created_at_not_null.sql (B) require transaction timestamps
+    006_audit_log_order_index.sql (D) index newest audit events
   seeds/
     001_auth.sql
     002_accounts.sql
