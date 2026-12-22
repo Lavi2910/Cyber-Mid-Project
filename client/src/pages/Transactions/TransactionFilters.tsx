@@ -1,5 +1,6 @@
+import { DatePicker } from '../../components/DatePicker/DatePicker.tsx';
 import { useState } from 'react';
-import type { FormEvent, MouseEvent } from 'react';
+import type { FormEvent } from 'react';
 import { MAX_TRANSACTION_DATE, MIN_TRANSACTION_DATE } from '../../constants.ts';
 import type { TransactionFilters as FilterValues } from './transactions-types.ts';
 
@@ -20,9 +21,7 @@ export function TransactionFilters({ onApply }: Props) {
     if (!reversed) onApply({ ...draft, q: draft.q.trim() });
   }
 
-  function clear(event: MouseEvent<HTMLButtonElement>) {
-    // An incomplete native date can still show segments when its value is empty.
-    event.currentTarget.form?.reset();
+  function clear() {
     setDraft(EMPTY_FILTERS);
     setDateError(false);
     onApply(EMPTY_FILTERS);
@@ -46,38 +45,20 @@ export function TransactionFilters({ onApply }: Props) {
           onChange={(event) => setDraft({ ...draft, q: event.target.value })}
         />
       </label>
-      <label>
-        From
-        <input
-          type="date"
-          name="from"
-          min={MIN_TRANSACTION_DATE}
-          max={MAX_TRANSACTION_DATE}
-          value={draft.from}
-          aria-invalid={dateError}
-          aria-describedby={dateErrorId}
-          onChange={(event) => {
-            setDraft({ ...draft, from: event.target.value });
+      {(['from', 'to'] as const).map((field) => (
+        <DatePicker
+          key={field}
+          label={field === 'from' ? 'From' : 'To'}
+          minimum={MIN_TRANSACTION_DATE}
+          maximum={MAX_TRANSACTION_DATE}
+          value={draft[field]}
+          errorId={dateErrorId}
+          onChange={(date) => {
+            setDraft({ ...draft, [field]: date });
             setDateError(false);
           }}
         />
-      </label>
-      <label>
-        To
-        <input
-          type="date"
-          name="to"
-          min={MIN_TRANSACTION_DATE}
-          max={MAX_TRANSACTION_DATE}
-          value={draft.to}
-          aria-invalid={dateError}
-          aria-describedby={dateErrorId}
-          onChange={(event) => {
-            setDraft({ ...draft, to: event.target.value });
-            setDateError(false);
-          }}
-        />
-      </label>
+      ))}
       <label>
         Type
         <span className="transactions-type-select">

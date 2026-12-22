@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router';
 import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
@@ -6,6 +6,7 @@ import { formatUsd } from '../../lib/format.ts';
 import {
   dollarsToCents,
   earlyPenaltyCents,
+  EARLY_REDEMPTION_PERCENT,
   parseCurrentAccounts,
   parseSavings,
   type CurrentAccount,
@@ -13,6 +14,7 @@ import {
   type SavingsPlan,
 } from './savings-data.ts';
 import './savings.css';
+import { DatePicker } from '../../components/DatePicker/DatePicker.tsx';
 
 const SUGGESTED_NAMES = ['Car', 'House', 'Education', 'Vacation', 'Emergency'];
 
@@ -32,6 +34,15 @@ function tomorrow(): string {
 }
 
 export function SavingsPage() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [review, setReview] = useState<{
+    entry: SavingsEntry;
+    penalty: number;
+    isEarly: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (review) dialog.current?.showModal();
+  }, [review]);
   const [resource, setResource] = useState<Resource>({ status: 'loading' });
   const [signedOut, setSignedOut] = useState(false);
   const [name, setName] = useState('');
@@ -144,11 +155,13 @@ export function SavingsPage() {
     } else {
       const isEarly = entry.maturityDate !== null && tomorrow() <= entry.maturityDate;
       const penalty = isEarly ? earlyPenaltyCents(entry.balanceCents) : 0;
-      const prompt = isEarly
-        ? `Redeem ${formatUsd(entry.balanceCents)} now? The early penalty is ${formatUsd(penalty)} and you will receive ${formatUsd(entry.balanceCents - penalty)}.`
-        : `Redeem the full ${formatUsd(entry.balanceCents)}?`;
-      if (!window.confirm(prompt)) return;
+      setReview({ entry, penalty, isEarly });
+      return;
     }
+    submitRedemption(entry, amountCents);
+  }
+
+  function submitRedemption(entry: SavingsEntry, amountCents?: number) {
     void run(() =>
       api(API.savingsRedemption(entry.id), {
         method: 'POST',
@@ -226,16 +239,13 @@ export function SavingsPage() {
                 </select>
               </label>
               {plan === 'fixed' && (
-                <label>
-                  Maturity date (required)
-                  <input
-                    type="date"
-                    min={tomorrow()}
-                    value={maturityDate}
-                    onChange={(event) => setMaturityDate(event.target.value)}
-                    required
-                  />
-                </label>
+                <DatePicker
+                  label="Maturity date"
+                  required
+                  value={maturityDate}
+                  minimum={tomorrow()}
+                  onChange={setMaturityDate}
+                />
               )}
               <label>
                 Fund from
@@ -276,19 +286,21 @@ export function SavingsPage() {
                   <p className="savings-balance">{formatUsd(entry.balanceCents)}</p>
                   <p>{entry.plan === 'flexible' ? 'Flexible' : 'Fixed'}</p>
                   <p>{entry.maturityDate ? `Matures ${entry.maturityDate}` : 'No maturity date'}</p>
-                  <label>
-                    Amount (USD)
-                    <input
-                      inputMode="decimal"
-                      value={draftAmounts[entry.id] ?? ''}
-                      onChange={(event) =>
-                        setDraftAmounts((current) => ({
-                          ...current,
-                          [entry.id]: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
+                  {entry.plan === 'flexible' && (
+                    <label>
+                      Amount (USD)
+                      <input
+                        inputMode="decimal"
+                        value={draftAmounts[entry.id] ?? ''}
+                        onChange={(event) =>
+                          setDraftAmounts((current) => ({
+                            ...current,
+                            [entry.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                  )}
                   <div className="savings-actions">
                     {entry.plan === 'flexible' && (
                       <button type="button" disabled={pending} onClick={() => deposit(entry)}>
@@ -318,6 +330,49 @@ export function SavingsPage() {
           )}
         </>
       )}
+      <dialog
+        className="savings-review"
+        ref={dialog}
+        aria-labelledby="redeem-title"
+        onClose={() => setReview(null)}
+      >
+        {review && (
+          <>
+            <h2 id="redeem-title">{review.isEarly ? 'Redeem early?' : 'Redeem in full?'}</h2>
+            <p>
+              Redeeming <strong>{review.entry.name}</strong> will close this savings plan and return
+              the proceeds to your current account.
+            </p>
+            <dl>
+              <dt>Balance</dt>
+              <dd>{formatUsd(review.entry.balanceCents)}</dd>
+              {review.isEarly && (
+                <>
+                  <dt>Early redemption fee ({EARLY_REDEMPTION_PERCENT}%)</dt>
+                  <dd>-{formatUsd(review.penalty)}</dd>
+                </>
+              )}
+              <dt>You receive</dt>
+              <dd>{formatUsd(review.entry.balanceCents - review.penalty)}</dd>
+            </dl>
+            <div className="savings-actions">
+              <button type="button" onClick={() => dialog.current?.close()}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  dialog.current?.close();
+                  submitRedemption(review.entry);
+                }}
+              >
+                Redeem in full
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
     </main>
   );
 }

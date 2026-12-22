@@ -1,3 +1,5 @@
+export const EARLY_REDEMPTION_PERCENT = 5;
+
 export type SavingsPlan = 'flexible' | 'fixed';
 export type SavingsStatus = 'active' | 'redeemed';
 
@@ -95,5 +97,5 @@ export function dollarsToCents(value: string, allowZero = false): number | null 
 }
 
 export function earlyPenaltyCents(balanceCents: number): number {
-  return Number((BigInt(balanceCents) * 2n + 99n) / 100n);
+  return Number((BigInt(balanceCents) * BigInt(EARLY_REDEMPTION_PERCENT) + 99n) / 100n);
 }

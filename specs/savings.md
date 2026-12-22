@@ -37,11 +37,11 @@ Every savings account has exactly one plan selected when it is opened.
 - A future maturity date is required.
 - No additional deposits are allowed after opening.
 - Only full redemption is allowed.
-- Full redemption before the maturity date charges a 2% penalty.
+- Full redemption before the maturity date charges a 5% penalty.
 - Full redemption on or after the maturity date has no penalty.
 
-The early-redemption penalty is calculated in integer cents as 2% of the full savings balance,
-rounded up to the next cent. For a balance `B`, the penalty is `(B * 2 + 99) / 100` using integer
+The early-redemption penalty is calculated in integer cents as 5% of the full savings balance,
+rounded up to the next cent. For a balance `B`, the penalty is `(B * 5 + 99) / 100` using integer
 division. The amount credited to the current account is `B - penalty`. The penalty is returned in the
 API result and is not credited to another customer account.
 
@@ -165,9 +165,9 @@ Fixed request:
   "data": {
     "ref": "TX-...",
     "redeemedCents": 250000,
-    "penaltyCents": 5000,
-    "creditedCents": 245000,
-    "currentBalanceCents": 726220,
+    "penaltyCents": 12500,
+    "creditedCents": 237500,
+    "currentBalanceCents": 718720,
     "savingsBalanceCents": 0,
     "status": "redeemed"
   }
@@ -262,13 +262,14 @@ The page includes:
   - custom name input and suggested-name buttons;
   - Flexible or Fixed selection with a plain-language explanation;
   - show a required future date for Fixed and clear and hide it for Flexible;
+  - use a themed calendar dialog with month navigation, year selection, selected day highlighting and disabled dates through today (UTC);
   - funding current-account selector;
   - "Savings amount (USD)" for Fixed and "Opening amount (USD)" for Flexible, both allowing `$0.00`;
   - review and confirmation before submission.
 - Flexible active savings actions: **Add money** and **Redeem**.
-- Fixed active savings action: **Redeem in full**.
-- Before early Fixed redemption, show the exact balance, 2% penalty and net amount and require an
-  explicit confirmation.
+- Fixed active savings action: **Redeem in full** without an amount input.
+- Before early Fixed redemption, show the exact balance, 5% penalty and net amount and require an
+  explicit confirmation in a modal dialog styled like Support, with Cancel and Redeem actions.
 - Disable repeated submission while a money operation is pending. Preserve entered values after a
   confirmed failure. Treat an uncertain network result as uncertain and require reloading balances
   before another submission.
@@ -301,7 +302,7 @@ savings or credit-card accounts as a source.
 - [ ] Fixed requires a future maturity date. Flexible rejects any date.
 - [ ] Flexible accepts later deposits and partial or full redemption.
 - [ ] Fixed rejects later deposits and partial redemption.
-- [ ] Early Fixed redemption returns the full balance minus the rounded-up 2% penalty.
+- [ ] Early Fixed redemption returns the full balance minus the rounded-up 5% penalty.
 - [ ] Fixed redemption on or after maturity returns the full balance with no penalty.
 - [ ] Full redemption marks the savings redeemed, hides it from `GET /api/accounts`, retains its
       history and shows it in the Savings page history.

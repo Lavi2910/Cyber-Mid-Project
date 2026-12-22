@@ -33,6 +33,7 @@ export type SavingsRejection =
   | 'savingsRedeemed'
   | 'depositsNotAllowed'
   | 'fixedMustRedeemFully'
+  | 'missingRedemptionAmount'
   | 'amountExceedsBalance'
   | 'insufficientFunds';
 
@@ -312,7 +313,8 @@ export async function redeemSavings(
 
     const balance = BigInt(savingsAccount.balance_cents);
     if (savings.plan === 'fixed' && amountCents !== undefined) return 'fixedMustRedeemFully';
-    const redeemed = savings.plan === 'fixed' ? balance : BigInt(amountCents ?? 0);
+    if (savings.plan === 'flexible' && amountCents === undefined) return 'missingRedemptionAmount';
+    const redeemed = amountCents === undefined ? balance : BigInt(amountCents);
     if (redeemed > balance) return 'amountExceedsBalance';
 
     const today = new Date().toISOString().slice(0, 10);

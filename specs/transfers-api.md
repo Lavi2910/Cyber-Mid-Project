@@ -87,7 +87,7 @@ Both rows of one transfer share `ref`, `description`, category `Transfer` and th
 - Per source account, using that account's `daily_limit_cents`.
 - **Decision:** "today" is the current calendar day in UTC, the same day boundary the Transactions API (CMP-13) uses for its date filters. It is bounded on both sides: `created_at >= start of the UTC day` and `created_at < start of the UTC day + 24 hours`, so rows dated later (for example tomorrow) never count.
 - The day is taken from the same time that becomes the new rows' `created_at`: `clock_timestamp()`, read once after the locks are held. `now()` would be the time the transaction began, which can be before a wait for the locks; reading the time after the wait means a transfer that waited past UTC midnight checks the new day's limit and is recorded on the new day.
-- **Decision:** money out today is the sum of all negative `transactions` rows of the source account with `created_at` today, of any category. In this app transfers are the only way money leaves an account at runtime, and counting every debit is the stricter choice. Incoming money does not give back limit.
+- Count today's debits except the Savings category. Incoming money does not restore the daily limit.
 - The transfer is allowed when `money out today + amountCents ≤ daily_limit_cents`. Exactly reaching the limit is allowed.
 
 ### Balance
@@ -219,7 +219,7 @@ None of these are in the shared contracts. They are implemented as described in 
 2. **Internal vs external:** internal (`099-…`) writes two rows, debit and credit; external (any other bank code) writes one debit row only, with no list of known banks (see Rules).
 3. **Locked destination:** a locked user's account can still receive transfers, because locking concerns logging in, not freezing the bank account (see Rules).
 4. **UTC day:** the daily limit's "today" is the UTC calendar day, from `clock_timestamp()` read after the locks.
-5. **Daily limit counting:** every debit of the source account on that day counts, of any category; incoming money does not give back limit; exactly reaching the limit is allowed.
+5. **Daily limit counting:** every debit of the source account on that day counts, except Savings; incoming money does not give back limit; exactly reaching the limit is allowed.
 6. **No overdraft:** for every account type, including the credit card.
 7. **Description:** default `Transfer`, at most 140 characters, no control characters, `null` rejected.
 8. **Reference format:** `TX-` plus a random UUID v4, with no database unique constraint.

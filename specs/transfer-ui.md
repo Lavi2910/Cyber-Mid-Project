@@ -36,7 +36,7 @@ A signed-in customer opens **Transfer money**, picks one of their current accoun
 
 - `dailyUsedCents`: money that left the account during the current **UTC calendar day**, as a positive JSON number in cents (`0` when nothing left today).
 - It is computed on the server, exactly like the CMP-11 daily limit check, by the **same server function** (`server/src/lib/daily-limit.ts`, used by both `accounts-service.ts` and `transfers-service.ts`). `currentTime()` and `sentOnDayCents()` move there from `transfers-service.ts` unchanged, except that the query now takes several account ids; the transfer behavior does not change (all CMP-11 tests pass):
-  - the sum of the account's negative `transactions` rows, of any category, made the same as `-SUM(amount_cents)`;
+  - the sum of the account's negative `transactions` rows, excluding Savings, made the same as `-SUM(amount_cents)`;
   - with `created_at >= start of the UTC day` and `created_at < start of the UTC day + 24 hours`;
   - where "now" is the database's `clock_timestamp()`.
 - Incoming money does not lower it. A value that is not a safe integer is a `500`, as for the other money fields.

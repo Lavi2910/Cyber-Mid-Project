@@ -55,6 +55,7 @@ function reject(res: Response, outcome: SavingsRejection): void {
     savingsRedeemed: { status: 409, error: 'Savings is redeemed' },
     depositsNotAllowed: { status: 409, error: 'Savings does not accept deposits' },
     fixedMustRedeemFully: { status: 400, error: 'Fixed savings must be redeemed in full' },
+    missingRedemptionAmount: { status: 400, error: 'Invalid savings redemption' },
     amountExceedsBalance: { status: 400, error: 'Amount exceeds savings balance' },
     insufficientFunds: { status: 400, error: 'Insufficient funds' },
   };

@@ -124,6 +124,12 @@ test('opens, deposits and partially redeems flexible savings atomically', async 
     "SELECT id FROM accounts WHERE user_id = 100245 AND type = 'current'",
   );
   const currentId = accounts[0].id;
+  async function dailyUsed() {
+    const response = await request('/accounts');
+    const { data } = (await response.json()) as { data: { id: number; dailyUsedCents: number }[] };
+    return data.find((account) => account.id === currentId)!.dailyUsedCents;
+  }
+  const usedBefore = await dailyUsed();
   for (const terms of [
     { plan: 'fixed', maturityDate: null },
     { plan: 'flexible', maturityDate: '2999-12-31' },
@@ -148,6 +154,11 @@ test('opens, deposits and partially redeems flexible savings atomically', async 
     data: { savings: { id: number; balanceCents: number } };
   };
   assert.equal(opened.data.savings.balanceCents, 10000);
+  assert.equal(await dailyUsed(), usedBefore);
+  const missing = await request(`/savings/${opened.data.savings.id}/redemptions`, 'POST', {
+    toAccountId: currentId,
+  });
+  assert.equal(missing.status, 400);
 
   response = await request(`/savings/${opened.data.savings.id}/deposits`, 'POST', {
     fromAccountId: currentId,
@@ -159,6 +170,7 @@ test('opens, deposits and partially redeems flexible savings atomically', async 
     10500,
   );
 
+  assert.equal(await dailyUsed(), usedBefore);
   response = await request(`/savings/${opened.data.savings.id}/redemptions`, 'POST', {
     toAccountId: currentId,
     amountCents: 250,
@@ -180,7 +192,7 @@ test('opens, deposits and partially redeems flexible savings atomically', async 
   assert.equal(redeemed.data.creditedCents, 250);
 });
 
-test('fixed savings reject deposits and charge two percent for early full redemption', async () => {
+test('fixed savings reject deposits and charge five percent for early full redemption', async () => {
   const { rows: accounts } = await appDb.query<{ id: number }>(
     "SELECT id FROM accounts WHERE user_id = 100245 AND type = 'current'",
   );
@@ -209,8 +221,8 @@ test('fixed savings reject deposits and charge two percent for early full redemp
     data: { redeemedCents: number; penaltyCents: number; creditedCents: number; status: string };
   };
   assert.equal(result.data.redeemedCents, 10000);
-  assert.equal(result.data.penaltyCents, 200);
-  assert.equal(result.data.creditedCents, 9800);
+  assert.equal(result.data.penaltyCents, 500);
+  assert.equal(result.data.creditedCents, 9500);
   assert.equal(result.data.status, 'redeemed');
 });
 

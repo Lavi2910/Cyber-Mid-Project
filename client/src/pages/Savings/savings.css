@@ -102,7 +102,8 @@
   gap: var(--space-xs);
 }
 
-.savings-actions button + button,
+.savings-review .savings-actions button:first-child,
+.savings-card .savings-actions button + button,
 .savings-suggestions button {
   background: var(--color-surface);
   color: var(--color-primary-dark);
@@ -157,6 +158,53 @@
   font-family: var(--font-heading);
   font-size: 1.8rem;
   font-weight: 700;
+}
+
+.savings-review {
+  width: min(30rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: var(--space-lg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  line-height: 1.5;
+}
+
+.savings-review::backdrop {
+  background: var(--color-scrim);
+}
+
+.savings-review dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: var(--space-sm);
+  padding: var(--space-md);
+  margin: var(--space-lg) 0;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius);
+}
+
+.savings-review dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.savings-review dl :nth-last-child(-n + 2) {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-sm);
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.savings-review .savings-actions {
+  justify-content: flex-end;
+}
+
+.savings-card p + .savings-actions {
+  margin-top: auto;
+  padding-top: var(--space-md);
 }
 
 .savings-error {

@@ -37,10 +37,10 @@ test('rejects malformed savings payloads', () => {
   }
 });
 
-test('parses exact cents and rounds a two percent penalty up', () => {
+test('parses exact cents and rounds a five percent penalty up', () => {
   assert.equal(dollarsToCents('0.00', true), 0);
   assert.equal(dollarsToCents('12.34'), 1234);
   assert.equal(dollarsToCents('0.001'), null);
   assert.equal(earlyPenaltyCents(1), 1);
-  assert.equal(earlyPenaltyCents(250000), 5000);
+  assert.equal(earlyPenaltyCents(250000), 12500);
 });
