@@ -209,20 +209,6 @@ export function DetailsForm({
         </p>
       </div>
 
-      {/* No API saves payees yet (specs/transfer-ui.md), so this is shown but never works. */}
-      <div className="transfer__checkbox">
-        <input
-          id="transfer-save-payee"
-          type="checkbox"
-          disabled
-          aria-describedby="transfer-save-payee-note"
-        />
-        <label htmlFor="transfer-save-payee">Save as payee</label>
-        <span id="transfer-save-payee-note" className="transfer__hint">
-          Saving payees is not available yet.
-        </span>
-      </div>
-
       <div className="transfer__actions">
         <button
           type="submit"

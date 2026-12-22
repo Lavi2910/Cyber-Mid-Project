@@ -116,8 +116,31 @@
   font-size: 17px;
 }
 
+/* The browser's own arrow ignores padding and sits against the border, so the dropdown draws
+   its own chevron (two 6 px diagonal strokes) var(--space-md) in from the right border. */
 select.transfer__input {
-  padding-right: var(--space-xs);
+  padding-right: calc(var(--space-md) + 12px + var(--space-xs));
+  appearance: none;
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent 42%,
+      var(--color-text) 42%,
+      var(--color-text) 58%,
+      transparent 58%
+    ),
+    linear-gradient(
+      135deg,
+      transparent 42%,
+      var(--color-text) 42%,
+      var(--color-text) 58%,
+      transparent 58%
+    );
+  background-position:
+    right calc(var(--space-md) + 6px) center,
+    right var(--space-md) center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
   text-overflow: ellipsis;
 }
 
@@ -154,21 +177,6 @@ select.transfer__input {
 .transfer__field-error {
   color: var(--color-error-text);
   font-weight: 600;
-}
-
-.transfer__checkbox {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) 10px;
-  font-size: 15px;
-  color: var(--color-text-muted);
-}
-
-.transfer__checkbox input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
 }
 
 .transfer__actions {
