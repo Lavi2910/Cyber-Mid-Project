@@ -424,7 +424,7 @@ test('refuses other users’ and missing accounts, same account, unknown destina
       400,
       'Insufficient funds',
     ],
-    // The credit card already has a negative balance: no overdraft.
+    // Credit cards cannot be a source of ordinary transfers.
     [
       {
         fromAccountId: await accountId('099-104821'),
@@ -432,7 +432,7 @@ test('refuses other users’ and missing accounts, same account, unknown destina
         amountCents: 1,
       },
       400,
-      'Insufficient funds',
+      'Invalid source account type',
     ],
   ];
   for (const [body, status, error] of cases) {
@@ -472,45 +472,20 @@ test('the daily limit counts only today’s money out (UTC day) and allows exact
   assert.equal(audited().length, 1);
 });
 
-test('internal transfer between the caller’s own accounts moves money and writes both rows', async (t) => {
+test('ordinary transfers cannot target savings accounts', async (t) => {
   const audited = watchAudit(t);
   actAs(USERS.dana);
-  const currentBefore = await balance('099-100245');
-  const savingsBefore = await balance('099-100388');
+  const before = await snapshot();
 
   const response = await transfer({
     fromAccountId: await accountId('099-100245'),
     toAccountNumber: '099-100388',
     amountCents: 2500,
-    description: '  Savings top-up  ',
+    description: 'Savings top-up',
   });
-  assert.equal(response.status, 201);
-  const { ref, balanceAfterCents } = response.json.data!;
-  assert.match(ref, REF);
-  assert.deepEqual(Object.keys(response.json.data!).sort(), ['balanceAfterCents', 'ref']);
-
-  assert.equal(await balance('099-100245'), currentBefore - 2500n);
-  assert.equal(await balance('099-100388'), savingsBefore + 2500n);
-  assert.equal(BigInt(balanceAfterCents), currentBefore - 2500n);
-  assert.deepEqual(await rowsWithRef(ref), [
-    {
-      account_number: '099-100245',
-      ref,
-      description: 'Savings top-up',
-      category: 'Transfer',
-      amount_cents: '-2500',
-      balance_after_cents: String(currentBefore - 2500n),
-    },
-    {
-      account_number: '099-100388',
-      ref,
-      description: 'Savings top-up',
-      category: 'Transfer',
-      amount_cents: '2500',
-      balance_after_cents: String(savingsBefore + 2500n),
-    },
-  ]);
-  assert.deepEqual(audited(), [{ actorId: USERS.dana, event: 'transfer.created' }]);
+  assert.deepEqual(response, { status: 400, json: { error: 'Invalid destination account type' } });
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(audited().length, 0);
 });
 
 test('internal transfer to another customer credits their account', async (t) => {

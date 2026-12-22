@@ -20,6 +20,8 @@ type TransferResult = {
 // Reasons a valid request is still refused. The controller turns each into a status.
 export type TransferRejection =
   | 'sourceNotFound'
+  | 'invalidSourceType'
+  | 'invalidDestinationType'
   | 'sameAccount'
   | 'destinationNotFound'
   | 'insufficientFunds'
@@ -30,6 +32,7 @@ type LockedAccount = {
   id: number;
   user_id: number;
   account_number: string;
+  type: string;
   balance_cents: string;
   daily_limit_cents: string;
 };
@@ -98,7 +101,7 @@ export async function createTransfer(
     // transfers in opposite directions cannot deadlock. A second transfer from the same
     // account waits here and then sees this one's committed balance and history.
     const { rows: locked } = await client.query<LockedAccount>(
-      `SELECT id, user_id, account_number, balance_cents, daily_limit_cents
+      `SELECT id, user_id, account_number, type, balance_cents, daily_limit_cents
        FROM accounts
        WHERE (id = $1 AND user_id = $2) OR id = $3
        ORDER BY id
@@ -108,10 +111,13 @@ export async function createTransfer(
     const source = locked.find(
       (account) => account.id === input.fromAccountId && account.user_id === userId,
     );
+    const destination = locked.find((account) => account.id === destinationId);
 
     if (!source) return 'sourceNotFound';
+    if (source.type !== 'current') return 'invalidSourceType';
     if (source.account_number === input.toAccountNumber) return 'sameAccount';
     if (isInternal && destinationId === null) return 'destinationNotFound';
+    if (isInternal && destination?.type !== 'current') return 'invalidDestinationType';
 
     const amount = BigInt(input.amountCents);
     if (BigInt(source.balance_cents) - amount < 0n) return 'insufficientFunds';

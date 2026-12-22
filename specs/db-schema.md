@@ -30,6 +30,7 @@ db/
     007_statements.sql     statements
     008_tickets.sql        tickets, ticket_messages
     009_audit_log.sql      audit_log and its newest-first index
+    010_savings.sql   (B/D) savings metadata
   seeds/
     001_users.sql
     002_help_articles.sql
@@ -38,6 +39,7 @@ db/
     005_transactions.sql
     006_statements.sql
     007_tickets.sql
+    008_savings.sql
 ```
 
 Files are split by domain (one table, or a table and its child), not by slice owner. The runner applies migrations in number order, then seeds in number order. Foreign keys only point to tables in an earlier file.
@@ -100,6 +102,19 @@ Files are split by domain (one table, or a table and its child), not by slice ow
 | user_id        | INTEGER NOT NULL → users.id | whose saved payee |
 | name           | TEXT NOT NULL               |                   |
 | account_number | TEXT NOT NULL               |                   |
+
+**savings**
+
+| Column        | Type                                   | Notes                     |
+| ------------- | -------------------------------------- | ------------------------- |
+| id            | INTEGER PK                             |                           |
+| account_id    | INTEGER UNIQUE NOT NULL -> accounts.id | backing savings balance   |
+| name          | TEXT NOT NULL                          | customer-selected name    |
+| plan          | TEXT NOT NULL                          | `flexible` or `fixed`     |
+| maturity_date | DATE                                   | required for Fixed        |
+| status        | TEXT NOT NULL                          | `active` or `redeemed`    |
+| created_at    | TIMESTAMPTZ NOT NULL                   |                           |
+| redeemed_at   | TIMESTAMPTZ                            | set after full redemption |
 
 **transactions** (B writes, C reads)
 

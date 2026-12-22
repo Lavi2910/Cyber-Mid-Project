@@ -4,6 +4,7 @@ import {
   accountsLoaded,
   accountsLoadFailed,
   createRequestCounter,
+  transferSourceAccounts,
 } from '../src/pages/Transfer/transfer-accounts.ts';
 import type { AccountsState } from '../src/pages/Transfer/transfer-accounts.ts';
 import type { TransferAccount } from '../src/pages/Transfer/transfer-types.ts';
@@ -21,6 +22,17 @@ function account(balanceCents: number): TransferAccount {
 
 const before = [account(481220)];
 const after = [account(480220)];
+
+test('ordinary transfers use current accounts only', () => {
+  assert.deepEqual(
+    transferSourceAccounts([
+      ...before,
+      { ...before[0], id: 2, type: 'savings' },
+      { ...before[0], id: 3, type: 'credit_card' },
+    ]),
+    before,
+  );
+});
 
 // Runs answers through the page's rules: only the newest request's answer is applied.
 function applyInOrder(

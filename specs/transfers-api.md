@@ -10,7 +10,7 @@
 
 ## Goal
 
-A signed-in customer can list their saved payees and send money from one of their own accounts to any account number: another Bastion account (internal) or another bank (external). A transfer either fully happens or leaves nothing changed.
+A signed-in customer can list their saved payees and send money from one of their own current accounts to another current account or another bank. Savings use the dedicated Savings API. A transfer either fully happens or leaves nothing changed.
 
 ## Out of scope
 
@@ -56,12 +56,14 @@ Errors:
 | 400    | `Invalid JSON`                                    | The body is not valid JSON, or is a bare string, number or `null` (the shared parser).                                                                                                                       |
 | 400    | `Invalid transfer`                                | The body is a JSON array instead of an object.                                                                                                                                                               |
 | 400    | `Invalid source account`                          | `fromAccountId` is missing or not a whole number in range.                                                                                                                                                   |
+| 400    | `Invalid source account type`                     | The owned source is not a current account.                                                                                                                                                                   |
 | 400    | `Invalid account number`                          | `toAccountNumber` is missing, not a string, or not `BBB-NNNNNN`.                                                                                                                                             |
 | 400    | `Amount must be a positive whole number of cents` | `amountCents` breaks its rule, including `0`, negatives and fractions.                                                                                                                                       |
 | 400    | `Invalid description`                             | `description` is present but not a string (including `null`), is longer than 140 characters or has control characters.                                                                                       |
 | 404    | `Account not found`                               | `fromAccountId` does not exist or belongs to someone else. Both look the same.                                                                                                                               |
 | 400    | `Cannot transfer to the same account`             | `toAccountNumber` is the source account's own number.                                                                                                                                                        |
 | 400    | `Account not found`                               | The bank code is ours (`099`) and no account has that number.                                                                                                                                                |
+| 400    | `Invalid destination account type`                | The internal destination is not a current account.                                                                                                                                                           |
 | 400    | `Insufficient funds`                              | The balance after the transfer would be below 0.                                                                                                                                                             |
 | 400    | `Daily limit exceeded`                            | The source account's money out today plus this amount is more than its `daily_limit_cents`.                                                                                                                  |
 | 500    | `Something went wrong`                            | Anything unexpected, including a source or destination balance after the transfer that is outside the JavaScript safe integer range. The database transaction is rolled back. No SQL or stack trace is sent. |
@@ -73,7 +75,7 @@ The checks run in the order of this table, so a request with several problems ge
 ### Internal and external transfers
 
 - Our bank code is `099` (`BANK_CODE` in `server/src/constants.ts`).
-- **Internal** (`099-…`): the destination must exist in `accounts`; it may belong to the caller or to another customer. The source is debited, the destination credited, and **two** `transactions` rows are written: `-amount` on the source and `+amount` on the destination.
+- **Internal** (`099-…`): the destination must be a current account in `accounts`; it may belong to the caller or to another customer. Savings and credit cards use their dedicated flows. The source is debited, the destination credited, and **two** `transactions` rows are written: `-amount` on the source and `+amount` on the destination.
 - **External** (any other 3-digit bank code): only the source is debited, and only **one** row, the debit, is written. There is no list of known banks and no connection to them; the money simply leaves Bastion.
 - **Decision:** this follows `specs/api.md` ("Another bank code: only the debit happens").
 - **Decision:** the destination account's owner may be **locked**. `users.status = 'locked'` stops that user from logging in (slice A); it is not a freeze of their bank accounts, so a locked customer's account can still receive an internal transfer. A locked user cannot send money: they cannot get a session, and a user locked after logging in gets `401`.
@@ -91,6 +93,7 @@ Both rows of one transfer share `ref`, `description`, category `Transfer` and th
 ### Balance
 
 - **Decision:** no overdraft for any account type. The balance after the transfer must be 0 or more. A credit card account with a negative balance therefore cannot send money.
+- Only `current` accounts can be ordinary transfer sources. Savings and credit cards are rejected before balance and daily-limit checks.
 
 ### Database transaction and locking
 
@@ -159,6 +162,8 @@ Transfers, validation:
 - [ ] Without a session, or with an invalid, expired or locked-out session: `401`, and nothing changes.
 - [ ] Each invalid field gets its `400` from the table: missing fields, wrong types, bad account numbers, `0`, negative, fractional and unsafe amounts, bad descriptions, a non-object body.
 - [ ] Another user's or a missing source account: `404`.
+- [ ] An owned savings or credit-card source is rejected with `400 Invalid source account type`.
+- [ ] An internal savings or credit-card destination is rejected with `400 Invalid destination account type`.
 - [ ] Same account, unknown internal destination, insufficient funds, daily limit exceeded: `400` with the messages above.
 - [ ] Exactly reaching the daily limit succeeds; one cent more fails.
 - [ ] The daily limit counts debits from the first instant of the UTC day, and not debits from before it or from the next UTC day onward.

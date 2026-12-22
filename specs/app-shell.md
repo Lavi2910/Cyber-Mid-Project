@@ -74,6 +74,7 @@ Paths live in `client/src/constants.ts` (or the skeleton's existing constants fi
 | ------------------ | --------------- | ---------- |
 | Overview           | `/overview`     | Adi (B)    |
 | Transfer money     | `/transfer`     | Adi (B)    |
+| Savings            | `/savings`      | Noam + Adi |
 | Transactions       | `/transactions` | Leon (C)   |
 | Support            | `/support`      | Noam (D)   |
 | Profile & security | `/profile`      | Leon (C)   |
@@ -108,7 +109,7 @@ If the skeleton already has a constants, theme or router file, that file is exte
 - **No banner:** the yellow training notice from the design was removed in CMP-32, together with its CSS and its `--color-notice-bg`, `--color-notice-text` and `--notice-height` variables. The sidebar and the content area start at the top of the window, with no empty space left in its place.
 - **Sidebar**: left, `--sidebar-width` wide, the full height of the window, `--color-sidebar` background.
   - Logo at the top: a shield with a check mark (inline SVG, `--color-primary` fill, white check) and "Bastion Bank" in `--font-heading`, bold, about 20px, white.
-  - Links in this order: Overview, Transfer money, Transactions, Support, Profile & security. Font `--font-body`, about 15px, `--color-sidebar-text`.
+  - Links in this order: Overview, Transfer money, Savings, Transactions, Support, Profile & security. Font `--font-body`, about 15px, `--color-sidebar-text`.
   - Each link is a block about 43px high with 14px side padding, 16px from the sidebar edges, 4px apart.
   - Active link: `--color-sidebar-active` background, `--radius` corners, white text.
   - "Log out" pinned to the bottom of the sidebar, same style as a link.
