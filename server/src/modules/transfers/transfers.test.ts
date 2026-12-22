@@ -20,7 +20,7 @@ type Row = {
   balance_after_cents: string;
 };
 
-// The real seed users (db/seeds/001_auth.sql), plus one test-only customer. omer.s is seeded
+// The real seed users (db/seeds/001_users.sql), plus one test-only customer. omer.s is seeded
 // as locked, so he cannot log in.
 const USERS = {
   admin: 100001,
@@ -134,10 +134,17 @@ before(async () => {
   appDb = db;
   const { app } = await import('../../app.ts');
 
-  await db.query(await readSql('migrations/001_auth.sql'));
-  await db.query(await readSql('migrations/002_accounts.sql'));
-  await db.query(await readSql('migrations/004_support.sql'));
-  await db.query(await readSql('migrations/005_transactions_created_at_not_null.sql'));
+  for (const name of [
+    '001_users.sql',
+    '002_sessions.sql',
+    '004_accounts.sql',
+    '005_payees.sql',
+    '006_transactions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
+  ]) {
+    await db.query(await readSql(`migrations/${name}`));
+  }
   // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
   // functions in the test schema, as in the CMP-10 and CMP-13 tests.
   await db.query(`
@@ -150,12 +157,19 @@ before(async () => {
     LANGUAGE SQL VOLATILE STRICT
     RETURN ${pgcrypto}.gen_salt($1, $2)
   `);
-  await runSeed(db, 'seeds/001_auth.sql');
-  await runSeed(db, 'seeds/002_accounts.sql');
+  for (const name of [
+    '001_users.sql',
+    '003_accounts.sql',
+    '004_payees.sql',
+    '005_transactions.sql',
+  ]) {
+    await runSeed(db, `seeds/${name}`);
+  }
   // Test-only customer with test-only accounts, so tests can set balances and limits freely.
   await db.query(
-    `INSERT INTO users (id, username, password_hash, display_name, role)
-     VALUES ($1, 'tester', crypt($2, gen_salt('bf', 10)), 'Test Customer', 'customer')`,
+    `INSERT INTO users (id, username, password_hash, display_name, email, phone, role)
+     VALUES ($1, 'tester', crypt($2, gen_salt('bf', 10)), 'Test Customer',
+             'tester@example.test', '100', 'customer')`,
     [USERS.tester, password],
   );
 

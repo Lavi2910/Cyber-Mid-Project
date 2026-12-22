@@ -74,10 +74,13 @@ before(async () => {
   ({ db } = await import('../../lib/db.ts'));
   const { app } = await import('../../app.ts');
   for (const name of [
-    '001_auth.sql',
-    '002_accounts.sql',
-    '004_support.sql',
-    '006_audit_log_order_index.sql',
+    '001_users.sql',
+    '002_sessions.sql',
+    '004_accounts.sql',
+    '005_payees.sql',
+    '006_transactions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
   ]) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
@@ -95,11 +98,11 @@ before(async () => {
     LANGUAGE SQL VOLATILE STRICT
     RETURN ${extension.namespace}.gen_salt($1)
   `);
-  await db.query(`INSERT INTO users (id, username, password_hash, display_name, email, role, status)
-    VALUES (1, 'staff', 'test-only', 'Admin', 'staff@example.test', 'admin', 'active'),
-           (2, 'dana.k', 'test-only', 'Dana Katz', 'dana@example.test', 'customer', 'active'),
-           (3, 'yoav.l', 'test-only', 'Yoav Levi', 'yoav@example.test', 'customer', 'locked'),
-           (4, 'literal%_user', 'test-only', 'No accounts', 'unique@example.test', 'customer', 'active')`);
+  await db.query(`INSERT INTO users (id, username, password_hash, display_name, email, phone, role, status)
+    VALUES (1, 'staff', 'test-only', 'Admin', 'staff@example.test', '100', 'admin', 'active'),
+           (2, 'dana.k', 'test-only', 'Dana Katz', 'dana@example.test', '200', 'customer', 'active'),
+           (3, 'yoav.l', 'test-only', 'Yoav Levi', 'yoav@example.test', '300', 'customer', 'locked'),
+           (4, 'literal%_user', 'test-only', 'No accounts', 'unique@example.test', '400', 'customer', 'active')`);
   await db.query(
     `UPDATE users
      SET password_hash = crypt($1, gen_salt('bf'))

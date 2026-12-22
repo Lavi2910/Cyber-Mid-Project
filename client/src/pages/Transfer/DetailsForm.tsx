@@ -104,7 +104,7 @@ export function DetailsForm({
         >
           {accounts.map((option) => (
             <option key={option.id} value={option.id}>
-              {accountLabel(option)} — {formatUsd(option.balanceCents)}
+              {accountLabel(option)} - {formatUsd(option.balanceCents)}
             </option>
           ))}
         </select>

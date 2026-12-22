@@ -38,7 +38,7 @@ All optional parameters may be omitted. Empty strings for `from`, `to`, `type` a
 
 Apply all provided filters together (AND). Treat `%` and `_` in the search term literally rather than as user-defined SQL wildcards. Use bound parameters for all user-provided values. Order by `created_at DESC NULLS LAST, id DESC` and apply pagination after filtering. `total` counts matching transactions across all pages, not the page length. Account ownership, `items` and `total` must use the same PostgreSQL statement snapshot, even when the requested page is empty. A valid page beyond the last page returns an empty array with the requested page and the matching total.
 
-**Success — 200**
+**Success - 200**
 
 Example response (illustrative, not a complete seed result):
 
@@ -50,7 +50,7 @@ Example response (illustrative, not a complete seed result):
         "id": 1,
         "accountId": 1,
         "ref": "TX-884102",
-        "description": "Salary — Moriah Labs Ltd",
+        "description": "Salary - Moriah Labs Ltd",
         "category": "Income",
         "amountCents": 320000,
         "balanceAfterCents": 481220,

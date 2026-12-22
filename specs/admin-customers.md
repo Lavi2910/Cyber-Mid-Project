@@ -59,7 +59,7 @@ Successful directory responses contain private customer and balance data and the
 - [x] Desktop/narrow layout, root lint/format, client typecheck/build and real-DB API tests pass. Existing ticket behavior remains unchanged.
 - [x] No statistics endpoint, KPI cards, new dependencies, migrations or seed changes are included.
 
-## Validation — 2026-12-11
+## Validation - 2026-12-11
 
 - All 70 server integration tests pass sequentially in CI: 14 accounts, 5 admin, 4 auth, 6 tickets and 41 transactions. Admin checks cover authorization, malformed queries, literal search, locked customers, negative/zero/aggregate balances, rejection of unsafe aggregate values and a real login/search/permission/logout/expiry flow against PostgreSQL.
 - All 16 client tests pass: 5 admin tests cover payload validation, safe-integer balances, authorization redirects and `/admin/login` routing, while 11 merged transaction tests cover account resolution, requests, response validation and formatting.

@@ -1,4 +1,4 @@
-# Spec: CMP-17 — Password change
+# Spec: CMP-17 - Password change
 
 - **Owner:** Leon (slice C)
 - **Status:** Agreed

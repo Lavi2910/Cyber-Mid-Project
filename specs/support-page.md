@@ -33,7 +33,7 @@ Register the page as a child of the shared AppShell under `RequireAuth`. If any 
 - [x] A failed reply refreshes the ticket status; a refreshed closed ticket has no reply form. A failed refresh preserves the draft and submission error.
 - [x] An expired session redirects every Support API flow to Login with history replacement.
 
-## Validation results — 2026-12-07
+## Validation results - 2026-12-07
 
 These results cover the UI using Playwright CLI in Edge against the local Vite server with intercepted API responses, including the authenticated-user response. They do not verify database persistence or a real server rejecting closed-ticket replies.
 
@@ -51,7 +51,7 @@ These results cover the UI using Playwright CLI in Edge against the local Vite s
 
 The closed-ticket rejection above was simulated in the original UI verification. CMP-19 now enforces the same `409` behavior for owners and admins on the real server.
 
-## Real full-stack E2E — 2026-12-11
+## Real full-stack E2E - 2026-12-11
 
 Playwright CLI in Edge exercised the actual React client, Express server and a temporary local PostgreSQL database populated by the project migrations and seeds. No API responses were intercepted.
 
