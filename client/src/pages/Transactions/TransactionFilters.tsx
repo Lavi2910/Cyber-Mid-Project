@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { MAX_TRANSACTION_DATE, MIN_TRANSACTION_DATE } from '../../constants.ts';
 import type { TransactionFilters as FilterValues } from './transactions-types.ts';
 
@@ -18,6 +18,14 @@ export function TransactionFilters({ onApply }: Props) {
     const reversed = Boolean(draft.from && draft.to && draft.from > draft.to);
     setDateError(reversed);
     if (!reversed) onApply({ ...draft, q: draft.q.trim() });
+  }
+
+  function clear(event: MouseEvent<HTMLButtonElement>) {
+    // An incomplete native date can still show segments when its value is empty.
+    event.currentTarget.form?.reset();
+    setDraft(EMPTY_FILTERS);
+    setDateError(false);
+    onApply(EMPTY_FILTERS);
   }
 
   const dateErrorId = dateError ? 'transaction-date-error' : undefined;
@@ -72,22 +80,29 @@ export function TransactionFilters({ onApply }: Props) {
       </label>
       <label>
         Type
-        <select
-          name="type"
-          value={draft.type}
-          onChange={(event) => {
-            const { value } = event.target;
-            setDraft({ ...draft, type: value === 'in' || value === 'out' ? value : '' });
-          }}
-        >
-          <option value="">All</option>
-          <option value="in">Money in</option>
-          <option value="out">Money out</option>
-        </select>
+        <span className="transactions-type-select">
+          <select
+            name="type"
+            value={draft.type}
+            onChange={(event) => {
+              const { value } = event.target;
+              setDraft({ ...draft, type: value === 'in' || value === 'out' ? value : '' });
+            }}
+          >
+            <option value="">All</option>
+            <option value="in">Money in</option>
+            <option value="out">Money out</option>
+          </select>
+        </span>
       </label>
-      <button className="transactions-submit" type="submit">
-        Filter
-      </button>
+      <div className="transactions-filter-actions">
+        <button className="transactions-submit" type="submit">
+          Filter
+        </button>
+        <button type="button" onClick={clear}>
+          Clear
+        </button>
+      </div>
       {dateError && (
         <p className="transactions-error" id={dateErrorId} role="alert">
           The From date must be on or before the To date.

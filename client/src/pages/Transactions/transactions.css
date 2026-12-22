@@ -72,20 +72,55 @@
   font-weight: 400;
 }
 
+.transactions-type-select {
+  position: relative;
+}
+
+.transactions-type-select select {
+  display: block;
+  appearance: none;
+  padding-inline-end: calc(var(--space-sm) * 2 + var(--space-xs));
+}
+
+/* Position the arrow independently of the native select's text padding. */
+.transactions-type-select::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-sm);
+  width: var(--space-xs);
+  height: var(--space-xs);
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+  content: '';
+}
+
 .transactions-page button {
   padding: 10px 14px;
   border-radius: var(--radius);
   cursor: pointer;
 }
 
-.transactions-filters .transactions-submit {
+.transactions-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  max-width: 100%;
+}
+
+.transactions-filter-actions button {
+  max-width: 100%;
   min-height: 46px;
-  padding-inline: var(--space-lg);
+  padding-inline: min(var(--space-lg), 10cqi);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.transactions-filter-actions .transactions-submit {
   border-color: var(--color-primary);
-  border-radius: var(--radius);
   background: var(--color-primary);
   color: var(--color-surface);
-  font-weight: 600;
 }
 
 .transactions-page button[aria-disabled='true'] {
