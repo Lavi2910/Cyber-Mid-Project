@@ -81,7 +81,8 @@ export async function open(req: Request, res: Response): Promise<void> {
     maturityDate === false ||
     initialAmountCents === null ||
     (maturityDate !== null && !tomorrowOrLater(maturityDate)) ||
-    (savingsPlan === 'fixed' && maturityDate === null)
+    (savingsPlan === 'fixed' && maturityDate === null) ||
+    (savingsPlan === 'flexible' && maturityDate !== null)
   ) {
     res.status(400).json({ error: 'Invalid savings account' });
     return;

@@ -87,7 +87,7 @@ export function SavingsPage() {
     event.preventDefault();
     const amountCents = dollarsToCents(openingAmount, true);
     if (!name.trim() || amountCents === null || accountId === 0) {
-      setActionError('Enter a name, current account and valid opening amount.');
+      setActionError('Enter a name, current account and valid amount.');
       return;
     }
     if (plan === 'fixed' && !maturityDate) {
@@ -216,22 +216,27 @@ export function SavingsPage() {
                 Plan
                 <select
                   value={plan}
-                  onChange={(event) => setPlan(event.target.value as SavingsPlan)}
+                  onChange={(event) => {
+                    setPlan(event.target.value as SavingsPlan);
+                    setMaturityDate('');
+                  }}
                 >
                   <option value="flexible">Flexible - add and redeem money</option>
                   <option value="fixed">Fixed - no more deposits, full redemption only</option>
                 </select>
               </label>
-              <label>
-                Maturity date {plan === 'flexible' ? '(optional)' : ''}
-                <input
-                  type="date"
-                  min={tomorrow()}
-                  value={maturityDate}
-                  onChange={(event) => setMaturityDate(event.target.value)}
-                  required={plan === 'fixed'}
-                />
-              </label>
+              {plan === 'fixed' && (
+                <label>
+                  Maturity date (required)
+                  <input
+                    type="date"
+                    min={tomorrow()}
+                    value={maturityDate}
+                    onChange={(event) => setMaturityDate(event.target.value)}
+                    required
+                  />
+                </label>
+              )}
               <label>
                 Fund from
                 <select
@@ -247,7 +252,7 @@ export function SavingsPage() {
                 </select>
               </label>
               <label>
-                Opening amount (USD)
+                {plan === 'fixed' ? 'Savings amount' : 'Opening amount'} (USD)
                 <input
                   inputMode="decimal"
                   value={openingAmount}

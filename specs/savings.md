@@ -30,8 +30,7 @@ Every savings account has exactly one plan selected when it is opened.
 - The customer may add more money at any time.
 - The customer may redeem any positive amount up to the current balance.
 - A redemption of the full balance closes the savings account.
-- The customer may choose a maturity date or choose no maturity date.
-- The maturity date is informational for this plan. There is no early-redemption penalty.
+- Flexible savings have no maturity date or early-redemption penalty.
 
 ### Fixed
 
@@ -110,8 +109,7 @@ Request:
   the caller.
 - `name`: valid savings name as defined above.
 - `plan`: exactly `flexible` or `fixed`.
-- `maturityDate`: `null` or a real canonical `YYYY-MM-DD` date. It must be in the future when
-  present. It is required for `fixed`.
+- `maturityDate`: null for Flexible and a valid future YYYY-MM-DD date for Fixed.
 - `initialAmountCents`: a safe non-negative integer. `0` is allowed because there is no minimum.
 
 Return `201 { data: { savings, ref } }`, where `savings` has the same shape as a list item and `ref`
@@ -263,9 +261,9 @@ The page includes:
 - An **Open savings** action with:
   - custom name input and suggested-name buttons;
   - Flexible or Fixed selection with a plain-language explanation;
-  - optional maturity date for Flexible and required future date for Fixed;
+  - show a required future date for Fixed and clear and hide it for Flexible;
   - funding current-account selector;
-  - opening amount allowing `$0.00`;
+  - "Savings amount (USD)" for Fixed and "Opening amount (USD)" for Flexible, both allowing `$0.00`;
   - review and confirmation before submission.
 - Flexible active savings actions: **Add money** and **Redeem**.
 - Fixed active savings action: **Redeem in full**.
@@ -300,7 +298,7 @@ savings or credit-card accounts as a source.
 - [ ] Names accept a valid custom or suggested value and reject empty, over-limit or unsafe text.
 - [ ] Opening accepts zero cents and correctly moves a positive opening amount from the caller's
       current account in one transaction.
-- [ ] Fixed requires a future maturity date. Flexible accepts a future date or no date.
+- [ ] Fixed requires a future maturity date. Flexible rejects any date.
 - [ ] Flexible accepts later deposits and partial or full redemption.
 - [ ] Fixed rejects later deposits and partial redemption.
 - [ ] Early Fixed redemption returns the full balance minus the rounded-up 2% penalty.

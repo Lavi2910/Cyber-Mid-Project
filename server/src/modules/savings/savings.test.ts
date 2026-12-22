@@ -124,6 +124,18 @@ test('opens, deposits and partially redeems flexible savings atomically', async 
     "SELECT id FROM accounts WHERE user_id = 100245 AND type = 'current'",
   );
   const currentId = accounts[0].id;
+  for (const terms of [
+    { plan: 'fixed', maturityDate: null },
+    { plan: 'flexible', maturityDate: '2999-12-31' },
+  ]) {
+    const invalid = await request('/savings', 'POST', {
+      fromAccountId: currentId,
+      name: 'Car',
+      initialAmountCents: 10000,
+      ...terms,
+    });
+    assert.equal(invalid.status, 400);
+  }
   let response = await request('/savings', 'POST', {
     fromAccountId: currentId,
     name: 'Car',
