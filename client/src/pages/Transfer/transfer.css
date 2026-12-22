@@ -179,21 +179,6 @@ select.transfer__input {
   font-weight: 600;
 }
 
-.transfer__checkbox {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) 10px;
-  font-size: 15px;
-  color: var(--color-text-muted);
-}
-
-.transfer__checkbox input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-}
-
 .transfer__actions {
   display: flex;
   flex-wrap: wrap;
