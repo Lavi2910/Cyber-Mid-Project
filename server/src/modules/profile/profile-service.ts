@@ -5,8 +5,8 @@ import { db } from '../../lib/db.ts';
 type Profile = {
   username: string;
   displayName: string;
-  email: string | null;
-  phone: string | null;
+  email: string;
+  phone: string;
   address: string | null;
 };
 

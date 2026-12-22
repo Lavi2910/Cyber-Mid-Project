@@ -60,7 +60,12 @@ before(async () => {
   const { db } = await import('../../lib/db.ts');
   appDb = db;
   const { app } = await import('../../app.ts');
-  for (const name of ['001_auth.sql', '004_support.sql']) {
+  for (const name of [
+    '001_users.sql',
+    '002_sessions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
+  ]) {
     const migration = await readFile(
       new URL(`../../../../db/migrations/${name}`, import.meta.url),
       'utf8',
@@ -68,10 +73,10 @@ before(async () => {
     await db.query(migration);
   }
   await db.query(
-    `INSERT INTO users (id, username, password_hash, display_name, role)
-     VALUES ($1, 'owner', crypt($4, gen_salt('bf')), 'Ticket Owner', 'customer'),
-            ($2, 'other', crypt($4, gen_salt('bf')), 'Other Customer', 'customer'),
-            ($3, 'staff', crypt($4, gen_salt('bf')), 'Support Agent', 'admin')`,
+    `INSERT INTO users (id, username, password_hash, display_name, email, phone, role)
+     VALUES ($1, 'owner', crypt($4, gen_salt('bf')), 'Ticket Owner', 'owner@example.test', '100', 'customer'),
+            ($2, 'other', crypt($4, gen_salt('bf')), 'Other Customer', 'other@example.test', '200', 'customer'),
+            ($3, 'staff', crypt($4, gen_salt('bf')), 'Support Agent', 'staff@example.test', '300', 'admin')`,
     [actorIds.owner, actorIds.other, actorIds.admin, password],
   );
   appServer = app.listen(0, '127.0.0.1');

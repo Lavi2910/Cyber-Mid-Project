@@ -75,7 +75,7 @@ Page `client/src/pages/Transfer/TransferPage.tsx` at `ROUTES.transfer` (`/transf
 
 ### Step 1: Details
 
-- **From:** a `<select>` of the caller's accounts in API order, each option "Current account ·· 0245 — $4,812.20" (type label from `ACCOUNT_TYPE_LABELS`, last 4 digits, balance). The first account is selected at first. After a reload of the accounts the same account stays selected if it still exists. Nothing is hardcoded.
+- **From:** a `<select>` of the caller's accounts in API order, each option "Current account ·· 0245 - $4,812.20" (type label from `ACCOUNT_TYPE_LABELS`, last 4 digits, balance). The first account is selected at first. After a reload of the accounts the same account stays selected if it still exists. Nothing is hardcoded.
 - **To account number:** a text field. Accepted, after trimming:
   - a full `BBB-NNNNNN` number (any bank code), sent as typed;
   - **Decision:** exactly 6 digits, which means a Bastion account: it is normalized to `099-NNNNNN`. A hint under the field shows the exact number that will be sent, e.g. "Will be sent to 099-100317 (Bastion Bank).", and for another bank code: "Will be sent to 010-109001 (another bank). Bastion Bank cannot check this number."

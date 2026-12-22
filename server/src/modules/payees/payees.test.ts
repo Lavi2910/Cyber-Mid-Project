@@ -8,7 +8,7 @@ import pg from 'pg';
 
 type Payee = { id: number; name: string; accountNumber: string };
 
-// The real seed users (db/seeds/001_auth.sql) that can log in. omer.s is seeded as locked.
+// The real seed users (db/seeds/001_users.sql) that can log in. omer.s is seeded as locked.
 const USERS = { admin: 100001, dana: 100245, yoav: 100317, maya: 100512 };
 const LOGINS: Record<number, { username: string; portal: string }> = {
   [USERS.admin]: { username: 'admin', portal: 'admin' },
@@ -113,10 +113,17 @@ before(async () => {
   appDb = db;
   const { app } = await import('../../app.ts');
 
-  await db.query(await readSql('migrations/001_auth.sql'));
-  await db.query(await readSql('migrations/002_accounts.sql'));
-  await db.query(await readSql('migrations/004_support.sql'));
-  await db.query(await readSql('migrations/005_transactions_created_at_not_null.sql'));
+  for (const name of [
+    '001_users.sql',
+    '002_sessions.sql',
+    '004_accounts.sql',
+    '005_payees.sql',
+    '006_transactions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
+  ]) {
+    await db.query(await readSql(`migrations/${name}`));
+  }
   // Login and the real seed call crypt() and gen_salt() unqualified. Expose just those two
   // functions in the test schema, as in the CMP-10 and CMP-13 tests.
   await db.query(`
@@ -129,8 +136,14 @@ before(async () => {
     LANGUAGE SQL VOLATILE STRICT
     RETURN ${pgcrypto}.gen_salt($1, $2)
   `);
-  await runSeed(db, 'seeds/001_auth.sql');
-  await runSeed(db, 'seeds/002_accounts.sql');
+  for (const name of [
+    '001_users.sql',
+    '003_accounts.sql',
+    '004_payees.sql',
+    '005_transactions.sql',
+  ]) {
+    await runSeed(db, `seeds/${name}`);
+  }
 
   appServer = app.listen(0, '127.0.0.1');
   await once(appServer, 'listening');

@@ -37,7 +37,8 @@ function parseUpdate(body: unknown): ProfileUpdate | null {
 
     const value = raw?.trim();
     if (!value) {
-      if (field === 'displayName') return null;
+      // Only the address is optional; the other fields must always hold a value.
+      if (field !== 'address') return null;
       update[field] = null;
       continue;
     }

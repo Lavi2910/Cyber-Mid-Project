@@ -8,8 +8,8 @@ import {
 export type Profile = {
   username: string;
   displayName: string;
-  email: string | null;
-  phone: string | null;
+  email: string;
+  phone: string;
   address: string | null;
 };
 
@@ -22,7 +22,13 @@ export const PROFILE_FIELDS = ['displayName', 'email', 'phone', 'address'] as co
 export const INVALID_PROFILE_CHARACTERS_MESSAGE =
   'Use a single line without control characters or invalid Unicode.';
 
-function isContact(value: unknown): value is string | null {
+const REQUIRED_FIELD_MESSAGES = {
+  displayName: 'Enter a display name.',
+  email: 'Enter an email address.',
+  phone: 'Enter a phone number.',
+};
+
+function isOptionalText(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }
 
@@ -41,9 +47,9 @@ export function parseProfile(value: unknown): Profile {
   if (
     typeof username !== 'string' ||
     typeof displayName !== 'string' ||
-    !isContact(email) ||
-    !isContact(phone) ||
-    !isContact(address)
+    typeof email !== 'string' ||
+    typeof phone !== 'string' ||
+    !isOptionalText(address)
   ) {
     throw new Error(invalidResponse);
   }
@@ -53,8 +59,8 @@ export function parseProfile(value: unknown): Profile {
 export function profileDraft({ displayName, email, phone, address }: Profile): ProfileDraft {
   return {
     displayName,
-    email: email ?? '',
-    phone: phone ?? '',
+    email,
+    phone,
     address: address ?? '',
   };
 }
@@ -97,10 +103,11 @@ export function buildProfileUpdate(saved: Profile, draft: ProfileDraft): Profile
     const value = raw.trim() || null;
     if (value === saved[field]) continue;
     if (value === null) {
-      if (field === 'displayName') {
-        errors.displayName = 'Enter a display name.';
+      // Only the address can be cleared; the other fields are required.
+      if (field === 'address') {
+        update.address = null;
       } else {
-        update[field] = null;
+        errors[field] = REQUIRED_FIELD_MESSAGES[field];
       }
       continue;
     }

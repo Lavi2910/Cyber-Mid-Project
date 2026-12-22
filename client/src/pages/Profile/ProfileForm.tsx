@@ -120,6 +120,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
                 type="text"
                 inputMode={inputMode}
                 autoComplete={autoComplete}
+                required={field !== 'address'}
                 value={draft[field]}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? `${id}-error` : undefined}

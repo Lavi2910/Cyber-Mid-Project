@@ -8,7 +8,7 @@
 
 Customers can list, open and reply to their own support tickets. Admins can read and reply to any ticket from the Admin inbox using the same detail and reply endpoints.
 
-## Approved policy change — 2026-12-07
+## Approved policy change - 2026-12-07
 
 The review of Support in PR #10 found that replies still succeed after a ticket is closed. The previous policy allowed authorized replies to closed tickets. Noam approved rejecting them for both customers and admins on 2026-12-07 and authorized proceeding without further team approval. The server now enforces this policy inside the reply transaction.
 
@@ -24,9 +24,9 @@ All four endpoints run `requireAuth` and take the caller's identity and role fro
 
 | Method and route                 | Request             | Success response                                            |
 | -------------------------------- | ------------------- | ----------------------------------------------------------- |
-| `GET /api/tickets`               | —                   | `200` with `{ data: [{ id, subject, status, updatedAt }] }` |
+| `GET /api/tickets`               | -                   | `200` with `{ data: [{ id, subject, status, updatedAt }] }` |
 | `POST /api/tickets`              | `{ subject, body }` | `201` with `{ data: { id, subject, status } }`              |
-| `GET /api/tickets/:id`           | —                   | `200` with `{ data: { id, subject, status, messages } }`    |
+| `GET /api/tickets/:id`           | -                   | `200` with `{ data: { id, subject, status, messages } }`    |
 | `POST /api/tickets/:id/messages` | `{ body }`          | `201` with `{ data: <message> }`                            |
 
 - List only tickets owned by the caller, including when the caller is an admin. Order by `updatedAt` descending, with descending IDs to break ties. Return `{ data: [] }` when the caller has no tickets.
@@ -69,7 +69,7 @@ The Support page consumes all four endpoints. The Admin inbox reuses the detail 
 
 Reopening tickets remains out of scope.
 
-## Validation — 2026-12-07
+## Validation - 2026-12-07
 
 All six Tickets API integration tests passed on a separate local PostgreSQL instance using Node 24. The tests exercise real HTTP requests and SQL, including rejection for owners and admins, unchanged ticket rows and messages, no reply audit event on rejection, unchanged `404` access behavior, and a reply observed waiting on the database row lock until a closure commits. Existing open-ticket reply, input validation, transaction rollback and timestamp checks also passed.
 

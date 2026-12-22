@@ -16,12 +16,24 @@ const password = randomUUID();
 const DANA_PROFILE = {
   username: 'dana.k',
   displayName: 'Dana Katz',
-  email: null,
-  phone: null,
+  email: 'dana@example.test',
+  phone: '100',
   address: null,
 };
-const YOAV_PROFILE = { ...DANA_PROFILE, username: 'yoav.l', displayName: 'Yoav Levi' };
-const ADMIN_PROFILE = { ...DANA_PROFILE, username: 'admin', displayName: 'Site Administrator' };
+const YOAV_PROFILE = {
+  ...DANA_PROFILE,
+  username: 'yoav.l',
+  displayName: 'Yoav Levi',
+  email: 'yoav@example.test',
+  phone: '200',
+};
+const ADMIN_PROFILE = {
+  ...DANA_PROFILE,
+  username: 'admin',
+  displayName: 'Site Administrator',
+  email: 'admin@example.test',
+  phone: '300',
+};
 const INVALID_UPDATE = 'Invalid profile update';
 const CONTACTS = { email: 'Dana@Example.com', phone: '+972 (54) 123-4567', address: '1 Main St.' };
 
@@ -65,7 +77,12 @@ before(async () => {
   process.env.PORT = '0';
   process.env.CLIENT_ORIGIN = 'http://127.0.0.1';
   ({ db: appDb } = await import('../../lib/db.ts'));
-  for (const name of ['001_auth.sql', '004_support.sql']) {
+  for (const name of [
+    '001_users.sql',
+    '002_sessions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
+  ]) {
     const migration = new URL(`../../../../db/migrations/${name}`, import.meta.url);
     await appDb.query(await readFile(migration, 'utf8'));
   }
@@ -83,24 +100,36 @@ beforeEach(async () => {
   await pool().query('DELETE FROM audit_log');
   await pool().query('DELETE FROM users');
   await pool().query(
-    `INSERT INTO users (id, username, display_name, password_hash, role)
-     SELECT id, username, name, crypt($1, gen_salt('bf', 4)), role
-     FROM (VALUES ($2::integer, $3::text, $4::text, 'customer'),
-                  ($5, $6, $7, 'customer'),
-                  ($8, $9, $10, 'admin'),
-                  ($11, 'locked.fixture', 'Locked Fixture', 'customer'))
-       AS fixtures(id, username, name, role)`,
+    `INSERT INTO users (id, username, display_name, email, phone, password_hash, role)
+     SELECT id, username, name, email, phone, crypt($1, gen_salt('bf', 4)), role
+     FROM (VALUES ($2::integer, $3::text, $4::text, $5::text, $6::text, 'customer'),
+                  ($7, $8, $9, $10, $11, 'customer'),
+                  ($12, $13, $14, $15, $16, 'admin'),
+                  ($17, 'locked.fixture', 'Locked Fixture', 'locked@example.test', '400', 'customer'))
+       AS fixtures(id, username, name, email, phone, role)`,
     [
       password,
-      DANA,
-      DANA_PROFILE.username,
-      DANA_PROFILE.displayName,
-      YOAV,
-      YOAV_PROFILE.username,
-      YOAV_PROFILE.displayName,
-      ADMIN,
-      ADMIN_PROFILE.username,
-      ADMIN_PROFILE.displayName,
+      ...[
+        DANA,
+        DANA_PROFILE.username,
+        DANA_PROFILE.displayName,
+        DANA_PROFILE.email,
+        DANA_PROFILE.phone,
+      ],
+      ...[
+        YOAV,
+        YOAV_PROFILE.username,
+        YOAV_PROFILE.displayName,
+        YOAV_PROFILE.email,
+        YOAV_PROFILE.phone,
+      ],
+      ...[
+        ADMIN,
+        ADMIN_PROFILE.username,
+        ADMIN_PROFILE.displayName,
+        ADMIN_PROFILE.email,
+        ADMIN_PROFILE.phone,
+      ],
       LOCKED,
     ],
   );
@@ -191,7 +220,7 @@ async function expectSaved(response: Response, expected: object): Promise<void> 
   await expectJson(await request(), 200, { data: expected });
 }
 
-test('GET returns exactly the five public fields, with null for unset contacts', async (t) => {
+test('GET returns exactly the five public fields, with null for an unset address', async (t) => {
   const audited = watchAudit(t);
   await expectJson(await request(), 200, { data: DANA_PROFILE });
   assert.equal(audited().length, 0);
@@ -216,9 +245,22 @@ test('full and partial saves normalize only supplied fields and match subsequent
   await expectSaved(await patch({ phone: '123.456' }), { ...full, phone: '123.456' });
 });
 
-test('explicit null, empty text and valid whitespace clear contacts without changing name', async () => {
+test('explicit null, empty text and valid whitespace clear the address only', async () => {
   await expectSaved(await patch(CONTACTS), { ...DANA_PROFILE, ...CONTACTS });
-  await expectSaved(await patch({ email: null, phone: '', address: ' \u00a0 ' }), DANA_PROFILE);
+  for (const address of [null, '', ' \u00a0 ']) {
+    await expectSaved(await patch({ address }), { ...DANA_PROFILE, ...CONTACTS, address: null });
+  }
+});
+
+test('rejects clearing the required email or phone', async (t) => {
+  const audited = watchAudit(t);
+  for (const field of ['email', 'phone']) {
+    for (const value of [null, '', ' \u00a0 ']) {
+      await expectJson(await patch({ [field]: value }), 400, { error: INVALID_UPDATE });
+    }
+  }
+  await expectJson(await request(), 200, { data: DANA_PROFILE });
+  assert.equal(audited().length, 0);
 });
 
 test('concurrent disjoint writes both persist', async () => {

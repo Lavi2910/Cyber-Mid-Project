@@ -92,10 +92,13 @@ before(async () => {
   const { app } = await import('../../app.ts');
 
   for (const name of [
-    '001_auth.sql',
-    '002_accounts.sql',
-    '004_support.sql',
-    '005_transactions_created_at_not_null.sql',
+    '001_users.sql',
+    '002_sessions.sql',
+    '004_accounts.sql',
+    '005_payees.sql',
+    '006_transactions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
   ]) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),
@@ -112,14 +115,17 @@ before(async () => {
     const password = randomUUID();
     passwords.set(id, password);
     await db.query(
-      `INSERT INTO users (id, username, password_hash, display_name, role, status)
-       VALUES ($1, $2, crypt($3, ${extension.namespace}.gen_salt('bf', 10)), $4, $5, $6)`,
+      `INSERT INTO users (id, username, password_hash, display_name, email, phone, role, status)
+       VALUES ($1, $2, crypt($3, ${extension.namespace}.gen_salt('bf', 10)), $4,
+               $2 || '@example.test', '+972 50-000-0000', $5, $6)`,
       [id, username, password, displayName, role, status],
     );
   }
-  await db.query(
-    await readFile(new URL('../../../../db/seeds/002_accounts.sql', import.meta.url), 'utf8'),
-  );
+  for (const name of ['003_accounts.sql', '004_payees.sql', '005_transactions.sql']) {
+    await db.query(
+      await readFile(new URL(`../../../../db/seeds/${name}`, import.meta.url), 'utf8'),
+    );
+  }
   const { rows: accounts } = await db.query<{ id: number; user_id: number; type: string }>(
     'SELECT id, user_id, type FROM accounts',
   );
@@ -542,7 +548,7 @@ test('GET returns the exact envelope and enforces ownership even for an admin', 
             id: 1,
             accountId: accountIds.current,
             ref: 'TX-884102',
-            description: 'Salary — Moriah Labs Ltd',
+            description: 'Salary - Moriah Labs Ltd',
             category: 'Income',
             amountCents: 320000,
             balanceAfterCents: 481220,

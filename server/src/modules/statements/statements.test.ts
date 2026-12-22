@@ -25,6 +25,8 @@ const CACHE_CONTROL = 'private, no-store';
 const INSERT_STATEMENT =
   'INSERT INTO statements (account_id, month, file_path) VALUES ($1, $2, $3)';
 const SQL_ROOT = new URL('../../../../db/', import.meta.url);
+// The statements migration and seed, left out to simulate a database from before CMP-15.
+const STATEMENT_FILES = ['migrations/007_statements.sql', 'seeds/006_statements.sql'];
 const PDF_ROOT = new URL('../../../assets/statements/', import.meta.url);
 const MIGRATOR = fileURLToPath(new URL('../../scripts/migrate.ts', import.meta.url));
 const run = promisify(execFile);
@@ -229,8 +231,8 @@ test('upgrades an isolated pre-CMP-15 schema without changing older rows', async
       ]);
       for (const folder of ['migrations', 'seeds']) {
         for (const name of (await readdir(new URL(folder, SQL_ROOT))).sort()) {
-          if (!name.endsWith('.sql') || name === '003_history.sql') continue;
           const file = `${folder}/${name}`;
+          if (!name.endsWith('.sql') || STATEMENT_FILES.includes(file)) continue;
           await connection.query(await readFile(new URL(file, SQL_ROOT), 'utf8'));
           await connection.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file]);
         }
@@ -278,17 +280,18 @@ test('upgrades an isolated pre-CMP-15 schema without changing older rows', async
     const ledgerBefore = (await oldDb.query('SELECT * FROM schema_migrations ORDER BY filename'))
       .rows;
     const { stdout } = await migrate(url);
-    assert.deepEqual(stdout.match(/^Applied .+$/gm), [
-      'Applied migrations/003_history.sql',
-      'Applied seeds/003_history.sql',
-    ]);
+    assert.deepEqual(
+      stdout.match(/^Applied .+$/gm),
+      STATEMENT_FILES.map((file) => `Applied ${file}`),
+    );
     const upgraded = await snapshot();
     assert.deepEqual(upgraded, original);
     assert.deepEqual(await tableNames(), [...tablesBefore, 'statements'].sort());
     assert.deepEqual(
       (
         await oldDb.query(
-          "SELECT * FROM schema_migrations WHERE filename NOT LIKE '%/003_history.sql' ORDER BY filename",
+          'SELECT * FROM schema_migrations WHERE NOT filename = ANY($1) ORDER BY filename',
+          [STATEMENT_FILES],
         )
       ).rows,
       ledgerBefore,

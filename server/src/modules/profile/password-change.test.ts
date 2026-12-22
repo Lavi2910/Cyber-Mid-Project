@@ -52,7 +52,12 @@ before(async () => {
   process.env.CLIENT_ORIGIN = CLIENT_ORIGIN;
   ({ db: appDb } = await import('../../lib/db.ts'));
 
-  for (const name of ['001_auth.sql', '004_support.sql']) {
+  for (const name of [
+    '001_users.sql',
+    '002_sessions.sql',
+    '008_tickets.sql',
+    '009_audit_log.sql',
+  ]) {
     const migration = new URL(`../../../../db/migrations/${name}`, import.meta.url);
     await appDb.query(await readFile(migration, 'utf8'));
   }
@@ -113,10 +118,10 @@ beforeEach(async () => {
   await pool().query('DELETE FROM audit_log');
   await pool().query('DELETE FROM users');
   await pool().query(
-    `INSERT INTO users (id, username, display_name, password_hash, role)
-     VALUES ($1, 'fixture-owner', 'Fixture Owner', crypt($4, gen_salt('bf', 10)), 'customer'),
-            ($2, 'fixture-admin', 'Fixture Admin', crypt($4, gen_salt('bf', 10)), 'admin'),
-            ($3, 'fixture-other', 'Fixture Other', crypt($4, gen_salt('bf', 10)), 'customer')`,
+    `INSERT INTO users (id, username, display_name, email, phone, password_hash, role)
+     VALUES ($1, 'fixture-owner', 'Fixture Owner', 'owner@example.test', '100', crypt($4, gen_salt('bf', 10)), 'customer'),
+            ($2, 'fixture-admin', 'Fixture Admin', 'admin@example.test', '200', crypt($4, gen_salt('bf', 10)), 'admin'),
+            ($3, 'fixture-other', 'Fixture Other', 'other@example.test', '300', crypt($4, gen_salt('bf', 10)), 'customer')`,
     [CUSTOMER, ADMIN, OTHER_CUSTOMER, ORIGINAL],
   );
   cookie = await session();

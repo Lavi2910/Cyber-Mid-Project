@@ -21,20 +21,26 @@ One agreed list of every table and column, so each slice can write its own migra
 ```
 db/
   migrations/
-    001_auth.sql       (A) users, sessions, help_articles
-    002_accounts.sql   (B) accounts, payees, transactions
-    003_history.sql    (C) statements
-    004_support.sql    (D) tickets, ticket_messages, audit_log
-    005_transactions_created_at_not_null.sql (B) require transaction timestamps
-    006_audit_log_order_index.sql (D) index newest audit events
+    001_users.sql          users (plus the pgcrypto extension)
+    002_sessions.sql       sessions
+    003_help_articles.sql  help_articles
+    004_accounts.sql       accounts
+    005_payees.sql         payees
+    006_transactions.sql   transactions
+    007_statements.sql     statements
+    008_tickets.sql        tickets, ticket_messages
+    009_audit_log.sql      audit_log and its newest-first index
   seeds/
-    001_auth.sql
-    002_accounts.sql
-    003_history.sql
-    004_support.sql
+    001_users.sql
+    002_help_articles.sql
+    003_accounts.sql
+    004_payees.sql
+    005_transactions.sql
+    006_statements.sql
+    007_tickets.sql
 ```
 
-The runner applies migrations in number order, then seeds in number order. Foreign keys only point to tables in an earlier file.
+Files are split by domain (one table, or a table and its child), not by slice owner. The runner applies migrations in number order, then seeds in number order. Foreign keys only point to tables in an earlier file.
 
 ## Tables
 
@@ -48,8 +54,8 @@ The runner applies migrations in number order, then seeds in number order. Forei
 | username      | TEXT UNIQUE NOT NULL             | login name                      |
 | password_hash | TEXT NOT NULL                    | hashed, never plain             |
 | display_name  | TEXT NOT NULL                    |                                 |
-| email         | TEXT                             |                                 |
-| phone         | TEXT                             |                                 |
+| email         | TEXT NOT NULL                    | required, never blank           |
+| phone         | TEXT NOT NULL                    | required, never blank           |
 | address       | TEXT                             |                                 |
 | role          | TEXT NOT NULL DEFAULT 'customer' | `customer` or `admin`           |
 | status        | TEXT NOT NULL DEFAULT 'active'   | `active` or `locked`            |

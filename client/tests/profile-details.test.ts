@@ -15,7 +15,7 @@ const saved = {
   phone: '+972 (54) 123-4567',
   address: '1 Main St.',
 };
-const emptyContacts = { ...saved, email: null, phone: null, address: null };
+const noAddress = { ...saved, address: null };
 const legacy = {
   ...saved,
   displayName: '',
@@ -28,14 +28,9 @@ test('parses only the five public properties of a profile', () => {
   assert.deepEqual(parseProfile({ ...saved, id: 1, role: 'admin', status: 'locked' }), saved);
 });
 
-test('parses null contacts and turns them into empty draft inputs', () => {
-  assert.deepEqual(parseProfile(emptyContacts), emptyContacts);
-  assert.deepEqual(profileDraft(emptyContacts), {
-    displayName: saved.displayName,
-    email: '',
-    phone: '',
-    address: '',
-  });
+test('parses a null address and turns it into an empty draft input', () => {
+  assert.deepEqual(parseProfile(noAddress), noAddress);
+  assert.deepEqual(profileDraft(noAddress), { ...profileDraft(saved), address: '' });
 });
 
 test('rejects malformed profile results, including arrays with the right properties', () => {
@@ -55,7 +50,9 @@ test('requires each own profile property and checks its type', () => {
     }
   }
   assert.throws(() => parseProfile({ ...saved, username: null }), /Invalid profile response/);
-  assert.throws(() => parseProfile({ ...saved, displayName: null }), /Invalid profile response/);
+  for (const field of ['displayName', 'email', 'phone']) {
+    assert.throws(() => parseProfile({ ...saved, [field]: null }), /Invalid profile response/);
+  }
   assert.throws(() => parseProfile(Object.create(saved)), /Invalid profile response/);
 });
 
@@ -65,19 +62,16 @@ test('reads legacy values without write validation or normalization', () => {
 
 test('produces no update for unchanged or equivalent normalized input', () => {
   assert.deepEqual(buildProfileUpdate(saved, profileDraft(saved)), { status: 'unchanged' });
-  assert.deepEqual(buildProfileUpdate(emptyContacts, profileDraft(emptyContacts)), {
+  assert.deepEqual(buildProfileUpdate(noAddress, profileDraft(noAddress)), {
     status: 'unchanged',
   });
   assert.deepEqual(
     buildProfileUpdate(saved, { ...profileDraft(saved), displayName: '  Dana Katz ' }),
     { status: 'unchanged' },
   );
-  assert.deepEqual(
-    buildProfileUpdate(emptyContacts, { ...profileDraft(emptyContacts), phone: ' ' }),
-    {
-      status: 'unchanged',
-    },
-  );
+  assert.deepEqual(buildProfileUpdate(noAddress, { ...profileDraft(noAddress), address: ' ' }), {
+    status: 'unchanged',
+  });
 });
 
 test('sends a single changed field and ignores unrelated draft properties', () => {
@@ -110,18 +104,25 @@ test('sends multiple changed fields without changing case, punctuation or interi
   });
 });
 
-test('explicitly clears populated contacts with null', () => {
-  const draft = { ...profileDraft(saved), email: '', phone: ' ', address: ' ' };
+test('explicitly clears a populated address with null', () => {
+  const draft = { ...profileDraft(saved), address: ' ' };
   assert.deepEqual(buildProfileUpdate(saved, draft), {
     status: 'ready',
-    update: { email: null, phone: null, address: null },
+    update: { address: null },
   });
 });
 
-test('rejects clearing a display name', () => {
-  for (const displayName of ['', '  ']) {
-    const edit = buildProfileUpdate(saved, { ...profileDraft(saved), displayName });
-    assert.deepEqual(edit, { status: 'invalid', errors: { displayName: 'Enter a display name.' } });
+test('rejects clearing a display name, email or phone', () => {
+  const messages = {
+    displayName: 'Enter a display name.',
+    email: 'Enter an email address.',
+    phone: 'Enter a phone number.',
+  };
+  for (const [field, message] of Object.entries(messages)) {
+    for (const value of ['', '  ']) {
+      const edit = buildProfileUpdate(saved, { ...profileDraft(saved), [field]: value });
+      assert.deepEqual(edit, { status: 'invalid', errors: { [field]: message } }, field);
+    }
   }
 });
 
