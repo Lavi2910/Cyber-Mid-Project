@@ -1,6 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { BANK_CODE, TRANSFER_CATEGORY } from '../../constants.ts';
+import {
+  BANK_CODE,
+  MAX_TRANSFER_REF_NUMBER,
+  TRANSFER_CATEGORY,
+  TRANSFER_REF_DIGITS,
+  TRANSFER_REF_PREFIX,
+} from '../../constants.ts';
 import { audit } from '../../lib/audit.ts';
 import { currentTime, sentOnDayCents } from '../../lib/daily-limit.ts';
 import { inTransaction } from '../../lib/db.ts';
@@ -34,10 +39,24 @@ type LockedAccount = {
   daily_limit_cents: string;
 };
 
-// "TX-" and a random UUID: not guessable from the last one, and 122 random bits make a clash
-// negligibly unlikely. The column has no unique constraint, so this is not enforced.
-function newReference(): string {
-  return `TX-${randomUUID()}`;
+async function allocateReference(client: PoolClient): Promise<string> {
+  for (;;) {
+    // Updating the singleton row first serializes allocations until the transfer commits.
+    const {
+      rows: [counter],
+    } = await client.query<{ last_value: number }>(
+      `UPDATE transfer_reference_counters
+       SET last_value = last_value + 1
+       WHERE last_value < $1
+       RETURNING last_value`,
+      [MAX_TRANSFER_REF_NUMBER],
+    );
+    if (!counter) throw new Error('No transfer references available');
+
+    const ref = TRANSFER_REF_PREFIX + String(counter.last_value).padStart(TRANSFER_REF_DIGITS, '0');
+    const { rows } = await client.query('SELECT 1 FROM transactions WHERE ref = $1 LIMIT 1', [ref]);
+    if (rows.length === 0) return ref;
+  }
 }
 
 // Money must never be rounded: a BIGINT that does not fit a safe integer is a server error.
@@ -121,7 +140,7 @@ export async function createTransfer(
     const sentToday = (await sentOnDayCents(client, [source.id], now)).get(source.id)!;
     if (sentToday + amount > BigInt(source.daily_limit_cents)) return 'dailyLimitExceeded';
 
-    const ref = newReference();
+    const ref = await allocateReference(client);
     const balanceAfterCents = await moveMoney(
       client,
       source.id,

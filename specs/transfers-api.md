@@ -19,7 +19,7 @@ A signed-in customer can list their saved payees and send money from one of thei
 - Scheduled or future-dated transfers. Every transfer happens now.
 - A real connection to other banks. An external transfer is only the debit row.
 - Fees, currency conversion and overdraft. Nothing is charged, all amounts are USD cents.
-- Schema or seed changes. CMP-11 uses `accounts`, `payees` and `transactions` from CMP-9, with migration `005` (`transactions.created_at NOT NULL`), as they are on `main`.
+- Seed changes or changes to existing migrations and transaction history.
 - Returning "used today" for the design's Daily limit card ("daily used"). Not part of CMP-11: CMP-12 proposes it as `dailyUsedCents` on `GET /api/accounts` (see Open questions).
 - The persistent audit log (CMP-23, Noam). CMP-11 only calls the shared `audit()`.
 
@@ -94,13 +94,14 @@ Both rows of one transfer share `ref`, `description`, category `Transfer` and th
 
 ### Database transaction and locking
 
-All writes of one transfer run on one connection inside `BEGIN … COMMIT`; any error runs `ROLLBACK`, so a failed transfer changes no balance and writes no row.
+All writes of one transfer run on one connection inside `BEGIN … COMMIT`; any error runs `ROLLBACK`, so a failed transfer changes neither the balances nor the reference counter and writes no history row.
 
 1. If the destination is internal, find its account id by number (no lock: account numbers never change).
 2. Lock the rows with one `SELECT … FOR UPDATE` that returns the caller's own source account and the destination, `ORDER BY id`. Every transfer locks accounts in ascending id order, so two transfers in opposite directions cannot deadlock.
 3. With the locks held, read the current time once (`clock_timestamp()`), then check the source belongs to the caller (else `404`), the same-account rule, that the internal destination exists, the balance and the daily limit (for the UTC day of that time). The locks make a second transfer from the same account wait, and when it continues it sees the first one's committed balance and rows, so concurrent requests cannot overspend or pass the daily limit.
-4. Update the balances in SQL (`balance_cents - $amount`, `balance_cents + $amount` on `BIGINT`) and insert the rows using the balances the updates return and the time from step 3 as `created_at`.
-5. `COMMIT`. The checks happen before any write, so a rejected transfer has nothing to undo.
+4. Allocate one reference by atomically advancing the counter, skipping references already in history.
+5. Update the balances in SQL (`balance_cents - $amount`, `balance_cents + $amount` on `BIGINT`) and insert the rows using the balances the updates return and the time from step 3 as `created_at`.
+6. `COMMIT`. Business-rule checks happen before any write, so a rejected transfer has nothing to undo.
 
 Money is never a JS float: amounts are validated as safe integers, the arithmetic runs on PostgreSQL `BIGINT`, and values read back from `BIGINT` are turned into numbers only after checking they are safe integers. Both new balances are checked, the source's and (for an internal transfer) the destination's, inside the database transaction. If either is outside `Number.MIN_SAFE_INTEGER … Number.MAX_SAFE_INTEGER`, the whole transfer is rolled back and the caller gets `500`. Reaching exactly `Number.MAX_SAFE_INTEGER` is allowed.
 
@@ -110,7 +111,9 @@ Money is never a JS float: amounts are validated as safe integers, the arithmeti
 
 ### Reference
 
-- **Decision:** `TX-` followed by a random version 4 UUID from Node's `crypto.randomUUID()`, e.g. `TX-3b241101-e2bb-4255-8caf-4136c566a962`. It cannot be guessed from the previous one, and with 122 random bits a clash is negligibly unlikely. This needs no schema change (`ref` is `TEXT`). Uniqueness is **not** enforced by the database: the column has no unique constraint, and this spec does not add one. A clash would only make two transfers share a label.
+- **Decision (approved by Leon and Adi):** New references run from `TX-000001` through `TX-999999`, with exactly six ASCII digits. Each successful transfer consumes one available reference, shared by both rows of an internal transfer.
+- The global PostgreSQL counter starts at zero and is updated inside the transfer transaction. The counter row remains locked until commit or rollback, so concurrent transfers allocate distinct references in sequence, even across different accounts. Failed transfers do not advance the counter.
+- Skip any candidate already present in transaction history without rewriting existing references or IDs. If no reference remains, return `500 { error: "Something went wrong" }` and roll back; the counter never wraps or exceeds `999999`.
 
 ### Audit
 
@@ -120,7 +123,7 @@ Money is never a JS float: amounts are validated as safe integers, the arithmeti
 
 ## Database
 
-No changes and no new migration. Reads `payees` (`id`, `user_id`, `name`, `account_number`). Reads and writes `accounts` (`balance_cents`) and `transactions` (new rows).
+Migration `010_transfer_reference_counter.sql` creates `transfer_reference_counters` with one row initialized to zero and a non-unique index on `transactions.ref` for collision checks. The index allows both rows of an internal transfer to share a reference. Reads `payees` (`id`, `user_id`, `name`, `account_number`). Reads and writes `accounts` (`balance_cents`) and `transactions` (new rows).
 
 Compatible with migration `005` (`transactions.created_at` is `NOT NULL`): every row a transfer writes sets `created_at` explicitly (see Daily limit), never `NULL`.
 
@@ -139,7 +142,7 @@ Compatible with migration `005` (`transactions.created_at` is `NOT NULL`): every
 - `server/src/lib/daily-limit.ts` (moved there by CMP-12, behavior unchanged): `currentTime()` (`clock_timestamp()`) and `sentOnDayCents()`, the daily limit's "money out on this UTC day" query. CMP-12's `dailyUsedCents` uses the same function, so the page and the limit check never disagree.
 - `server/src/lib/db.ts`: adds an exported `inTransaction` helper (one connection, `BEGIN`/`COMMIT`/`ROLLBACK`) other modules can reuse. `tickets-service.ts` has its own private copy of the same helper; it is not changed here.
 - `server/src/app.ts`: adds `/api/payees` and `/api/transfers` next to the existing routers.
-- Tests run in their own schema with `search_path` set to that schema only (no fallback to `public`), as in the CMP-10 and CMP-13 tests. They apply migrations `001`, `002` and `005`, the real seeds, and reach pgcrypto's `crypt`/`gen_salt` through two wrapper functions. Every request uses a real session from `POST /api/auth/login`. At the end they check that the schema was dropped and `public` data is unchanged.
+- Tests run in their own schema with `search_path` set to that schema only (no fallback to `public`), as in the CMP-10 and CMP-13 tests. They apply the required migrations (including `010` for tests that send transfers), the real seeds, and reach pgcrypto's `crypt`/`gen_salt` through two wrapper functions. Every request uses a real session from `POST /api/auth/login`. At the end they check that the schema was dropped and `public` data is unchanged.
 
 ## UI
 
@@ -170,12 +173,14 @@ Transfers, success:
 - [ ] Between two of the caller's accounts, and to another customer: `201`, the source goes down and the destination up by the amount, two rows (`-amount`, `+amount`) share one `ref`, and each row's `balance_after_cents` equals its account's new balance.
 - [ ] External: `201`, only the source changes, one debit row.
 - [ ] `balanceAfterCents` in the response equals the source's new balance.
-- [ ] `ref` is `TX-` plus a UUID, and refs differ between transfers.
+- [ ] New `ref` values start at `TX-000001` and increment once per successful transfer, skipping any already in history without changing old references or transaction IDs.
 - [ ] `transfer.created` is audited once per successful transfer, with the caller's id.
 
 Atomicity and concurrency:
 
-- [ ] If a write fails part-way (e.g. the credit row), everything is rolled back: no balance change, no rows, no audit event, `500` without details.
+- [ ] If a write fails part-way (e.g. the credit row), everything is rolled back: no counter or balance change, no rows, no audit event, `500` without details.
+- [ ] Concurrent transfers on different accounts receive distinct, sequential references.
+- [ ] `TX-999999` is the last possible reference. Exhaustion, including when that value already exists in history, returns `500` without changing the counter, balances, rows or audit log.
 - [ ] Concurrent transfers from one account cannot overspend it or pass its daily limit.
 - [ ] Concurrent transfers in opposite directions between two accounts all finish (no deadlock) and the total of the two balances is unchanged.
 - [ ] A transfer that waited for a lock gets a `created_at` (shared by both rows) from after the wait, not from when its transaction began.
@@ -188,12 +193,12 @@ Integration:
 
 General:
 
-- [ ] All SQL is parameterized. No migration or seed changes. No new library.
+- [ ] All SQL is parameterized. Migration `010` is additive; existing migrations and seeds are unchanged. No new library.
 - [ ] Root `lint` and `format:check`, server `lint`, `typecheck` and `test` pass. Client tests, `lint`, `typecheck` and `build` still pass.
 
 ## Test scenarios
 
-Automated in `payees.test.ts` and `transfers.test.ts` (real PostgreSQL, isolated schema, real logins, the CMP-9 migrations and seeds plus migration `005`, and a test-only customer with test-only accounts):
+Automated in `payees.test.ts` and `transfers.test.ts` (real PostgreSQL, isolated schema, real logins, and a test-only customer with test-only accounts):
 
 1. Payees: no session, an invalid, expired or locked-out session, Dana, Yoav (empty), isolation, ignored `?userId=` and headers, exact keys.
 2. Validation table, one case per row and type, each also checking nothing changed.
@@ -205,6 +210,7 @@ Automated in `payees.test.ts` and `transfers.test.ts` (real PostgreSQL, isolated
 8. Concurrency: many simultaneous transfers queued behind a held lock, against a small balance and against a small daily limit; opposite-direction transfers between two accounts.
 9. Sessions: an invalid, expired or locked-out session gets `401` and changes nothing; the unlocked user's session works again.
 10. Integration: after an internal transfer, `GET /api/accounts` and `GET /api/transactions` (with and without `accountId`) for both owners, nothing for a third user, `404` for another user's `accountId`, and non-null `created_at` on both rows.
+11. References: increment once for an internal or external transfer, allocate consecutive values under concurrency across different accounts, reuse the next available value after rollback, skip existing references, and stop at exhaustion.
 
 ## Implementation decisions
 
@@ -217,7 +223,7 @@ None of these are in the shared contracts. They are implemented as described in 
 5. **Daily limit counting:** every debit of the source account on that day counts, of any category; incoming money does not give back limit; exactly reaching the limit is allowed.
 6. **No overdraft:** for every account type, including the credit card.
 7. **Description:** default `Transfer`, at most 140 characters, no control characters, `null` rejected.
-8. **Reference format:** `TX-` plus a random UUID v4, with no database unique constraint.
+8. **Reference format:** `TX-` plus six digits allocated from a global transactional counter, as described under Reference.
 
 ## Open questions
 
