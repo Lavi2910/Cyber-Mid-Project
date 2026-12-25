@@ -110,7 +110,138 @@
   background: var(--color-page-bg);
 }
 
+/* The mobile icon and short label exist on every width but are shown only on mobile. */
+.app-shell__link-icon,
+.app-shell__link-short {
+  display: none;
+}
+
 /* ComingSoon is only shown inside the shell, so its padding lives here. */
 .coming-soon {
   padding: 32px;
+}
+
+/* Mobile (specs/app-shell.md, "Mobile layout"): the sidebar's own elements become a top
+   header (logo, Log out) and a bottom bar (the links). The desktop rules above are untouched. */
+@media (max-width: 768px) {
+  .app-shell {
+    /* Bottom bar: 56px items plus 4px padding above and below, before the safe area. */
+    --app-shell-bar-height: 64px;
+    --app-shell-safe-top: env(safe-area-inset-top, 0px);
+    --app-shell-safe-right: env(safe-area-inset-right, 0px);
+    --app-shell-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --app-shell-safe-left: env(safe-area-inset-left, 0px);
+
+    /* The visible window on mobile browsers, so the bar is not hidden under their toolbar. */
+    height: 100dvh;
+  }
+
+  .app-shell__body {
+    flex-direction: column;
+  }
+
+  /* The nav is now the header: logo left, Log out right, any logout error below them. */
+  .app-shell__sidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-sm);
+    width: auto;
+    padding: calc(var(--space-xs) + var(--app-shell-safe-top))
+      calc(var(--space-md) + var(--app-shell-safe-right)) var(--space-xs)
+      calc(var(--space-md) + var(--app-shell-safe-left));
+  }
+
+  .app-shell__logo {
+    margin: 0;
+    padding: 0;
+    font-size: 18px;
+  }
+
+  /* Its children (error, Log out) take their own places in the header grid. */
+  .app-shell__footer {
+    display: contents;
+  }
+
+  .app-shell__footer .app-shell__link {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    min-width: 44px;
+    height: auto;
+    min-height: 44px;
+    padding: 0 var(--space-sm);
+  }
+
+  .app-shell__error {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: var(--space-xs) 0 0;
+    padding: 0;
+  }
+
+  /* The links: a bar fixed to the bottom of the window, the same width as the screen. */
+  .app-shell__links {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    flex-direction: row;
+    gap: 0;
+    height: calc(var(--app-shell-bar-height) + var(--app-shell-safe-bottom));
+    padding: 4px calc(4px + var(--app-shell-safe-right)) calc(4px + var(--app-shell-safe-bottom))
+      calc(4px + var(--app-shell-safe-left));
+    background: var(--color-sidebar);
+  }
+
+  .app-shell__links li {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Each item fills its share of the bar, so there is no dead space between tap targets. */
+  .app-shell__links .app-shell__link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: 100%;
+    padding: 0 2px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  /* Inside the window edge, so the fixed bar never clips the ring. */
+  .app-shell__link:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .app-shell__link-label {
+    display: none;
+  }
+
+  .app-shell__link-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .app-shell__link-short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The content area ends where the bar begins, so the bar never covers a page. */
+  .app-shell__content {
+    margin-bottom: calc(var(--app-shell-bar-height) + var(--app-shell-safe-bottom));
+  }
 }

@@ -1,20 +1,58 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router';
 import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import type { User } from '../../types.ts';
 import './app-shell.css';
 
-// Sidebar links, in the design's order.
+// Mobile bottom-bar icons: 24px line drawings in the link's own color. Decorative only,
+// because the visible label next to each one already names the page.
+function NavIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg className="app-shell__link-icon" viewBox="0 0 24 24" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+// Sidebar links, in the design's order. On mobile (specs/app-shell.md) each shows its icon
+// and short label instead of the full label.
 const NAV_LINKS = [
-  { to: ROUTES.overview, label: 'Overview' },
-  { to: ROUTES.transfer, label: 'Transfer money' },
-  { to: ROUTES.transactions, label: 'Transactions' },
-  { to: ROUTES.support, label: 'Support' },
-  { to: ROUTES.profile, label: 'Profile & security' },
+  {
+    to: ROUTES.overview,
+    label: 'Overview',
+    shortLabel: 'Overview',
+    icon: <path d="M3 10.5 12 3l9 7.5M5 9v12h14V9M10 21v-6h4v6" />,
+  },
+  {
+    to: ROUTES.transfer,
+    label: 'Transfer money',
+    shortLabel: 'Transfer',
+    icon: <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4" />,
+  },
+  {
+    to: ROUTES.transactions,
+    label: 'Transactions',
+    shortLabel: 'Activity',
+    icon: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+  },
+  {
+    to: ROUTES.support,
+    label: 'Support',
+    shortLabel: 'Support',
+    icon: <path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.5-5.2A8.5 8.5 0 1 1 21 12Z" />,
+  },
+  {
+    to: ROUTES.profile,
+    label: 'Profile & security',
+    shortLabel: 'Profile',
+    icon: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0" />,
+  },
 ];
 
-// Layout around every signed-in customer page: sidebar and content.
+// Layout around every signed-in customer page: sidebar and content. At 768px or less the
+// same elements become a top header (logo, Log out) and a bottom bar (links), in CSS only.
 export function AppShell() {
   // RequireAuth already loaded the user; pass the same object on so pages can read it.
   const user = useOutletContext<User>();
@@ -63,7 +101,10 @@ export function AppShell() {
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <NavLink to={link.to} className="app-shell__link">
-                  {link.label}
+                  <NavIcon>{link.icon}</NavIcon>
+                  {/* Only one label is displayed at a time, so it is also the link's name. */}
+                  <span className="app-shell__link-label">{link.label}</span>
+                  <span className="app-shell__link-short">{link.shortLabel}</span>
                 </NavLink>
               </li>
             ))}
