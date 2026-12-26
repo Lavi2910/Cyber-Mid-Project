@@ -23,6 +23,8 @@ Every endpoint the app needs, with its request, response and who may call it, so
 | POST   | /api/auth/login                                       | public | A     |
 | POST   | /api/auth/logout                                      | user   | A     |
 | GET    | /api/auth/me                                          | user   | A     |
+| POST   | /api/auth/forgot-password                             | public | A     |
+| POST   | /api/auth/reset-password                              | public | A     |
 | GET    | /api/help?q=                                          | public | A     |
 | GET    | /api/accounts                                         | user   | B     |
 | GET    | /api/payees                                           | user   | B     |
@@ -49,6 +51,8 @@ Full detail in `specs/auth-login.md`.
 - `POST /api/auth/login` body `{ username, password, remember, portal }` (`portal` is `customer` or `admin`; the role must match) → `200 { data: { user } }` and sets the `sid` cookie. `400` missing fields, `401` wrong username or password.
 - `POST /api/auth/logout` → `204`, deletes the session and clears the cookie.
 - `GET /api/auth/me` → `200 { data: { user } }` or `401`.
+- `POST /api/auth/forgot-password` body `{ username }` → `200 { data: { message } }`, the same for every username. See `specs/forgot-password.md`.
+- `POST /api/auth/reset-password` body `{ token, newPassword }` → `204`, or `400` for a bad password or link.
 - `GET /api/help?q=reset` → `200 { data: [{ id, title, body }] }`. Searches `title` and `body`; empty `q` returns all.
 
 `user` is always `{ id, username, displayName, role }`.

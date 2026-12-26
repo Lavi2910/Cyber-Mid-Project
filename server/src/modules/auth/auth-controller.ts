@@ -3,7 +3,7 @@ import { config } from '../../config.ts';
 import { audit } from '../../lib/audit.ts';
 import { SESSION_COOKIE_NAME } from '../../constants.ts';
 import { authenticatedUser, sessionIdFromCookie, type AuthUser } from '../../lib/auth.ts';
-import { requiredText } from '../../lib/validate.ts';
+import { isValidNewPassword, requiredText } from '../../lib/validate.ts';
 import * as authService from './auth-service.ts';
 
 // Logout must clear the cookie with the same options it was set with.
@@ -74,4 +74,36 @@ export async function logout(req: Request, res: Response): Promise<void> {
 
 export function me(req: Request, res: Response): void {
   res.json({ data: { user: authenticatedUser(req) } });
+}
+
+export async function forgotPassword(req: Request, res: Response): Promise<void> {
+  const username = requiredText(req.body, 'username');
+  if (username === null) {
+    res.status(400).json({ error: 'Username is required' });
+    return;
+  }
+
+  const userId = await authService.sendResetLink(username);
+  if (userId !== null) {
+    await audit(userId, 'password.reset_requested');
+  }
+  // The same answer for every username, so nobody can check which ones exist.
+  res.json({ data: { message: 'If the account exists, we sent a reset link' } });
+}
+
+export async function resetPassword(req: Request, res: Response): Promise<void> {
+  const newPassword = requiredText(req.body, 'newPassword');
+  if (newPassword === null || !isValidNewPassword(newPassword)) {
+    res.status(400).json({ error: 'Invalid new password' });
+    return;
+  }
+
+  const token = requiredText(req.body, 'token');
+  const userId = token === null ? null : await authService.resetPassword(token, newPassword);
+  if (userId === null) {
+    res.status(400).json({ error: 'Reset link is invalid or expired' });
+    return;
+  }
+  await audit(userId, 'password.reset');
+  res.status(204).end();
 }

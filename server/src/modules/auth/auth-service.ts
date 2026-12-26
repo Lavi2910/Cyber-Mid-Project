@@ -1,8 +1,17 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { config } from '../../config.ts';
-import { MS_PER_DAY, MS_PER_HOUR, SESSION_ID_BYTES } from '../../constants.ts';
+import {
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  PASSWORD_BCRYPT_COST,
+  RESET_PASSWORD_PATH,
+  RESET_TOKEN_BYTES,
+  RESET_TOKEN_TTL_MINUTES,
+  SESSION_ID_BYTES,
+} from '../../constants.ts';
 import type { AuthUser } from '../../lib/auth.ts';
-import { db } from '../../lib/db.ts';
+import { db, inTransaction } from '../../lib/db.ts';
 
 const USER_COLUMNS = 'users.id, users.username, users.display_name AS "displayName", users.role';
 
@@ -58,4 +67,63 @@ export async function findUserBySession(sessionId: string): Promise<AuthUser | n
 
 export async function deleteSession(sessionId: string): Promise<void> {
   await db.query('DELETE FROM sessions WHERE id = $1', [sessionId]);
+}
+
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+// Creates a reset link for an active customer and "sends" it. Returns the user id,
+// or null when this username cannot reset its password.
+export async function sendResetLink(username: string): Promise<number | null> {
+  const token = randomBytes(RESET_TOKEN_BYTES).toString('hex');
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * MS_PER_MINUTE);
+
+  const userId = await inTransaction(async (client) => {
+    // The row lock makes two requests at once wait in line, so only the newest link works.
+    const { rows } = await client.query<{ id: number }>(
+      `SELECT id FROM users
+       WHERE username = $1 AND role = 'customer' AND status = 'active'
+       FOR UPDATE`,
+      [username],
+    );
+    if (rows.length === 0) return null;
+
+    await client.query('DELETE FROM password_resets WHERE user_id = $1', [rows[0].id]);
+    await client.query(
+      'INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, $3)',
+      [hashResetToken(token), rows[0].id, expiresAt],
+    );
+    return rows[0].id;
+  });
+  if (userId === null) return null;
+
+  // The app has no email, so the server log plays the customer's inbox (specs/forgot-password.md).
+  console.log(`Password reset link: ${config.clientOrigin}${RESET_PASSWORD_PATH}?token=${token}`);
+  return userId;
+}
+
+// Uses up the token, changes the password and logs the user out everywhere.
+// Returns the user id, or null when the token does not work.
+export async function resetPassword(token: string, newPassword: string): Promise<number | null> {
+  return inTransaction(async (client) => {
+    // Deleting the token is also the check, so two requests at once cannot both use it.
+    const { rows } = await client.query<{ user_id: number }>(
+      'DELETE FROM password_resets WHERE token_hash = $1 AND expires_at > now() RETURNING user_id',
+      [hashResetToken(token)],
+    );
+    if (rows.length === 0) return null;
+    const userId = rows[0].user_id;
+
+    const { rowCount } = await client.query(
+      `UPDATE users
+       SET password_hash = crypt($2, gen_salt('bf', $3))
+       WHERE id = $1 AND role = 'customer' AND status = 'active'`,
+      [userId, newPassword, PASSWORD_BCRYPT_COST],
+    );
+    if (rowCount !== 1) return null;
+
+    await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+    return userId;
+  });
 }

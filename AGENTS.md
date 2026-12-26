@@ -34,12 +34,12 @@ Agreed by the whole team. Do not change them without telling everyone.
 
 ## Who owns what
 
-| Slice | Owner | Area                                                                                      | Tables                                    |
-| ----- | ----- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
-| A     | Almog | Skeleton (Docker, Express, Vite, migrations), Auth, Login page, public Home + help search | `users`, `sessions`, `help_articles`      |
-| B     | Adi   | AppShell (sidebar), Dashboard, Transfers, payees                                          | `accounts`, `payees`, `transactions`      |
-| C     | Leon  | Transactions history, Statements, Profile and password                                    | `statements`                              |
-| D     | Noam  | Support tickets, Admin (users, stats, inbox), Audit log                                   | `tickets`, `ticket_messages`, `audit_log` |
+| Slice | Owner | Area                                                                                      | Tables                                                  |
+| ----- | ----- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| A     | Almog | Skeleton (Docker, Express, Vite, migrations), Auth, Login page, public Home + help search | `users`, `sessions`, `password_resets`, `help_articles` |
+| B     | Adi   | AppShell (sidebar), Dashboard, Transfers, payees                                          | `accounts`, `payees`, `transactions`                    |
+| C     | Leon  | Transactions history, Statements, Profile and password                                    | `statements`                                            |
+| D     | Noam  | Support tickets, Admin (users, stats, inbox), Audit log                                   | `tickets`, `ticket_messages`, `audit_log`               |
 
 Stay inside the slice you were asked to work on. Read other slices' tables, but don't change their schema.
 

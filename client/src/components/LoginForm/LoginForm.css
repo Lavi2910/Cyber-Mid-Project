@@ -83,3 +83,10 @@
   background: var(--color-error-bg);
   border-radius: 10px;
 }
+
+.login-form__message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}

@@ -2,15 +2,13 @@ import type { ErrorRequestHandler, Request, Response } from 'express';
 import {
   INCORRECT_CURRENT_PASSWORD,
   INVALID_PASSWORD_CHANGE,
-  NEW_PASSWORD_MAX_UTF8_BYTES,
-  NEW_PASSWORD_MIN_CODE_POINTS,
   PROFILE_FIELD_LIMITS,
   PROFILE_HOSTNAME_LABEL,
   PROFILE_INVALID_CHARACTERS,
   PROFILE_PHONE,
 } from '../../constants.ts';
 import { authenticatedUser } from '../../lib/auth.ts';
-import { requiredText } from '../../lib/validate.ts';
+import { isValidNewPassword, requiredText } from '../../lib/validate.ts';
 import { getProfile, updatePassword, updateProfile } from './profile-service.ts';
 import type { ProfileUpdate } from './profile-service.ts';
 
@@ -95,9 +93,7 @@ export async function changePassword(req: Request, res: Response): Promise<void>
     currentPassword === null ||
     newPassword === null ||
     /\p{Cs}/u.test(currentPassword) ||
-    /\p{Cs}/u.test(newPassword) ||
-    Buffer.byteLength(newPassword, 'utf8') > NEW_PASSWORD_MAX_UTF8_BYTES ||
-    [...newPassword].length < NEW_PASSWORD_MIN_CODE_POINTS
+    !isValidNewPassword(newPassword)
   ) {
     res.status(400).json({ error: INVALID_PASSWORD_CHANGE });
     return;

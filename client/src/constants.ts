@@ -2,6 +2,8 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   adminLogin: '/admin/login',
   overview: '/overview',
   transfer: '/transfer',
@@ -18,6 +20,8 @@ export const API = {
   me: '/auth/me',
   login: '/auth/login',
   logout: '/auth/logout',
+  forgotPassword: '/auth/forgot-password',
+  resetPassword: '/auth/reset-password',
   help: '/help',
   accounts: '/accounts',
   transactions: '/transactions',
