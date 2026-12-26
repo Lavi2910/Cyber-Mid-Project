@@ -24,8 +24,7 @@ export function LoginPage() {
         <section className="login-page__form">
           <LoginForm title="Log in" portal="customer" redirectTo={ROUTES.overview}>
             <p className="login-page__signup">
-              {/* Static for now (out of scope in the spec). */}
-              New to Bastion? <a href="#">Open an account</a>
+              New to Bastion? <Link to={ROUTES.signUp}>Open an account</Link>
             </p>
           </LoginForm>
         </section>

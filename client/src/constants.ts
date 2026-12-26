@@ -2,6 +2,7 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  signUp: '/signup',
   adminLogin: '/admin/login',
   overview: '/overview',
   transfer: '/transfer',
@@ -17,6 +18,7 @@ export const ROUTES = {
 export const API = {
   me: '/auth/me',
   login: '/auth/login',
+  signUp: '/auth/signup',
   logout: '/auth/logout',
   help: '/help',
   accounts: '/accounts',
@@ -34,6 +36,9 @@ export const API = {
   payees: '/payees',
   transfers: '/transfers',
 };
+
+// Keep in step with USERNAME_PATTERN on the server (specs/sign-up.md).
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
 
 export const NEW_PASSWORD_MIN_CODE_POINTS = 4;
 export const NEW_PASSWORD_MAX_UTF8_BYTES = 72;

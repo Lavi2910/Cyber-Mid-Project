@@ -9,7 +9,7 @@ A customer signs in on the Login page and an admin signs in on a separate Admin 
 
 ## Out of scope
 
-- "Open an account" and "Forgot password" (static links for now).
+- "Open an account" (see `specs/sign-up.md`) and "Forgot password" (static link for now).
 - Two-step verification.
 - Locking an account after failed attempts (decided: handled later, in the vulnerabilities phase).
 - Planted vulnerabilities in login (added later on a `vuln/` branch).

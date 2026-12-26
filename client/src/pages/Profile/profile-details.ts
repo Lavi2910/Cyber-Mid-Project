@@ -22,7 +22,7 @@ export const PROFILE_FIELDS = ['displayName', 'email', 'phone', 'address'] as co
 export const INVALID_PROFILE_CHARACTERS_MESSAGE =
   'Use a single line without control characters or invalid Unicode.';
 
-const REQUIRED_FIELD_MESSAGES = {
+export const REQUIRED_FIELD_MESSAGES = {
   displayName: 'Enter a display name.',
   email: 'Enter an email address.',
   phone: 'Enter a phone number.',
@@ -73,7 +73,8 @@ function isValidEmail(value: string): boolean {
   return labels.length >= 2 && labels.every((label) => PROFILE_HOSTNAME_LABEL.test(label));
 }
 
-function fieldError(field: ProfileField, value: string): string | undefined {
+// Also used by sign up. Expects a trimmed, non-empty value.
+export function fieldError(field: ProfileField, value: string): string | undefined {
   const limit = PROFILE_FIELD_LIMITS[field];
   if ([...value].length > limit) return `Use no more than ${limit} characters.`;
   if (field === 'email' && !isValidEmail(value))
