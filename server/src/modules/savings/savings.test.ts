@@ -70,7 +70,7 @@ before(async () => {
     '005_payees.sql',
     '006_transactions.sql',
     '009_audit_log.sql',
-    '010_savings.sql',
+    '011_savings.sql',
   ]) {
     await db.query(await sql(`migrations/${migration}`));
   }

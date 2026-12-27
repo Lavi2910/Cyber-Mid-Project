@@ -123,7 +123,7 @@ The page goes back to Details, keeps every value, reloads the accounts, and show
 ### Transfer response validation
 
 - A transfer is confirmed only after HTTP 201 with a valid response body.
-- The reference must be TX- followed by a valid UUID v4.
+- The reference must be `TX-` followed by exactly six ASCII digits, from `TX-000001` to `TX-999999`. UUID references are not valid in new transfer responses; stored history is unchanged.
 - balanceAfterCents must be a non-negative safe integer.
 - Unexpected success statuses, missing data and malformed
   responses are treated as uncertain outcomes.
@@ -215,8 +215,8 @@ Integration (real session, real PostgreSQL):
 - **Browser (Playwright, outside the repo, real isolated stack with real logins):** account loading and selection, payee selection, manual internal and external numbers, real internal and external transfers with the new balance and usage, insufficient funds, daily limit, unknown destination, same account, validation messages, keyboard-only transfer, widths, Dashboard and AppShell regression; the transfer on the Dashboard's Recent activity and the Transactions page; `accountId` filtering and other customers' privacy; another customer's account as the source; a real customer with no accounts or payees; a session that expired before loading and one that expired during Review.
 - **Browser, mocked responses (marked as such):** loading and empty states, payees error, accounts error, network error, `500`, `502`, `401`, a slow response for the double-click check, a 0 limit and usage over the limit, very large values.
 - **Browser, failed reload (outside the repo):** the server container is stopped before Confirm, and stopped right after a real transfer commits; with mocked requests, a network failure on Confirm followed by a failed reload, a real transfer followed by a failed reload, a `401` on the reload, and a failed first load. Each checks the warning or Done, the out-of-date notes, that **Refresh balances** sends no transfer, and that exactly one `POST` was sent. Out-of-order answers: a slow refresh sent before a real transfer; an older successful refresh after a newer failed reload; a double click on Refresh balances while it is running.
-- **Transfer response validation:** valid UUID v4 references,
-  missing fields, incorrect types, invalid references,
+- **Transfer response validation:** six-digit references including both range endpoints,
+  missing fields, incorrect types, malformed references, UUID references and `TX-000000`,
   negative balances, fractional balances and unsafe integers.
 - **Browser regression:** unexpected HTTP 200, 202 and 204,
   malformed JSON and invalid HTTP 201 bodies.

@@ -16,6 +16,9 @@ export const TRANSFER_CATEGORY = 'Transfer';
 export const SAVINGS_CATEGORY = 'Savings';
 export const SAVINGS_NAME_MAX_CODE_POINTS = 60;
 export const EARLY_REDEMPTION_PERCENT = 5;
+export const TRANSFER_REF_PREFIX = 'TX-';
+export const TRANSFER_REF_DIGITS = 6;
+export const MAX_TRANSFER_REF_NUMBER = 999_999;
 
 export const DEFAULT_TRANSACTION_PAGE = 1;
 export const TRANSACTION_PAGE_SIZE = 9;

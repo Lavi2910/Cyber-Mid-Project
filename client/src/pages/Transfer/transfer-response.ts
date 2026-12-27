@@ -1,7 +1,6 @@
 import type { TransferResult } from './transfer-types.ts';
 
-const TRANSFER_REF_PATTERN =
-  /^TX-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TRANSFER_REF_PATTERN = /^TX-(?!000000)[0-9]{6}$/;
 
 export function parseTransferResponse(data: unknown): TransferResult {
   if (

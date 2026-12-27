@@ -25,7 +25,13 @@ const USERS = {
 } as const;
 const MAYA_ACCOUNT = '099-100512';
 // Tables the API would read if search_path ever fell back to public. Fixed names, not input.
-const PUBLIC_TABLES = ['users', 'accounts', 'payees', 'transactions'];
+const PUBLIC_TABLES = [
+  'users',
+  'accounts',
+  'payees',
+  'transactions',
+  'transfer_reference_counters',
+];
 
 const databaseUrl = process.env.DATABASE_URL;
 assert.ok(databaseUrl, 'Set DATABASE_URL to a test database');
@@ -127,6 +133,7 @@ before(async () => {
     '006_transactions.sql',
     '008_tickets.sql',
     '009_audit_log.sql',
+    '010_transfer_reference_counter.sql',
   ]) {
     await db.query(await readSql(`migrations/${name}`));
   }

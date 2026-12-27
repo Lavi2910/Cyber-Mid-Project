@@ -30,7 +30,8 @@ db/
     007_statements.sql     statements
     008_tickets.sql        tickets, ticket_messages
     009_audit_log.sql      audit_log and its newest-first index
-    010_savings.sql   (B/D) savings metadata
+    010_transfer_reference_counter.sql  transfer reference counter
+    011_savings.sql                     (B/D) savings metadata
   seeds/
     001_users.sql
     002_help_articles.sql

@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseTransferResponse } from '../src/pages/Transfer/transfer-response.ts';
 
-const ref = 'TX-3b241101-e2bb-4255-8caf-4136c566a962';
+const ref = 'TX-000001';
 
-test('accepts a valid transfer response', () => {
-  assert.deepEqual(parseTransferResponse({ ref, balanceAfterCents: 25000 }), {
-    ref,
-    balanceAfterCents: 25000,
-  });
+test('accepts the first and last six-digit transfer references', () => {
+  for (const ref of ['TX-000001', 'TX-999999']) {
+    assert.deepEqual(parseTransferResponse({ ref, balanceAfterCents: 25000 }), {
+      ref,
+      balanceAfterCents: 25000,
+    });
+  }
 });
 
 test('accepts zero and maximum safe integer balances', () => {
@@ -38,11 +40,15 @@ test('rejects invalid transfer references', () => {
     null,
     123,
     '',
-    'TX-123',
-    'invalid-reference',
-    '3b241101-e2bb-4255-8caf-4136c566a962',
-    'TX-3b241101-e2bb-1255-8caf-4136c566a962',
-    'TX-3b241101-e2bb-4255-7caf-4136c566a962',
+    'TX-000000',
+    'TX-12345',
+    'TX-1000000',
+    'TX-12345A',
+    'TX-１２３４５６',
+    'tx-000001',
+    ' TX-000001',
+    'TX-000001\n',
+    'TX-3b241101-e2bb-4255-8caf-4136c566a962',
   ]) {
     assert.throws(
       () =>
