@@ -276,7 +276,7 @@ The page includes:
   explicit confirmation in a modal dialog styled like Support, with Cancel and Redeem actions.
 - Disable repeated submission while a money operation is pending. Preserve entered values after a
   confirmed failure. Treat an uncertain network result as uncertain and require reloading balances
-  before another submission.
+  before another submission. If a write loses its response, returns a server error or cannot be verified, show a warning and a Reload balances button. Keep actions unavailable until both savings and current accounts reload successfully.
 - Validate the returned savings and reference on opening, and the reference, balances and redemption breakdown on money movements. Clear only the affected amount after verified success.
 - Test mature redemption, concurrent redemption, deposits by another customer and operations after closure.
 - Refresh accounts and savings after every confirmed operation.

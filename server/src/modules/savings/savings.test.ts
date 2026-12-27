@@ -420,3 +420,67 @@ test('fixed redemption requires the current server fee even across maturity', as
   assert.equal((await redeem(updated.penaltyCents)).status, 201);
   assert.equal(await balance(currentId), before + 101);
 });
+
+test('concurrent deposits cannot spend the same current balance twice', async () => {
+  const { id, accountId, currentId } = await fixture('flexible', 0);
+  const before = await balance(currentId);
+  const amountCents = Math.floor(before / 2) + 1;
+  const deposit = () =>
+    request(`/savings/${id}/deposits`, 'POST', { fromAccountId: currentId, amountCents });
+  const results = await Promise.all([deposit(), deposit()]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 400]);
+  assert.deepEqual(await results.find((r) => r.status === 400)!.json(), {
+    error: 'Insufficient funds',
+  });
+  assert.equal(await balance(currentId), before - amountCents);
+  assert.equal(await balance(accountId), amountCents);
+});
+
+test('a concurrent deposit and partial redemption both affect the balances', async () => {
+  const { id, accountId, currentId } = await fixture();
+  const before = await balance(currentId);
+  const results = await Promise.all([
+    request(`/savings/${id}/deposits`, 'POST', { fromAccountId: currentId, amountCents: 300 }),
+    request(`/savings/${id}/redemptions`, 'POST', { toAccountId: currentId, amountCents: 500 }),
+  ]);
+  assert.deepEqual(
+    results.map((r) => r.status),
+    [201, 201],
+  );
+  assert.equal(await balance(currentId), before + 200);
+  assert.equal(await balance(accountId), 800);
+  assert.equal(
+    (await appDb.query('SELECT status FROM savings WHERE id=$1', [id])).rows[0].status,
+    'active',
+  );
+});
+
+test('failure on the last redemption write rolls back balances, history and closure', async () => {
+  const { id, currentId } = await fixture();
+  async function snapshot() {
+    return (
+      await appDb.query(`
+      SELECT
+        (SELECT jsonb_agg(a ORDER BY id) FROM accounts a) AS accounts,
+        (SELECT jsonb_agg(s ORDER BY id) FROM savings s) AS savings,
+        (SELECT jsonb_agg(t ORDER BY id) FROM transactions t) AS history,
+        (SELECT count(*) FROM audit_log WHERE event='savings.redeemed') AS audits
+    `)
+    ).rows[0];
+  }
+  const before = await snapshot();
+  // Fail the account type change after both history rows and the savings status were written.
+  await appDb.query(
+    "ALTER TABLE accounts ADD CONSTRAINT reject_closure CHECK (type <> 'redeemed_savings') NOT VALID",
+  );
+  try {
+    const response = await request(`/savings/${id}/redemptions`, 'POST', {
+      toAccountId: currentId,
+      amountCents: 1000,
+    });
+    assert.equal(response.status, 500);
+    assert.deepEqual(await snapshot(), before);
+  } finally {
+    await appDb.query('ALTER TABLE accounts DROP CONSTRAINT reject_closure');
+  }
+});

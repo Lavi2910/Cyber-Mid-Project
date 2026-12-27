@@ -1,3 +1,10 @@
+import { ApiError } from '../../lib/api.ts';
+
+// Only explicit API rejections establish that the operation did not go through.
+export function savingsOutcomeUnknown(error: unknown): boolean {
+  return !(error instanceof ApiError && [400, 401, 403, 404, 409].includes(error.status));
+}
+
 export const EARLY_REDEMPTION_PERCENT = 5;
 
 export type SavingsPlan = 'flexible' | 'fixed';

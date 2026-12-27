@@ -8,6 +8,7 @@ import {
   EARLY_REDEMPTION_PERCENT,
   parseCurrentAccounts,
   parseSavings,
+  savingsOutcomeUnknown,
   verifyOpening,
   verifyMovement,
   type CurrentAccount,
@@ -21,6 +22,7 @@ const SUGGESTED_NAMES = ['Car', 'House', 'Education', 'Vacation', 'Emergency'];
 
 type Resource =
   | { status: 'loading' }
+  | { status: 'uncertain' }
   | { status: 'error'; message: string }
   | { status: 'ready'; savings: SavingsEntry[]; accounts: CurrentAccount[] };
 
@@ -52,13 +54,17 @@ export function SavingsPage() {
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState('');
 
+  // A stale initial request must not unlock a later uncertain operation.
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     setResource({ status: 'loading' });
     try {
       const [rawSavings, rawAccounts] = await Promise.all([
         api<unknown>(API.savings),
         api<unknown>(API.accounts),
       ]);
+      if (version !== loadVersion.current) return;
       const savings = parseSavings(rawSavings);
       const accounts = parseCurrentAccounts(rawAccounts);
       setResource({ status: 'ready', savings, accounts });
@@ -66,6 +72,7 @@ export function SavingsPage() {
         accounts.some((account) => account.id === current) ? current : (accounts[0]?.id ?? 0),
       );
     } catch (error) {
+      if (version !== loadVersion.current) return;
       if (error instanceof ApiError && error.status === 401) setSignedOut(true);
       else setResource({ status: 'error', message: message(error) });
     }
@@ -78,7 +85,7 @@ export function SavingsPage() {
   if (signedOut) return <Navigate to={ROUTES.login} replace />;
 
   async function run(action: () => Promise<unknown>) {
-    if (pending) return;
+    if (pending || resource.status !== 'ready') return;
     setPending(true);
     setActionError('');
     try {
@@ -86,7 +93,12 @@ export function SavingsPage() {
       await load();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) setSignedOut(true);
-      else {
+      else if (savingsOutcomeUnknown(error)) {
+        setActionError(
+          'We could not confirm the operation. Check your balances and activity before submitting again.',
+        );
+        setResource({ status: 'uncertain' });
+      } else {
         setActionError(message(error));
         if (error instanceof ApiError && error.status === 409) await load();
       }
@@ -216,6 +228,11 @@ export function SavingsPage() {
         <p className="savings-error" role="alert">
           {actionError}
         </p>
+      )}
+      {resource.status === 'uncertain' && (
+        <button type="button" onClick={load}>
+          Reload balances
+        </button>
       )}
       {resource.status === 'loading' && <p role="status">Loading savings...</p>}
       {resource.status === 'error' && (

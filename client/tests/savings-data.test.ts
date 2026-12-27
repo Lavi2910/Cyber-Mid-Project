@@ -1,9 +1,11 @@
+import { ApiError } from '../src/lib/api.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   dollarsToCents,
   parseCurrentAccounts,
   parseSavings,
+  savingsOutcomeUnknown,
   verifyOpening,
   verifyMovement,
 } from '../src/pages/Savings/savings-data.ts';
@@ -94,4 +96,17 @@ test('accepts server fee without consulting the browser clock and rejects a chan
     { ...receipt, ref: null, redeemedCents: 0, creditedCents: 0 },
     { amount: 0, plan: 'flexible', penaltyCents: 0 },
   );
+});
+
+test('lost responses, server errors and unverifiable successes require fresh balances', () => {
+  for (const status of [0, 200, 408, 500, 503]) {
+    assert.equal(savingsOutcomeUnknown(new ApiError('Unconfirmed', status)), true);
+  }
+  assert.equal(savingsOutcomeUnknown(new Error('Invalid savings response')), true);
+});
+
+test('explicit savings rejections are distinguishable from lost responses', () => {
+  for (const status of [400, 401, 403, 404, 409]) {
+    assert.equal(savingsOutcomeUnknown(new ApiError('Rejected', status)), false);
+  }
 });
