@@ -8,7 +8,7 @@
 
 ## Goal
 
-A signed-in customer opens **Transfer money**, picks one of their accounts, picks a saved payee or types an account number, enters an amount and an optional reference, reviews the exact transfer, confirms it, and sees the server's reference and their new balance. The page shows the account's real daily limit, how much of it was used today and how much is left.
+A signed-in customer opens **Transfer money**, picks one of their current accounts, picks a saved payee or types an account number, enters an amount and an optional reference, reviews the exact transfer, confirms it, and sees the server's reference and their new balance. Savings and credit cards are not source options.
 
 ## Out of scope
 
@@ -36,7 +36,7 @@ A signed-in customer opens **Transfer money**, picks one of their accounts, pick
 
 - `dailyUsedCents`: money that left the account during the current **UTC calendar day**, as a positive JSON number in cents (`0` when nothing left today).
 - It is computed on the server, exactly like the CMP-11 daily limit check, by the **same server function** (`server/src/lib/daily-limit.ts`, used by both `accounts-service.ts` and `transfers-service.ts`). `currentTime()` and `sentOnDayCents()` move there from `transfers-service.ts` unchanged, except that the query now takes several account ids; the transfer behavior does not change (all CMP-11 tests pass):
-  - the sum of the account's negative `transactions` rows, of any category, made the same as `-SUM(amount_cents)`;
+  - the sum of the account's negative `transactions` rows, excluding Savings, made the same as `-SUM(amount_cents)`;
   - with `created_at >= start of the UTC day` and `created_at < start of the UTC day + 24 hours`;
   - where "now" is the database's `clock_timestamp()`.
 - Incoming money does not lower it. A value that is not a safe integer is a `500`, as for the other money fields.
@@ -75,7 +75,7 @@ Page `client/src/pages/Transfer/TransferPage.tsx` at `ROUTES.transfer` (`/transf
 
 ### Step 1: Details
 
-- **From:** a `<select>` of the caller's accounts in API order, each option "Current account ·· 0245 - $4,812.20" (type label from `ACCOUNT_TYPE_LABELS`, last 4 digits, balance). The first account is selected at first. After a reload of the accounts the same account stays selected if it still exists. Nothing is hardcoded.
+- **From:** a `<select>` of only the caller's `current` accounts in API order, each option shows its label, last 4 digits and balance. Savings and credit cards are never rendered as source options. The server enforces the same rule. The first current account is selected at first. After a reload the same account stays selected if it still exists.
 - **To account number:** a text field. Accepted, after trimming:
   - a full `BBB-NNNNNN` number (any bank code), sent as typed;
   - **Decision:** exactly 6 digits, which means a Bastion account: it is normalized to `099-NNNNNN`. A hint under the field shows the exact number that will be sent, e.g. "Will be sent to 099-100317 (Bastion Bank).", and for another bank code: "Will be sent to 010-109001 (another bank). Bastion Bank cannot check this number."
@@ -173,7 +173,7 @@ Accounts API:
 Transfer page:
 
 - [ ] `/transfer` shows the page inside the AppShell, with "Transfer money" as the active link, and its own `<main>`.
-- [ ] From lists the caller's accounts with type, last 4 digits and balance. Changing it updates the Daily limit card.
+- [ ] From lists only the caller's current accounts with last 4 digits and balance. Savings and credit cards are absent. Changing it updates the Daily limit card.
 - [ ] Clicking a saved payee fills its real account number and shows its name; editing the number clears the name.
 - [ ] `100317` is shown and sent as `099-100317`; `010-109001` is sent as is and marked as another bank; bad numbers get a message and nothing is sent.
 - [ ] Amounts become exact cents (`0.29` → 29, `19.99` → 1999, `4812.20` → 481220); empty, zero, negative, malformed, three-decimal and unsafe amounts are refused with a message.

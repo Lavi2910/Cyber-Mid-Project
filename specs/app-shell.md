@@ -82,11 +82,12 @@ Paths live in `client/src/constants.ts` (or the skeleton's existing constants fi
 | ------------------ | ------------ | --------------- | ---------- |
 | Overview           | Overview     | `/overview`     | Adi (B)    |
 | Transfer money     | Transfer     | `/transfer`     | Adi (B)    |
+| Savings            | Savings      | `/savings`      | Noam + Adi |
 | Transactions       | Activity     | `/transactions` | Leon (C)   |
 | Support            | Support      | `/support`      | Noam (D)   |
 | Profile & security | Profile      | `/profile`      | Leon (C)   |
 
-All five are child routes of the AppShell layout route. API paths stay under `/api`, so they never clash with these.
+All six are child routes of the AppShell layout route. API paths stay under `/api`, so they never clash with these.
 
 `/support` stays the customer Support route. Noam's real `SupportPage` (PR #10, merged) replaced its `ComingSoon` placeholder inside the AppShell children; it must not be mounted outside the AppShell. Likewise, CMP-10's Dashboard (PR #23) is at `/overview` and CMP-14's Transactions page (PR #27) at `/transactions`.
 
@@ -106,8 +107,8 @@ provided by `RequireAuth`.
 - `client/index.html` (slice A's file): the viewport meta tag gets `viewport-fit=cover`, which mobile browsers need before they report safe-area insets to CSS. This is the only change outside the AppShell folder and needs Almog's agreement (see Open questions).
 - `client/src/components/ComingSoon/ComingSoon.tsx`: placeholder for pages not built yet.
 - `client/src/theme.css`: shared theme (see above).
-- `client/src/constants.ts`: `ROUTES` for the five customer pages (see above).
-- The skeleton's router file: the AppShell layout route and its five child routes are added there.
+- `client/src/constants.ts`: `ROUTES` for the six customer pages (see above).
+- The skeleton's router file: the AppShell layout route and its six child routes are added there.
 - `client/src/lib/api.ts` (shared helper): gets one optional option, `expectedStatus`. When it is set and the server answers a different 2xx status, `api()` throws `ApiError` with that status. Without the option nothing changes, so every other call keeps its current success behavior.
 
 If the skeleton already has a constants, theme or router file, that file is extended instead (see "Integration with slice A").
@@ -117,7 +118,7 @@ If the skeleton already has a constants, theme or router file, that file is exte
 - **No banner:** the yellow training notice from the design was removed in CMP-32, together with its CSS and its `--color-notice-bg`, `--color-notice-text` and `--notice-height` variables. The sidebar and the content area start at the top of the window, with no empty space left in its place.
 - **Sidebar**: left, `--sidebar-width` wide, the full height of the window, `--color-sidebar` background.
   - Logo at the top: a shield with a check mark (inline SVG, `--color-primary` fill, white check) and "Bastion Bank" in `--font-heading`, bold, about 20px, white.
-  - Links in this order: Overview, Transfer money, Transactions, Support, Profile & security. Font `--font-body`, about 15px, `--color-sidebar-text`.
+  - Links in this order: Overview, Transfer money, Savings, Transactions, Support, Profile & security. Font `--font-body`, about 15px, `--color-sidebar-text`.
   - Each link is a block about 43px high with 14px side padding, 16px from the sidebar edges, 4px apart.
   - Active link: `--color-sidebar-active` background, `--radius` corners, white text.
   - "Log out" pinned to the bottom of the sidebar, same style as a link.
@@ -127,14 +128,14 @@ If the skeleton already has a constants, theme or router file, that file is exte
 
 The design PDF has no mobile screens, so this layout is a **Decision** built from the desktop design's colors and fonts. Above 768px nothing changes: the desktop sidebar above is shown exactly as it is now.
 
-- **One set of elements.** The shell keeps a single `<nav aria-label="Main">` with the logo, the five links and "Log out", in the same order as on desktop. At 768px or less, CSS lays the same elements out as a top header and a bottom bar; there is no second copy of the links or of the "Log out" button, so there is only one logout state and one navigation landmark at every width. Resizing across 768px switches the layout without a reload and keeps the page's state.
+- **One set of elements.** The shell keeps a single `<nav aria-label="Main">` with the logo, the six links and "Log out", in the same order as on desktop. At 768px or less, CSS lays the same elements out as a top header and a bottom bar; there is no second copy of the links or of the "Log out" button, so there is only one logout state and one navigation landmark at every width. Resizing across 768px switches the layout without a reload and keeps the page's state.
 - **No sidebar.** The 240px sidebar is not shown, and the content area uses the full width of the window.
 - **Compact header** (top, full width, `--color-sidebar` background):
   - The logo on the left: the same shield and "Bastion Bank" in `--font-heading`, a little smaller than on desktop (about 18px).
   - "Log out" on the right: the same button, in `--color-sidebar-text`, with a visible text label.
   - The logout error message, when there is one, is shown in the header under that row, so neither bar covers it.
 - **Bottom navigation bar** (fixed to the bottom, full width, `--color-sidebar` background), always visible while the page scrolls:
-  - The five links in the sidebar's order, each taking an equal share of the width: a decorative icon (about 24px, `aria-hidden="true"`, drawn in `currentColor`) above its short label from the Routes table, in `--font-body`, about 12px.
+  - The six links in the sidebar's order, each taking an equal share of the width: a decorative icon (about 24px, `aria-hidden="true"`, drawn in `currentColor`) above its short label from the Routes table, in `--font-body`, about 12px.
   - Inactive items use `--color-sidebar-text`. The active item uses `--color-sidebar-text-active` with a `--color-sidebar-active` background and `--radius` corners around the icon and label, so it does not depend on color alone.
   - Icons: Overview a house, Transfer two opposite arrows, Activity a list, Support a speech bubble, Profile a person. Each is a small inline SVG in `AppShell.tsx`, not an icon library.
 - **Touch targets:** every bar item and the "Log out" button is at least 44 × 44px, with no gap between bar items that could take a tap meant for a neighbour.
@@ -155,11 +156,11 @@ The design PDF has no mobile screens, so this layout is a **Decision** built fro
 - A page that is not built yet shows `ComingSoon` with the page name, e.g. "Transactions: coming soon".
 - **Mobile:** the bottom bar items are the same `NavLink`s, so they behave exactly as above: no reload, `aria-current="page"` on the active one only, and deeper paths keep their item active. The visible short label is also the link's accessible name (e.g. "Transfer"), so what a user sees is what a screen reader or voice control says; the full desktop label is not shown or read at this width.
 - **Mobile logout** is the same button and the same `handleLogout`: disabled while waiting, `204` and `401` go to Login, and every other result shows "Could not log out. Try again." in the header and enables the button again.
-- **Keyboard:** the tab order stays the DOM order (the five links, then "Log out") at every width, and every bar item and "Log out" show the same visible `:focus-visible` ring as on desktop.
+- **Keyboard:** the tab order stays the DOM order (the six links, then "Log out") at every width, and every bar item and "Log out" show the same visible `:focus-visible` ring as on desktop.
 
 ## Acceptance criteria
 
-- [ ] Every customer page (the five routes above) is shown inside the AppShell.
+- [ ] Every customer page (the six routes above) is shown inside the AppShell.
 - [ ] No training notice or other banner is shown; the sidebar and the content area start at the top of the window, with no empty space above them.
 - [ ] The sidebar shows the logo, the 5 links in the design's order, and "Log out" at the bottom.
 - [ ] Clicking a link opens its page without a full page reload.
@@ -181,15 +182,15 @@ The design PDF has no mobile screens, so this layout is a **Decision** built fro
 
 Mobile layout:
 
-- [ ] Above 768px (checked at 769, 1024 and 1440px) the page looks and behaves exactly as before: the sidebar with the logo, the five full labels and "Log out", and no header or bottom bar.
-- [ ] At 768px or less (checked at 768, 390, 375 and 320px) the sidebar is not shown; the top header shows the logo and "Log out", and the bottom bar shows the five items in the sidebar's order, each with an icon and its short label (Overview, Transfer, Activity, Support, Profile).
+- [ ] Above 768px (checked at 769, 1024 and 1440px) the page looks and behaves exactly as before: the sidebar with the logo, the six full labels and "Log out", and no header or bottom bar.
+- [ ] At 768px or less (checked at 768, 390, 375 and 320px) the sidebar is not shown; the top header shows the logo and "Log out", and the bottom bar shows the six items in the sidebar's order, each with an icon and its short label (Overview, Transfer, Savings, Activity, Support, Profile).
 - [ ] The current page's item is highlighted and has `aria-current="page"`; no other item has it. Opening a path directly, refreshing, and deeper paths (e.g. `/transactions/123`) highlight the right item.
 - [ ] Tapping an item opens its page without a full page reload.
 - [ ] At every width there is exactly one `<nav aria-label="Main">` and one "Log out" button that a screen reader can reach; icons are hidden from screen readers and every item's accessible name is its visible label.
 - [ ] Mobile logout behaves exactly as on desktop for `204`, `401`, an unexpected 2xx, an error status and a network failure; the error message is fully visible in the header.
 - [ ] Every bar item and "Log out" is at least 44 × 44px and shows a visible focus ring when reached with the keyboard.
 - [ ] With simulated safe-area insets (top and bottom, e.g. an iPhone with a notch and home indicator), the logo, "Log out", icons and labels stay inside the safe area and the bar backgrounds reach the screen edges.
-- [ ] On a page longer than the screen, the last element scrolls fully above the bottom bar and the first element sits fully below the header; nothing on any of the five pages is hidden behind either bar.
+- [ ] On a page longer than the screen, the last element scrolls fully above the bottom bar and the first element sits fully below the header; nothing on any of the six pages is hidden behind either bar.
 - [ ] No horizontal scrolling of the shell at 320, 375 and 768px wide.
 - [ ] Resizing the window across 768px switches between the two layouts without a reload and keeps the page's state (for example values typed on the Transfer page).
 - [ ] The mobile layout uses only existing theme variables for colors, fonts and radius; `theme.css` gains no variables, and no library is added.
@@ -199,7 +200,7 @@ Mobile layout:
 
 1. ~~**Skeleton hooks (slice A):** confirm, once the client skeleton is merged, the names of its router file, constants file, theme/global CSS file, protected-route guard, `api.ts` helper and the Login page path.~~ Resolved from the merged skeleton:
    - Router: `client/src/router.tsx` (`createBrowserRouter` from `react-router`). The AppShell layout route goes in the `children` of the `<RequireAuth />` route.
-   - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The five pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`. After slice A's login merge, `ROUTES` also holds `adminLogin` and `admin`, and `API` holds `login`; both sets are kept.
+   - Constants: `client/src/constants.ts`, which already exports `ROUTES` (`home`, `login`) and `API` (`me`). The six pages are added to `ROUTES`, and `logout: '/auth/logout'` is added to `API`. After slice A's login merge, `ROUTES` also holds `adminLogin` and `admin`, and `API` holds `login`; both sets are kept.
    - Theme: `client/src/theme.css`, imported in `client/src/main.tsx`. It already defines `--color-primary`, `--color-page-bg`, `--radius` and placeholder `system-ui` fonts; the AppShell adds the missing variables and switches the fonts to the bundled ones.
    - Protected-route guard: `client/src/components/RequireAuth/RequireAuth.tsx`, which renders `<Outlet context={state.user} />` with the `User` type from `client/src/types.ts`.
    - API helper: `client/src/lib/api.ts` (`api<T>(path, options)`; `204` returns `undefined`, cookies are sent). It accepts every 2xx as success, so CMP-8 adds the opt-in `expectedStatus` option for logout (see UI, Files).

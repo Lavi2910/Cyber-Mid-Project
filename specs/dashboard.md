@@ -93,7 +93,7 @@ Page `client/src/pages/Dashboard/DashboardPage.tsx` at `ROUTES.overview` (`/over
 - **Header:** "Good morning", "Good afternoon" or "Good evening" (by the browser's local hour: before 12, before 18, otherwise), then the first word of `displayName`, e.g. "Good morning, Dana". Below it: "Customer ID <id>". The user comes from `useOutletContext<User>()`. The page makes no extra `/auth/me` call.
   - Buttons: "New transfer" (primary) goes to `ROUTES.transfer`. "Statements" goes to `ROUTES.transactions`, where the design lists statements.
 - **Balance cards:** one per account from `GET /api/accounts`, in API order.
-  - Label from a `type` to label map in `client/src/constants.ts`: `current` is "Current account", `savings` is "Savings", `credit_card` is "Credit card". An unknown type shows the raw value.
+  - Label from a `type` to label map in `client/src/constants.ts`: `current` is "Current account", `savings` uses the active name from GET `/api/savings` matched by accountId, falling back to "Savings" if unavailable, `credit_card` is "Credit card". An unknown type shows the raw value.
   - Then "·· <numberLast4>", the balance with `formatUsd` (e.g. `−$630.45`), and a subtitle: "Available balance" for `current` and `savings`, "Outstanding balance" for `credit_card`.
   - The `current` card uses the dark style from the design.
 - **Recent activity:** the first 5 items of `GET /api/transactions?page=1`.

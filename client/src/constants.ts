@@ -5,6 +5,7 @@ export const ROUTES = {
   adminLogin: '/admin/login',
   overview: '/overview',
   transfer: '/transfer',
+  savings: '/savings',
   transactions: '/transactions',
   support: '/support',
   profile: '/profile',
@@ -33,6 +34,9 @@ export const API = {
   statementDownload: (id: number) => `/statements/${id}/download`,
   payees: '/payees',
   transfers: '/transfers',
+  savings: '/savings',
+  savingsDeposit: (id: number) => `/savings/${id}/deposits`,
+  savingsRedemption: (id: number) => `/savings/${id}/redemptions`,
 };
 
 export const NEW_PASSWORD_MIN_CODE_POINTS = 4;

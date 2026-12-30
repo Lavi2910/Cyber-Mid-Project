@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
 import { ProfilePage } from './pages/Profile/ProfilePage.tsx';
+import { SavingsPage } from './pages/Savings/SavingsPage.tsx';
 import { SupportPage } from './pages/Support/SupportPage.tsx';
 import { TransactionsPage } from './pages/Transactions/TransactionsPage.tsx';
 import { TransferPage } from './pages/Transfer/TransferPage.tsx';
@@ -27,6 +28,7 @@ export const appRoutes: RouteObject[] = [
         children: [
           { path: ROUTES.overview, element: <DashboardPage /> },
           { path: ROUTES.transfer, element: <TransferPage /> },
+          { path: ROUTES.savings, element: <SavingsPage /> },
           { path: ROUTES.transactions, element: <TransactionsPage /> },
           { path: ROUTES.support, element: <SupportPage /> },
           { path: ROUTES.profile, element: <ProfilePage /> },
