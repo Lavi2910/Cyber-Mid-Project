@@ -54,7 +54,7 @@ export function SignUpForm() {
     setErrors({});
     setSubmitting(true);
     try {
-      await api(API.signUp, { method: 'POST', body: signUp.body });
+      await api(API.signUp, { method: 'POST', body: signUp.body, expectedStatus: 201 });
       navigate(ROUTES.overview, { replace: true });
     } catch (err: unknown) {
       // The server's message is safe to show ("Username is already taken" on 409).
