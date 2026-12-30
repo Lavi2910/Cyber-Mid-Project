@@ -6,6 +6,7 @@ export const ROUTES = {
   adminLogin: '/admin/login',
   overview: '/overview',
   transfer: '/transfer',
+  savings: '/savings',
   transactions: '/transactions',
   support: '/support',
   profile: '/profile',
@@ -35,6 +36,9 @@ export const API = {
   statementDownload: (id: number) => `/statements/${id}/download`,
   payees: '/payees',
   transfers: '/transfers',
+  savings: '/savings',
+  savingsDeposit: (id: number) => `/savings/${id}/deposits`,
+  savingsRedemption: (id: number) => `/savings/${id}/redemptions`,
 };
 
 // Keep in step with USERNAME_PATTERN on the server (specs/sign-up.md).

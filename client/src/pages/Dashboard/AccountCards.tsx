@@ -4,10 +4,11 @@ import type { Account } from '../../types.ts';
 
 type AccountCardsProps = {
   accounts: Account[];
+  names: Map<number, string>;
 };
 
 // One balance card per account, in the order the API returns them.
-export function AccountCards({ accounts }: AccountCardsProps) {
+export function AccountCards({ accounts, names }: AccountCardsProps) {
   if (accounts.length === 0) {
     return <p className="dashboard__status">No accounts yet.</p>;
   }
@@ -20,7 +21,8 @@ export function AccountCards({ accounts }: AccountCardsProps) {
           className={`dashboard__account${account.type === 'current' ? ' dashboard__account--dark' : ''}`}
         >
           <p className="dashboard__account-name">
-            {ACCOUNT_TYPE_LABELS[account.type] ?? account.type} ·· {account.numberLast4}
+            {names.get(account.id) ?? ACCOUNT_TYPE_LABELS[account.type] ?? account.type} ··{' '}
+            {account.numberLast4}
           </p>
           <p className="dashboard__account-balance">{formatUsd(account.balanceCents)}</p>
           <p className="dashboard__account-note">

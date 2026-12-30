@@ -9,7 +9,12 @@ import { DoneStep } from './DoneStep.tsx';
 import { ReviewStep } from './ReviewStep.tsx';
 import { SavedPayees } from './SavedPayees.tsx';
 import { TransferSteps } from './TransferSteps.tsx';
-import { accountsLoaded, accountsLoadFailed, createRequestCounter } from './transfer-accounts.ts';
+import {
+  accountsLoaded,
+  accountsLoadFailed,
+  createRequestCounter,
+  transferSourceAccounts,
+} from './transfer-accounts.ts';
 import type { AccountsState } from './transfer-accounts.ts';
 import {
   EMPTY_FORM,
@@ -122,7 +127,9 @@ export function TransferPage() {
   // An expired session is handled the same way as on the Dashboard: back to Login.
   if (isSignedOutNow) return <Navigate to={ROUTES.login} replace />;
 
-  const accountList = accounts.status === 'ready' ? accounts.data : [];
+  // Ordinary transfers may leave only a current account. Savings use their dedicated page and
+  // credit cards are never a source of cash transfers.
+  const accountList = accounts.status === 'ready' ? transferSourceAccounts(accounts.data) : [];
   const isOutdated = accounts.status === 'ready' && accounts.isOutdated;
   // The chosen account, or the first one. After a reload the same account stays chosen.
   const account =
