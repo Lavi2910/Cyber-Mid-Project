@@ -9,7 +9,7 @@ A visitor who is not signed in opens `/` and sees the Bastion Bank home page fro
 
 ## Out of scope
 
-- "Open an account": a link to the Login page, like in the design. No sign-up flow.
+- The sign up flow behind "Open an account" (see `specs/sign-up.md`).
 - The "Personal" and "Business" nav links only scroll to sections of the same page. No separate pages.
 - A page per help article. The article body is shown right under its title in the results.
 - Adding, editing or deleting help articles (they come from the seed).
@@ -47,7 +47,7 @@ No changes. Reads `help_articles (id, title, body)` from `001_auth.sql`. The row
 
 `client/src/pages/Home/HomePage.tsx` replaces the placeholder. Public route `/`, no AppShell. Layout, text and colors follow the "Home" artboard of the design canvas, using the CSS variables in `theme.css`:
 
-1. **Header**: logo + "Bastion Bank" (links to `/`), nav links Personal, Business, Help centre (scroll smoothly to page sections), "Log in" and "Open an account" (both go to `/login`). On phones (600px and narrower) the header is one row: the logo icon only (the name stays for screen readers), and the two buttons. The nav links are hidden.
+1. **Header**: logo + "Bastion Bank" (links to `/`), nav links Personal, Business, Help centre (scroll smoothly to page sections), "Log in" (goes to `/login`) and "Open an account" (goes to `/signup`). On phones (600px and narrower) the header is one row: the logo icon only (the name stays for screen readers), and the two buttons. The nav links are hidden.
 2. **Hero**: "Banking that stays out of your way.", short text, "Log in to online banking" (to `/login`) and "How it works" (jumps to Help centre), and the drawn bank card.
 3. **Features**: three cards, Everyday account, Transfers, Statements.
 4. **Help centre**: a search form (input with a hidden label + Search button) and a results list.
@@ -75,7 +75,7 @@ The search form can be its own component in the same folder (`HelpSearch.tsx`) s
 - [ ] The Help centre lists all articles on load, and a search narrows the list and shows "Showing results for".
 - [ ] Clicking a result shows its body.
 - [ ] A search with no matches shows the "No articles match" message; with the server stopped, the error message shows.
-- [ ] "Log in", "Open an account" and "Log in to online banking" go to `/login`.
+- [ ] "Log in" and "Log in to online banking" go to `/login`. "Open an account" goes to `/signup`.
 - [ ] The page works at phone width (header and hero wrap, nothing overflows).
 
 ## Open questions

@@ -20,6 +20,7 @@ Every endpoint the app needs, with its request, response and who may call it, so
 
 | Method | Path                                                  | Auth   | Owner |
 | ------ | ----------------------------------------------------- | ------ | ----- |
+| POST   | /api/auth/signup                                      | public | A     |
 | POST   | /api/auth/login                                       | public | A     |
 | POST   | /api/auth/logout                                      | user   | A     |
 | GET    | /api/auth/me                                          | user   | A     |
@@ -44,8 +45,9 @@ Every endpoint the app needs, with its request, response and who may call it, so
 
 ## Slice A: Auth and public (Almog)
 
-Full detail in `specs/auth-login.md`.
+Full detail in `specs/auth-login.md` and `specs/sign-up.md`.
 
+- `POST /api/auth/signup` body `{ username, password, displayName, email, phone }` → `201 { data: { user } }` and sets the `sid` cookie. `400` missing or bad field, `409` username is taken.
 - `POST /api/auth/login` body `{ username, password, remember, portal }` (`portal` is `customer` or `admin`; the role must match) → `200 { data: { user } }` and sets the `sid` cookie. `400` missing fields, `401` wrong username or password.
 - `POST /api/auth/logout` → `204`, deletes the session and clears the cookie.
 - `GET /api/auth/me` → `200 { data: { user } }` or `401`.

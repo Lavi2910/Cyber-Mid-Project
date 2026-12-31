@@ -19,18 +19,12 @@ type PasswordChange =
   | { status: 'invalid'; errors: PasswordFieldErrors }
   | { status: 'ready'; body: PasswordChangeBody };
 
-export function buildPasswordChange({
-  currentPassword,
-  newPassword,
-  confirmPassword,
-}: PasswordDraft): PasswordChange {
+// Also used by sign up.
+export function newPasswordErrors(
+  newPassword: string,
+  confirmPassword: string,
+): Pick<PasswordFieldErrors, 'newPassword' | 'confirmPassword'> {
   const errors: PasswordFieldErrors = {};
-
-  if (!currentPassword.trim()) {
-    errors.currentPassword = 'Enter your current password.';
-  } else if (hasInvalidPasswordCharacters(currentPassword)) {
-    errors.currentPassword = 'Use a password without NUL or invalid Unicode.';
-  }
 
   if (!newPassword.trim()) {
     errors.newPassword = 'Enter a new password.';
@@ -47,6 +41,23 @@ export function buildPasswordChange({
   } else if (confirmPassword !== newPassword) {
     errors.confirmPassword = 'Passwords do not match.';
   }
+  return errors;
+}
+
+export function buildPasswordChange({
+  currentPassword,
+  newPassword,
+  confirmPassword,
+}: PasswordDraft): PasswordChange {
+  const errors: PasswordFieldErrors = {};
+
+  if (!currentPassword.trim()) {
+    errors.currentPassword = 'Enter your current password.';
+  } else if (hasInvalidPasswordCharacters(currentPassword)) {
+    errors.currentPassword = 'Use a password without NUL or invalid Unicode.';
+  }
+
+  Object.assign(errors, newPasswordErrors(newPassword, confirmPassword));
 
   if (Object.keys(errors).length > 0) return { status: 'invalid', errors };
   return { status: 'ready', body: { currentPassword, newPassword } };

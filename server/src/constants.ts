@@ -27,6 +27,14 @@ export const SESSION_COOKIE_NAME = 'sid';
 // 32 random bytes = 64 hex characters, far too many to guess.
 export const SESSION_ID_BYTES = 32;
 
+// Sign up (specs/sign-up.md). Lowercase only, so nobody can pose as dana.k with "Dana.k".
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
+// Every new customer gets one empty account of this type.
+export const NEW_ACCOUNT_TYPE = 'current';
+export const NEW_ACCOUNT_DAILY_LIMIT_CENTS = 500_000;
+export const ACCOUNT_NUMBER_DIGITS = 6;
+export const ACCOUNT_LAST_DIGITS = 4;
+
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
