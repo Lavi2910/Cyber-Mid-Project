@@ -35,7 +35,14 @@ export const NEW_ACCOUNT_DAILY_LIMIT_CENTS = 500_000;
 export const ACCOUNT_NUMBER_DIGITS = 6;
 export const ACCOUNT_LAST_DIGITS = 4;
 
-export const MS_PER_HOUR = 60 * 60 * 1000;
+// Password reset links (specs/forgot-password.md).
+export const RESET_TOKEN_BYTES = 32;
+export const RESET_TOKEN_TTL_MINUTES = 30;
+// The client page that opens from the reset link.
+export const RESET_PASSWORD_PATH = '/reset-password';
+
+export const MS_PER_MINUTE = 60 * 1000;
+export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 // Longest search text GET /api/help accepts (specs/home-help-search.md).

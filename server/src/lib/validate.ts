@@ -39,7 +39,7 @@ export function isValidProfileValue(
   return true;
 }
 
-// Shared by change password and sign up. Blank and NUL values are already refused by requiredText.
+// Shared by change password, reset password and sign up. Blank and NUL values are already refused by requiredText.
 export function isValidNewPassword(value: string): boolean {
   // UTF-8 encoding would replace lone surrogates rather than preserve them.
   return (

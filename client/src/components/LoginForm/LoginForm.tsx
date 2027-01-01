@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
-import { API } from '../../constants.ts';
+import { Link, useNavigate } from 'react-router';
+import { API, ROUTES } from '../../constants.ts';
 import { api, ApiError } from '../../lib/api.ts';
 import './LoginForm.css';
 
@@ -56,7 +56,8 @@ export function LoginForm({ title, portal, redirectTo, children }: LoginFormProp
         <div className="login-form__label-row">
           <label htmlFor="password">Password</label>
           {/* Static for now (out of scope in the spec). */}
-          <a href="#">Forgot password?</a>
+          {/* Only customers can reset their password (specs/forgot-password.md). */}
+          {portal === 'customer' && <Link to={ROUTES.forgotPassword}>Forgot password?</Link>}
         </div>
         <input
           id="password"

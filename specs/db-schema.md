@@ -32,6 +32,7 @@ db/
     009_audit_log.sql      audit_log and its newest-first index
     010_transfer_reference_counter.sql  transfer reference counter
     011_savings.sql                     (B/D) savings metadata
+    012_password_resets.sql             password_resets
   seeds/
     001_users.sql
     002_help_articles.sql
@@ -72,6 +73,15 @@ Files are split by domain (one table, or a table and its child), not by slice ow
 | user_id    | INTEGER NOT NULL → users.id | delete sessions when the user is deleted    |
 | expires_at | TIMESTAMPTZ NOT NULL        | session ends here (decided)                 |
 | created_at | TIMESTAMPTZ                 |                                             |
+
+**password_resets**
+
+| Column     | Type                        | Notes                                     |
+| ---------- | --------------------------- | ----------------------------------------- |
+| token_hash | TEXT PK                     | SHA-256 of the reset token, not the token |
+| user_id    | INTEGER NOT NULL → users.id | delete resets when the user is deleted    |
+| expires_at | TIMESTAMPTZ NOT NULL        | 30 minutes after the link is created      |
+| created_at | TIMESTAMPTZ NOT NULL        |                                           |
 
 **help_articles**
 

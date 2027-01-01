@@ -8,9 +8,11 @@ import { AdminAuditPage } from './pages/Admin/AdminAuditPage.tsx';
 import { AdminSupportPage } from './pages/Admin/AdminSupportPage.tsx';
 import { AdminLoginPage } from './pages/AdminLogin/AdminLoginPage.tsx';
 import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
+import { ForgotPasswordPage } from './pages/ForgotPassword/ForgotPasswordPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
 import { ProfilePage } from './pages/Profile/ProfilePage.tsx';
+import { ResetPasswordPage } from './pages/ResetPassword/ResetPasswordPage.tsx';
 import { SavingsPage } from './pages/Savings/SavingsPage.tsx';
 import { SignUpPage } from './pages/SignUp/SignUpPage.tsx';
 import { SupportPage } from './pages/Support/SupportPage.tsx';
@@ -21,6 +23,8 @@ export const appRoutes: RouteObject[] = [
   { path: ROUTES.home, element: <HomePage /> },
   { path: ROUTES.login, element: <LoginPage /> },
   { path: ROUTES.signUp, element: <SignUpPage /> },
+  { path: ROUTES.forgotPassword, element: <ForgotPasswordPage /> },
+  { path: ROUTES.resetPassword, element: <ResetPasswordPage /> },
   { path: ROUTES.adminLogin, element: <AdminLoginPage /> },
   {
     element: <RequireAuth />,
