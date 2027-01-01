@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { after, before, beforeEach, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 
 // Integration test for specs/forgot-password.md: the real app on a real database.
@@ -19,6 +20,8 @@ const oldPassword = randomUUID();
 const newPassword = randomUUID();
 const DANA_ID = 1;
 const INVALID_LINK = { error: 'Reset link is invalid or expired' };
+const LOCK_WAIT_TIMEOUT_MS = 5000;
+const LOCK_POLL_MS = 20;
 let appServer: Server | undefined;
 let db: pg.Pool;
 let origin: string;
@@ -104,6 +107,21 @@ async function requestToken(t: TestContext): Promise<string> {
   return token;
 }
 
+// Resolves once another connection is waiting for a lock that `client` holds.
+async function waitUntilBlocking(client: pg.PoolClient) {
+  const { rows } = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+  const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const { rowCount } = await control.query(
+      'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+      [rows[0].pid],
+    );
+    if (rowCount) return;
+    await setTimeout(LOCK_POLL_MS);
+  }
+  assert.fail('the reset never waited for the user row');
+}
+
 async function assertInvalidLink(token: unknown) {
   const response = await post('/reset-password', { token, newPassword });
   assert.equal(response.status, 400);
@@ -177,6 +195,29 @@ test('a link stops working when the user is locked', async (t) => {
   const token = await requestToken(t);
   await db.query("UPDATE users SET status = 'locked' WHERE id = $1", [DANA_ID]);
   await assertInvalidLink(token);
+});
+
+test('a reset during a new link request waits for it instead of deadlocking', async (t) => {
+  const token = await requestToken(t);
+  const client = await control.connect();
+  try {
+    // Play the two steps of sendResetLink by hand, with the reset arriving in between.
+    await client.query('BEGIN');
+    await client.query(`SELECT id FROM "${schema}".users WHERE id = $1 FOR UPDATE`, [DANA_ID]);
+    const reset = post('/reset-password', { token, newPassword });
+    await waitUntilBlocking(client);
+    await client.query(`DELETE FROM "${schema}".password_resets WHERE user_id = $1`, [DANA_ID]);
+    await client.query('COMMIT');
+
+    const response = await reset;
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), INVALID_LINK);
+  } finally {
+    // Does nothing after a COMMIT. After a failure it frees the lock.
+    await client.query('ROLLBACK');
+    client.release();
+  }
+  assert.equal((await login(oldPassword)).status, 200);
 });
 
 test('a bad new password returns 400 and keeps the link working', async (t) => {

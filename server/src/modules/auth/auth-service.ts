@@ -160,13 +160,26 @@ export async function sendResetLink(username: string): Promise<number | null> {
 // Returns the user id, or null when the token does not work.
 export async function resetPassword(token: string, newPassword: string): Promise<number | null> {
   return inTransaction(async (client) => {
-    // Deleting the token is also the check, so two requests at once cannot both use it.
-    const { rows } = await client.query<{ user_id: number }>(
-      'DELETE FROM password_resets WHERE token_hash = $1 AND expires_at > now() RETURNING user_id',
-      [hashResetToken(token)],
+    const tokenHash = hashResetToken(token);
+
+    // Lock the user before the token, like sendResetLink, so the two cannot deadlock.
+    const { rows } = await client.query<{ id: number }>(
+      `SELECT users.id
+       FROM users
+       JOIN password_resets ON password_resets.user_id = users.id
+       WHERE password_resets.token_hash = $1
+       FOR UPDATE OF users`,
+      [tokenHash],
     );
     if (rows.length === 0) return null;
-    const userId = rows[0].user_id;
+    const userId = rows[0].id;
+
+    // Deleting the token is also the check, so two requests at once cannot both use it.
+    const deleted = await client.query(
+      'DELETE FROM password_resets WHERE token_hash = $1 AND expires_at > now()',
+      [tokenHash],
+    );
+    if (deleted.rowCount !== 1) return null;
 
     const { rowCount } = await client.query(
       `UPDATE users
