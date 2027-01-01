@@ -1,0 +1,99 @@
+/* 404 page. Sizes are from the NotFound screen of the design; colors come from theme.css. */
+
+/* flex: 1 fills the space between the header and the footer. */
+.not-found {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar);
+}
+
+.not-found__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 56px;
+  padding-top: 72px;
+  padding-bottom: 72px;
+}
+
+/* min(..., 100%) lets each half shrink on screens narrower than its ideal width. */
+.not-found__text {
+  flex: 1 1 min(400px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.not-found__text h1 {
+  margin: 0;
+  font-size: 52px;
+  line-height: 1.08;
+  color: var(--color-on-primary);
+}
+
+.not-found__text p {
+  margin: 0;
+  max-width: 480px;
+  font-size: 19px;
+  line-height: 1.6;
+}
+
+.not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* The "404" drawing */
+.vault-drawing {
+  flex: 1 1 min(440px, 100%);
+  min-width: 0;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.vault-drawing__four {
+  fill: none;
+  stroke: var(--color-accent-on-dark);
+  stroke-width: 30;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.vault-drawing__hinge {
+  fill: var(--color-primary-dark);
+}
+
+.vault-drawing__rim {
+  fill: var(--color-primary);
+}
+
+.vault-drawing__gap {
+  fill: var(--color-sidebar);
+}
+
+.vault-drawing__door {
+  fill: var(--color-sidebar-active);
+}
+
+.vault-drawing__bolts {
+  fill: var(--color-primary-soft);
+}
+
+.vault-drawing__wheel {
+  stroke: var(--color-on-primary);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.vault-drawing__hub {
+  fill: var(--color-on-primary);
+}
+
+@media (max-width: 600px) {
+  .not-found__text h1 {
+    font-size: 40px;
+  }
+}
