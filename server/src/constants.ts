@@ -13,6 +13,9 @@ export const BANK_CODE = '099';
 export const TRANSFER_DESCRIPTION_MAX_LENGTH = 140;
 export const DEFAULT_TRANSFER_DESCRIPTION = 'Transfer';
 export const TRANSFER_CATEGORY = 'Transfer';
+export const SAVINGS_CATEGORY = 'Savings';
+export const SAVINGS_NAME_MAX_CODE_POINTS = 60;
+export const EARLY_REDEMPTION_PERCENT = 5;
 export const TRANSFER_REF_PREFIX = 'TX-';
 export const TRANSFER_REF_DIGITS = 6;
 export const MAX_TRANSFER_REF_NUMBER = 999_999;
@@ -23,6 +26,14 @@ export const TRANSACTION_PAGE_SIZE = 9;
 export const SESSION_COOKIE_NAME = 'sid';
 // 32 random bytes = 64 hex characters, far too many to guess.
 export const SESSION_ID_BYTES = 32;
+
+// Sign up (specs/sign-up.md). Lowercase only, so nobody can pose as dana.k with "Dana.k".
+export const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
+// Every new customer gets one empty account of this type.
+export const NEW_ACCOUNT_TYPE = 'current';
+export const NEW_ACCOUNT_DAILY_LIMIT_CENTS = 500_000;
+export const ACCOUNT_NUMBER_DIGITS = 6;
+export const ACCOUNT_LAST_DIGITS = 4;
 
 // Password reset links (specs/forgot-password.md).
 export const RESET_TOKEN_BYTES = 32;

@@ -1,0 +1,216 @@
+.savings-page {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  display: grid;
+  gap: var(--space-lg);
+  padding: clamp(var(--space-md), 3vw, var(--space-xl));
+  color: var(--color-text);
+}
+
+.savings-page h1,
+.savings-page h2,
+.savings-page h3,
+.savings-page p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.savings-page h1 {
+  margin-bottom: var(--space-xs);
+}
+
+.savings-page h2 {
+  margin-bottom: var(--space-md);
+}
+
+.savings-page header p,
+.savings-card p:not(.savings-balance) {
+  color: var(--color-text-muted);
+}
+
+.savings-panel,
+.savings-card {
+  padding: var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.savings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: end;
+}
+
+.savings-form > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding-inline: var(--space-lg);
+}
+
+.savings-suggestions {
+  align-self: end;
+  padding-block: var(--space-xs);
+}
+
+.savings-form label,
+.savings-card label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--space-xs);
+  font-weight: 600;
+}
+
+.savings-form input,
+.savings-form select,
+.savings-card input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 400;
+}
+
+.savings-page button {
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.savings-page button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.savings-suggestions,
+.savings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.savings-review .savings-actions button:first-child,
+.savings-card .savings-actions button + button,
+.savings-suggestions button {
+  background: var(--color-surface);
+  color: var(--color-primary-dark);
+}
+
+.savings-suggestions button {
+  min-height: 2rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.875rem;
+}
+
+.savings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  gap: var(--space-md);
+}
+
+.savings-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.savings-card label {
+  margin-top: auto;
+  padding-top: var(--space-md);
+}
+
+.savings-actions {
+  margin-top: var(--space-xs);
+  gap: var(--space-sm);
+}
+
+@container (max-width: 52rem) {
+  .savings-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+  }
+
+  .savings-suggestions {
+    padding: 0;
+  }
+
+  .savings-panel,
+  .savings-card {
+    padding: var(--space-md);
+  }
+}
+
+.savings-balance {
+  font-family: var(--font-heading);
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.savings-review {
+  width: min(30rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  padding: var(--space-lg);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  line-height: 1.5;
+}
+
+.savings-review::backdrop {
+  background: var(--color-scrim);
+}
+
+.savings-review dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  row-gap: var(--space-sm);
+  padding: var(--space-md);
+  margin: var(--space-lg) 0;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius);
+}
+
+.savings-review dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.savings-review dl :nth-last-child(-n + 2) {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-sm);
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.savings-review .savings-actions {
+  justify-content: flex-end;
+}
+
+.savings-card p + .savings-actions {
+  margin-top: auto;
+  padding-top: var(--space-md);
+}
+
+.savings-error {
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  color: var(--color-error-text);
+  background: var(--color-error-bg);
+}

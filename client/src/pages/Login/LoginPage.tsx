@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { LoginForm } from '../../components/LoginForm/LoginForm.tsx';
 import { LoginLayout } from '../../components/LoginLayout/LoginLayout.tsx';
 import { ROUTES } from '../../constants.ts';
@@ -12,8 +13,7 @@ export function LoginPage() {
     >
       <LoginForm title="Log in" portal="customer" redirectTo={ROUTES.overview}>
         <p className="login-page__signup">
-          {/* Static for now (out of scope in the spec). */}
-          New to Bastion? <a href="#">Open an account</a>
+          New to Bastion? <Link to={ROUTES.signUp}>Open an account</Link>
         </p>
       </LoginForm>
     </LoginLayout>

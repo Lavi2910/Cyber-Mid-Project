@@ -16,6 +16,8 @@ const INVALID_DESCRIPTION_CHARACTERS = /[\p{Cc}\p{Cs}]/u;
 // The status and message for each reason the service can refuse a transfer.
 const REJECTIONS: Record<TransferRejection, { status: number; error: string }> = {
   sourceNotFound: { status: 404, error: 'Account not found' },
+  invalidSourceType: { status: 400, error: 'Invalid source account type' },
+  invalidDestinationType: { status: 400, error: 'Invalid destination account type' },
   sameAccount: { status: 400, error: 'Cannot transfer to the same account' },
   destinationNotFound: { status: 400, error: 'Account not found' },
   insufficientFunds: { status: 400, error: 'Insufficient funds' },

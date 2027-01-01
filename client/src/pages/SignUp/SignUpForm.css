@@ -1,0 +1,5 @@
+.sign-up-form__field-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-error-text);
+}

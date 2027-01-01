@@ -53,7 +53,7 @@ In one DB transaction, the server deletes the token, saves the new password hash
 
 ## Database
 
-New migration `db/migrations/011_password_resets.sql`, table `password_resets`:
+New migration `db/migrations/012_password_resets.sql`, table `password_resets`:
 
 | Column     | Type                                  | Notes                                |
 | ---------- | ------------------------------------- | ------------------------------------ |

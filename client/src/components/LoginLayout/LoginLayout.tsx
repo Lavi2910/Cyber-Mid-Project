@@ -10,7 +10,7 @@ type LoginLayoutProps = {
   children: ReactNode;
 };
 
-// The Login screen of the design, shared by the login and password reset pages.
+// The Login screen of the design, shared by the login, sign up and password reset pages.
 export function LoginLayout({ title, text, children }: LoginLayoutProps) {
   return (
     <div className="login-layout">

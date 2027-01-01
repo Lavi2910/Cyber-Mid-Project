@@ -32,6 +32,12 @@ const NAV_LINKS = [
     icon: <path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4" />,
   },
   {
+    to: ROUTES.savings,
+    label: 'Savings',
+    shortLabel: 'Savings',
+    icon: <path d="M3 9h18v10H3zM7 13h10M8 9V6a4 4 0 0 1 8 0v3" />,
+  },
+  {
     to: ROUTES.transactions,
     label: 'Transactions',
     shortLabel: 'Activity',

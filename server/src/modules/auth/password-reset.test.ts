@@ -39,7 +39,7 @@ before(async () => {
     '001_users.sql',
     '002_sessions.sql',
     '009_audit_log.sql',
-    '011_password_resets.sql',
+    '012_password_resets.sql',
   ]) {
     await db.query(
       await readFile(new URL(`../../../../db/migrations/${name}`, import.meta.url), 'utf8'),

@@ -58,8 +58,7 @@ export function HomePage() {
             <Link to={ROUTES.login} className="home__button home__button--outline">
               Log in
             </Link>
-            {/* No sign-up flow yet (out of scope in the spec), so it goes to Login. */}
-            <Link to={ROUTES.login} className="home__button home__button--primary">
+            <Link to={ROUTES.signUp} className="home__button home__button--primary">
               Open an account
             </Link>
           </div>
