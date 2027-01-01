@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/Dashboard/DashboardPage.tsx';
 import { ForgotPasswordPage } from './pages/ForgotPassword/ForgotPasswordPage.tsx';
 import { HomePage } from './pages/Home/HomePage.tsx';
 import { LoginPage } from './pages/Login/LoginPage.tsx';
+import { NotFoundPage } from './pages/NotFound/NotFoundPage.tsx';
 import { ProfilePage } from './pages/Profile/ProfilePage.tsx';
 import { ResetPasswordPage } from './pages/ResetPassword/ResetPasswordPage.tsx';
 import { SavingsPage } from './pages/Savings/SavingsPage.tsx';
@@ -56,4 +57,6 @@ export const appRoutes: RouteObject[] = [
       },
     ],
   },
+  // Any address no route above matches.
+  { path: '*', element: <NotFoundPage /> },
 ];

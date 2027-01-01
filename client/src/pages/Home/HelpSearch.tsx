@@ -52,7 +52,7 @@ export function HelpSearch() {
           onChange={(event) => setText(event.target.value)}
           placeholder="Search articles"
         />
-        <button type="submit" className="home__button home__button--primary">
+        <button type="submit" className="public-layout__button public-layout__button--primary">
           Search
         </button>
       </form>

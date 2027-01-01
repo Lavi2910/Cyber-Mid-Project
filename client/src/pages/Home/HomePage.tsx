@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router';
+import { PublicLayout } from '../../components/PublicLayout/PublicLayout.tsx';
 import { ROUTES } from '../../constants.ts';
 import { HelpSearch } from './HelpSearch.tsx';
 import './HomePage.css';
@@ -35,38 +37,16 @@ const FEATURES = [
 // Public home page, following the Home screen of the design. No login needed.
 // The "#..." links jump to sections of this same page.
 export function HomePage() {
-  return (
-    <div className="home">
-      <header className="home__header">
-        <div className="home__container home__header-row">
-          <Link to={ROUTES.home} className="home__logo">
-            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                className="home__logo-shield"
-                d="M16 3l11 4v8c0 7-4.7 12-11 14C9.7 27 5 22 5 15V7l11-4z"
-              />
-              <path className="home__logo-check" d="M11 16l3.5 3.5L21 13" />
-            </svg>
-            <span className="home__logo-name">Bastion Bank</span>
-          </Link>
-          <nav aria-label="Main" className="home__nav">
-            <a href="#personal">Personal</a>
-            <a href="#features">Business</a>
-            <a href="#help">Help centre</a>
-          </nav>
-          <div className="home__header-actions">
-            <Link to={ROUTES.login} className="home__button home__button--outline">
-              Log in
-            </Link>
-            <Link to={ROUTES.signUp} className="home__button home__button--primary">
-              Open an account
-            </Link>
-          </div>
-        </div>
-      </header>
+  // Opening "/#help" from another page: the browser looks for the section before React has
+  // drawn it, so scroll there once the page is on screen.
+  useEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, []);
 
+  return (
+    <PublicLayout>
       <section id="personal" className="home__hero">
-        <div className="home__container home__hero-row">
+        <div className="public-layout__container home__hero-row">
           <div className="home__hero-text">
             <p className="home__eyebrow">Online banking</p>
             <h1>Banking that stays out of your way.</h1>
@@ -75,10 +55,13 @@ export function HomePage() {
               device.
             </p>
             <div className="home__hero-actions">
-              <Link to={ROUTES.login} className="home__button home__button--light">
+              <Link
+                to={ROUTES.login}
+                className="public-layout__button public-layout__button--light"
+              >
                 Log in to online banking
               </Link>
-              <a href="#help" className="home__button home__button--ghost">
+              <a href="#help" className="public-layout__button public-layout__button--ghost">
                 How it works
               </a>
             </div>
@@ -94,7 +77,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section id="features" className="home__container home__section">
+      <section id="features" className="public-layout__container home__section">
         <h2>Everything in one account</h2>
         <div className="home__features">
           {FEATURES.map((feature) => (
@@ -110,32 +93,21 @@ export function HomePage() {
       </section>
 
       <section id="help" className="home__help">
-        <div className="home__container home__section">
+        <div className="public-layout__container home__section">
           <h2>Help centre</h2>
           <HelpSearch />
         </div>
       </section>
 
-      <section className="home__container home__section home__cta">
+      <section className="public-layout__container home__section home__cta">
         <div>
           <h2>Already a customer?</h2>
           <p>Log in to see your accounts, pay people and message support.</p>
         </div>
-        <Link to={ROUTES.login} className="home__button home__button--primary">
+        <Link to={ROUTES.login} className="public-layout__button public-layout__button--primary">
           Log in
         </Link>
       </section>
-
-      <footer className="home__footer">
-        <div className="home__container home__footer-row">
-          <span>© 2026 Bastion Bank, fictional, built for a security course.</span>
-          <nav aria-label="Footer" className="home__footer-nav">
-            <a href="#help">Security</a>
-            <a href="#help">Privacy</a>
-            <a href="#help">Contact</a>
-          </nav>
-        </div>
-      </footer>
-    </div>
+    </PublicLayout>
   );
 }

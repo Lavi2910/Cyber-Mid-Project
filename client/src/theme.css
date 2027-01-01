@@ -24,6 +24,8 @@
   --color-sidebar-active: #14453e;
   --color-sidebar-text: #cee1de;
   --color-sidebar-text-active: #ffffff;
+  /* Mint for drawings on the dark green background. */
+  --color-accent-on-dark: #7fd1bd;
   --font-body: 'Inter Variable', sans-serif;
   --font-heading: 'Space Grotesk Variable', sans-serif;
   --sidebar-width: 240px;
