@@ -155,3 +155,20 @@ test('remember sent as text is rejected', async () => {
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'Remember must be true or false' });
 });
+
+// Keeps the planted bug in place (vulnerabilities/login-username-enumeration.md).
+test('VULN: a failed login reveals whether the username exists', async () => {
+  for (const [username, error] of [
+    ['dana', 'Wrong password'],
+    ['nobody', 'User not found'],
+  ]) {
+    const response = await fetch(`${origin}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password: 'not-the-password', portal: 'customer' }),
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error });
+    assert.equal(response.headers.get('set-cookie'), null);
+  }
+});

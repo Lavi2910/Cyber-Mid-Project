@@ -100,7 +100,9 @@ export async function login(req: Request, res: Response): Promise<void> {
   const user = await authService.findUserByLogin(username, password, role);
   if (!user) {
     await audit(null, 'login.failed');
-    res.status(401).json({ error: 'Wrong username or password' });
+    // VULN: A07 Authentication Failures – the message reveals whether the username exists.
+    const usernameExists = await authService.usernameExists(username);
+    res.status(401).json({ error: usernameExists ? 'Wrong password' : 'User not found' });
     return;
   }
 
