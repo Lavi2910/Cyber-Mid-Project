@@ -17,6 +17,7 @@ Instructions for AI coding agents (Claude Code, Codex, Cursor and others) workin
 
 - **client/**: React app
 - **specs/**: feature specs (write these first)
+- **vulnerabilities/**: one doc per planted vulnerability
 - **server/**: Express API
 - **db/**: SQL migrations and seeds
 - **.github/**: CI, PR template, CODEOWNERS
@@ -105,6 +106,7 @@ For agents: if there is no agreed spec for the task, say so and help write one i
 
 - Only on a `vuln/` branch and only when asked.
 - Mark each one right above the code: `// VULN: <OWASP category> – <what is wrong>`.
+- Document each one in its own file, `vulnerabilities/<name>.md`, copied from `vulnerabilities/_template.md`, in the same PR as the code.
 - Keep it small and on purpose. Everything around it stays clean and secure, so the bug is the only way in.
 
 ## Libraries

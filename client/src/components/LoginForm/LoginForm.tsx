@@ -30,7 +30,7 @@ export function LoginForm({ title, portal, redirectTo, children }: LoginFormProp
       await api(API.login, { method: 'POST', body: { username, password, remember, portal } });
       navigate(redirectTo, { replace: true });
     } catch (err: unknown) {
-      // The server's message is safe to show ("Wrong username or password" on 401).
+      // Show the server's message as it is.
       setError(err instanceof ApiError ? err.message : 'Something went wrong');
       setSubmitting(false);
     }

@@ -47,6 +47,12 @@ export async function findUserByLogin(
   return result.rows[0] ?? null;
 }
 
+// Only used by the planted login bug (vulnerabilities/login-username-enumeration.md).
+export async function usernameExists(username: string): Promise<boolean> {
+  const { rowCount } = await db.query('SELECT 1 FROM users WHERE username = $1', [username]);
+  return rowCount === 1;
+}
+
 // Creates the user and their first account together. Returns null when the username is taken.
 export async function createCustomer(customer: NewCustomer): Promise<AuthUser | null> {
   return inTransaction(async (client) => {
