@@ -535,3 +535,41 @@ test('dailyUsedCents follows real transfers and agrees with the transfer limit c
     );
   }
 });
+
+async function getAccount(cookie: string | null, id: number | string) {
+  const response = await fetch(`${apiOrigin}/accounts/${id}`, {
+    headers: cookie === null ? {} : { Cookie: cookie },
+  });
+  return {
+    status: response.status,
+    json: (await response.json()) as { data?: Account; error?: string },
+  };
+}
+
+test('GET /accounts/:id needs a session and a valid, existing id', async () => {
+  const [own] = (await getAccounts(as('dana'))).json.data!;
+  assert.deepEqual(await getAccount(as('dana'), own.id), { status: 200, json: { data: own } });
+  assert.deepEqual(await getAccount(null, own.id), {
+    status: 401,
+    json: { error: 'Not logged in' },
+  });
+  for (const id of ['0', '-1', 'abc', '1.5', '2147483648']) {
+    assert.deepEqual(await getAccount(as('dana'), id), {
+      status: 400,
+      json: { error: 'Invalid account id' },
+    });
+  }
+  assert.deepEqual(await getAccount(as('dana'), 2147483647), {
+    status: 404,
+    json: { error: 'Account not found' },
+  });
+});
+
+// Keeps the planted bug in place (vulnerabilities/account-by-id.md).
+test("VULN: a customer can read another customer's account by its id", async () => {
+  const [yoavAccount] = (await getAccounts(as('yoav'))).json.data!;
+  assert.deepEqual(await getAccount(as('dana'), yoavAccount.id), {
+    status: 200,
+    json: { data: yoavAccount },
+  });
+});

@@ -29,6 +29,23 @@ function toSafeInteger(value: string): number {
   return number;
 }
 
+// Adds today's money out to each row and maps it to the API shape.
+async function toAccounts(rows: AccountRow[]): Promise<Account[]> {
+  const sentToday = await sentOnDayCents(
+    db,
+    rows.map((row) => row.id),
+    await currentTime(db),
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    type: row.type,
+    numberLast4: row.number_last4,
+    balanceCents: toSafeInteger(row.balance_cents),
+    dailyLimitCents: toSafeInteger(row.daily_limit_cents),
+    dailyUsedCents: toSafeInteger(String(sentToday.get(row.id))),
+  }));
+}
+
 export async function listAccounts(userId: number): Promise<Account[]> {
   const result = await db.query<AccountRow>(
     `SELECT id, type, number_last4, balance_cents, daily_limit_cents
@@ -37,17 +54,17 @@ export async function listAccounts(userId: number): Promise<Account[]> {
      ORDER BY id`,
     [userId],
   );
-  const sentToday = await sentOnDayCents(
-    db,
-    result.rows.map((row) => row.id),
-    await currentTime(db),
+  return toAccounts(result.rows);
+}
+
+// Does not check who owns the account (vulnerabilities/account-by-id.md).
+export async function findAccount(accountId: number): Promise<Account | null> {
+  const result = await db.query<AccountRow>(
+    `SELECT id, type, number_last4, balance_cents, daily_limit_cents
+     FROM accounts
+     WHERE id = $1 AND type <> 'redeemed_savings'`,
+    [accountId],
   );
-  return result.rows.map((row) => ({
-    id: row.id,
-    type: row.type,
-    numberLast4: row.number_last4,
-    balanceCents: toSafeInteger(row.balance_cents),
-    dailyLimitCents: toSafeInteger(row.daily_limit_cents),
-    dailyUsedCents: toSafeInteger(String(sentToday.get(row.id))),
-  }));
+  const [account] = await toAccounts(result.rows);
+  return account ?? null;
 }
