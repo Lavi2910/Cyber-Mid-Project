@@ -6,3 +6,4 @@ export const accountsRouter = Router();
 accountsRouter.use(requireAuth);
 
 accountsRouter.get('/', accountsController.list);
+accountsRouter.get('/:id', accountsController.detail);
